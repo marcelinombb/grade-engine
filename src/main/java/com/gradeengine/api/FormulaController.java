@@ -269,11 +269,11 @@ public class FormulaController {
             while (fieldNames.hasNext()) {
                 String key = fieldNames.next();
                 JsonNode item = node.get(key);
-                String tipo = item.has("type") ? item.get("type").asText() : "DECIMAL";
+                String tipo = item.has("type") ? item.get("type").asText() : (item.has("tipo") ? item.get("tipo").asText() : "DECIMAL");
                 BigDecimal min = item.has("min") ? new BigDecimal(item.get("min").asText()) : BigDecimal.ZERO;
                 BigDecimal max = item.has("max") ? new BigDecimal(item.get("max").asText()) : BigDecimal.TEN;
-                boolean req = !item.has("required") || item.get("required").asBoolean();
-                String desc = item.has("description") ? item.get("description").asText() : "";
+                boolean req = item.has("required") ? item.get("required").asBoolean() : (item.has("obrigatorio") ? item.get("obrigatorio").asBoolean() : true);
+                String desc = item.has("description") ? item.get("description").asText() : (item.has("descricao") ? item.get("descricao").asText() : "");
                 map.put(key, new DefinicaoInput(key, tipo, min, max, req, desc));
             }
         }

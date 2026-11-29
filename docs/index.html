@@ -571,6 +571,7 @@
   <button class="tab-btn" onclick="mostrarAba('testes', this)">Harness de Testes & Qualidade</button>
   <button class="tab-btn" onclick="mostrarAba('simulador', this)">Simulador Interativo</button>
   <button class="tab-btn" onclick="mostrarAba('historico', this)">Histórico & Auditoria</button>
+  <button class="tab-btn" onclick="mostrarAba('guia', this)">Guia de Fórmulas & Funções</button>
 </div>
 
 <!-- Main Content Area -->
@@ -783,6 +784,177 @@
         <span class="card-title">Visualizador de Código & Auditoria</span>
       </div>
       <div id="diffView" class="diff-view">Selecione uma versão para visualizar os detalhes.</div>
+    </div>
+  </div>
+
+  <!-- ABA 5: GUIA DE FÓRMULAS E FUNÇÕES -->
+  <div id="tab-guia" class="tab-view">
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+      
+      <!-- Visão Geral -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            Visão Geral da Linguagem DSL do Grade Engine
+          </span>
+        </div>
+        <div style="font-size: 14px; line-height: 1.6; color: var(--text-muted);">
+          A DSL do Grade Engine é uma linguagem puramente determinística para cálculo e fechamento de notas escolares e universitárias. 
+          Ela conta com precisão decimal exata via <code>BigDecimal</code>, garantindo ausência de erros de aproximação binária.
+        </div>
+      </div>
+
+      <!-- Operadores -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Operadores Suportados</span>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
+          <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Aritméticos: + &nbsp; - &nbsp; * &nbsp; /</div>
+            <div style="font-size: 13px; color: var(--text-muted);">
+              Soma, subtração, multiplicação e divisão com precedência matemática padrão. Parênteses <code>( )</code> podem ser aninhados até 200 níveis.
+            </div>
+          </div>
+          <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Comparadores: &gt; &nbsp; &lt; &nbsp; &gt;= &nbsp; &lt;= &nbsp; = &nbsp; !</div>
+            <div style="font-size: 13px; color: var(--text-muted);">
+              Utilizados no primeiro argumento da função <code>SE(...)</code> para condições. <code>=</code> representa igualdade e <code>!</code> representa diferença.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Catálogo de Funções -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Catálogo Completo de Funções</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+          
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MEDIA(termo1, termo2, ...)</span>
+              <span class="badge-tag">Mínimo 1 argumento</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">
+              Calcula a média aritmética simples de todos os argumentos fornecidos.
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px; color: var(--text);">
+              Exemplo: <code>MEDIA(P1, P2, P3)</code> &nbsp;&rarr;&nbsp; equivalente a <code>(P1 + P2 + P3) / 3</code>
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">SE(condicao, valor_se_verdadeiro, valor_se_falso)</span>
+              <span class="badge-tag">3 argumentos obrigatórios</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">
+              Avalia a condição lógica no primeiro argumento. Se verdadeira, retorna o segundo argumento; caso contrário, retorna o terceiro. Suporta aninhamento. (Alias: <code>if(...)</code>)
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px; color: var(--text);">
+              Exemplo: <code>SE(MEDIA(N1, N2) &gt;= 6.0, MEDIA(N1, N2), REC)</code>
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MIN(termo1, termo2, ...) &nbsp;|&nbsp; MAX(termo1, termo2, ...)</span>
+              <span class="badge-tag">Mínimo 1 argumento</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">
+              Retorna respectivamente o menor ou o maior valor entre os argumentos passados.
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px; color: var(--text);">
+              Exemplo: <code>MAX(PROVA_REGULAR, COALESCE(SUBSTITUTIVA, 0))</code>
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">COALESCE(valor, valor_padrao)</span>
+              <span class="badge-tag">Alias: PADRAO(...)</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">
+              Proteção contra valores ausentes ou nulos. Se a variável não estiver presente no contexto do aluno, assume o <code>valor_padrao</code>.
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px; color: var(--text);">
+              Exemplo: <code>COALESCE(REC, 0)</code> &nbsp;&rarr;&nbsp; se REC for ausente, usa 0
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">ARRED(valor, casas_decimais)</span>
+              <span class="badge-tag">Alias: ROUND(...)</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">
+              Aplica arredondamento formal com a quantidade de casas indicada.
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px; color: var(--text);">
+              Exemplo: <code>ARRED((P1 * 2 + P2 * 3) / 5, 2)</code>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Receitas Prontas do Mundo Real -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Receitas de Regras Acadêmicas Reais</span>
+        </div>
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>1. Fechamento Anual com Prova de Recuperação</strong>
+              <button class="btn-secondary btn-sm" onclick="aplicarReceita('SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              O aluno é aprovado se a média for &gt;= 6.0. Se for menor, calcula a média entre a nota semestral e a recuperação.
+            </div>
+            <code>SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))</code>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>2. Média Ponderada com Provas e Trabalhos</strong>
+              <button class="btn-secondary btn-sm" onclick="aplicarReceita('(P1 * 2 + P2 * 3 + TRAB * 1) / 6')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              P1 tem peso 2, P2 tem peso 3 e Trabalhos tem peso 1. A soma dos pesos é 6.
+            </div>
+            <code>(P1 * 2 + P2 * 3 + TRAB * 1) / 6</code>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>3. Melhores 2 de 3 (Descarte da Menor Nota)</strong>
+              <button class="btn-secondary btn-sm" onclick="aplicarReceita('(P1 + P2 + P3 - MIN(P1, P2, P3)) / 2')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              O aluno realiza 3 provas, mas a menor nota é descartada, calculando a média das duas melhores.
+            </div>
+            <code>(P1 + P2 + P3 - MIN(P1, P2, P3)) / 2</code>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>4. Prova Substitutiva que só conta se melhorar</strong>
+              <button class="btn-secondary btn-sm" onclick="aplicarReceita('MEDIA(P1, MAX(P2, COALESCE(SUB, 0)))')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              A nota da prova P2 é substituída pela SUB apenas se SUB for superior a P2.
+            </div>
+            <code>MEDIA(P1, MAX(P2, COALESCE(SUB, 0)))</code>
+          </div>
+
+        </div>
+      </div>
+
     </div>
   </div>
 
@@ -1051,19 +1223,24 @@
 
     container.innerHTML = keys.map(k => {
       const inp = schema[k];
+      const tipo = inp.type || inp.tipo || "DECIMAL";
+      const obrigatorio = inp.required !== undefined ? inp.required : (inp.obrigatorio !== undefined ? inp.obrigatorio : true);
+      const desc = inp.description || inp.descricao || "";
+      const min = inp.min !== undefined ? inp.min : 0;
+      const max = inp.max !== undefined ? inp.max : 10;
       return `
         <div class="schema-item">
           <div class="schema-item-header">
-            <span class="schema-code">${inp.name || k}</span>
+            <span class="schema-code">${inp.name || inp.nome || k}</span>
             <div style="display: flex; gap: 4px;">
-              <span class="badge-tag">${inp.type || "DECIMAL"}</span>
-              <span class="badge-tag">${inp.required ? "Obrigatório" : "Opcional"}</span>
+              <span class="badge-tag">${tipo}</span>
+              <span class="badge-tag">${obrigatorio ? "Obrigatório" : "Opcional"}</span>
               <button class="btn-secondary btn-sm" style="padding: 2px 6px; font-size: 11px;" onclick="removerInput('${k}')">&times;</button>
             </div>
           </div>
           <div class="schema-meta">
-            <span>Intervalo: ${inp.min} .. ${inp.max}</span>
-            ${inp.description ? `<span>&bull; ${inp.description}</span>` : ""}
+            <span>Intervalo: ${min} .. ${max}</span>
+            ${desc ? `<span>&bull; ${desc}</span>` : ""}
           </div>
         </div>
       `;
@@ -1085,13 +1262,16 @@
 
     container.innerHTML = keys.map(k => {
       const inp = schema[k];
+      const desc = inp.description || inp.descricao || "Nota";
+      const min = inp.min !== undefined ? inp.min : 0;
+      const max = inp.max !== undefined ? inp.max : 10;
       return `
         <div class="form-group">
           <label style="display: flex; justify-content: space-between;">
-            <span><strong>${inp.name || k}</strong> (${inp.description || "Nota"})</span>
-            <span style="color: var(--text-dim); font-size: 11px;">${inp.min} a ${inp.max}</span>
+            <span><strong>${inp.name || inp.nome || k}</strong> (${desc})</span>
+            <span style="color: var(--text-dim); font-size: 11px;">${min} a ${max}</span>
           </label>
-          <input type="number" id="sim_input_${k}" step="0.1" value="7.0" min="${inp.min}" max="${inp.max}">
+          <input type="number" id="sim_input_${k}" step="0.1" value="7.0" min="${min}" max="${max}">
         </div>
       `;
     }).join("");
@@ -1445,7 +1625,14 @@ Publicada por: ${v.publishedBy || "N/A"}
 
 FORMULA ${v.formulaCode} {
   INPUTS {
-${Object.entries(v.inputsSchema || {}).map(([k, d]) => `    ${k}: ${d.type} [min=${d.min}, max=${d.max}, required=${d.required}] // ${d.description || ""}`).join("\n")}
+${Object.entries(v.inputsSchema || {}).map(([k, d]) => {
+  const tipo = d.type || d.tipo || "DECIMAL";
+  const obrigatorio = d.required !== undefined ? d.required : (d.obrigatorio !== undefined ? d.obrigatorio : true);
+  const desc = d.description || d.descricao || "";
+  const min = d.min !== undefined ? d.min : 0;
+  const max = d.max !== undefined ? d.max : 10;
+  return `    ${k}: ${tipo} [min=${min}, max=${max}, required=${obrigatorio}] // ${desc}`;
+}).join("\n")}
   }
 
   POLICY {
@@ -1460,6 +1647,13 @@ ${Object.entries(v.inputsSchema || {}).map(([k, d]) => `    ${k}: ${d.type} [min
   OUTPUT resultado
 }
     `.trim();
+  }
+
+  function aplicarReceita(expr) {
+    document.getElementById("expressionEditor").value = expr;
+    mostrarAba('studio', document.querySelectorAll('.tab-btn')[0]);
+    validarExpressaoEmTempoReal();
+    alert("Expressão carregada no Editor DSL com sucesso!");
   }
 
   // Controle de Abas

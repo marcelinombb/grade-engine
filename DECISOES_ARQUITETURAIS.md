@@ -292,3 +292,30 @@ A divisão física em multi-módulos Maven (`engine/` e `formula/`) trouxe fric�
 3. **Consistência e Facilidade Operacional:**
    * Elimina completamente a dependência de flags do reator (`-am`, `-pl`).
    * Mantém 100% dos testes unitários e de integração passando em um único comando `./mvnw test`.
+
+---
+
+### ADR 015: Monorepo com Frontend Angular 18 e Guia Interativo de Fórmulas
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+Com a maturidade da API Spring Boot e da DSL do Grade Engine, identificou-se a necessidade de:
+1. Uma estrutura **monorepo** dedicada, separando a aplicação frontend moderna em sua própria pasta (`frontend/`), utilizando o framework **Angular 18**.
+2. Correção de paridade de campos de schema (`DefinicaoInput`), evitando valores `undefined` em interfaces visuais através do suporte bilíngue (`tipo`/`type`, `obrigatorio`/`required`, `descricao`/`description`).
+3. Uma tela/aba dedicada a documentação educacional, ensinando aos operadores como montar expressões, usar operadores matemáticos/lógicos e aplicar o catálogo completo de funções com receitas práticas do mundo real.
+
+#### Decisão
+1. **Estrutura Monorepo (`frontend/`):**
+   * Criado o diretório `frontend/` com aplicação standalone Angular 18, contendo:
+     * `FormulaService`: cliente HTTP tipado para consumo de todas as rotas da API REST.
+     * `AppComponent`: gestão reativa de estado, formulários de schema, Quality Gates, simulador e visualizador de diff de versões.
+     * Paridade com `validador.js` para validação léxica/sintática no navegador.
+2. **Correção de Serialização de Inputs:**
+   * Adicionadas anotações `@JsonProperty` em `DefinicaoInput` e tratamento no `FormulaController` para suportar tanto os contratos legados em português quanto em inglês.
+3. **Guia e Receitas de Fórmulas:**
+   * Adicionada a aba **Guia de Fórmulas & Funções** tanto no frontend Angular quanto no Formula Studio embutido, documentando:
+     * Operadores aritméticos e comparadores.
+     * Catálogo detalhado (`MEDIA`, `SE`, `MIN`, `MAX`, `COALESCE`, `ARRED`).
+     * Receitas reais (recuperação anual, média ponderada universitária, melhores 2 de 3, substitutiva condicional) com atalho interativo para carregar diretamente no editor DSL.

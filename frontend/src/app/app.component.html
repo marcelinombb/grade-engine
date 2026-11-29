@@ -1,0 +1,583 @@
+<!-- Header -->
+<header>
+  <div class="brand">
+    <div class="brand-logo">&Sigma;</div>
+    <div>
+      <div class="brand-title">Formula Studio</div>
+      <div style="font-size: 11px; color: var(--text-muted);">Academic Formula Platform &bull; Angular Edition</div>
+    </div>
+    <span class="brand-badge">Angular 18</span>
+  </div>
+
+  <div class="header-actions">
+    <div class="conn-pill">
+      <span class="conn-dot" [class.connected]="apiOnline"></span>
+      <span>{{ apiOnline ? 'API Spring Boot Conectada' : 'Modo Standalone Offline' }}</span>
+    </div>
+    <button class="btn-publish" (click)="publicarVersao()" [disabled]="currentVersion?.status === 'PUBLISHED'">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+      Publicar Versão
+    </button>
+  </div>
+</header>
+
+<!-- Controls Bar -->
+<div class="toolbar">
+  <div class="selector-group">
+    <span class="label-sm">Fórmula:</span>
+    <select [ngModel]="selectedFormulaCode" (ngModelChange)="selecionarFormula($event)">
+      <option *ngFor="let f of formulas" [value]="f.code">{{ f.name }} ({{ f.code }})</option>
+    </select>
+    <button class="btn-secondary btn-sm" (click)="modalNovaFormula = true">+ Nova</button>
+  </div>
+
+  <div class="selector-group">
+    <span class="label-sm">Versão:</span>
+    <select [ngModel]="selectedVersionNumber" (ngModelChange)="selecionarVersao($event)">
+      <option *ngFor="let v of versions" [value]="v.version">v{{ v.version }}</option>
+    </select>
+    <span class="status-badge" [ngClass]="'status-' + (currentVersion?.status || 'DRAFT')">
+      {{ currentVersion?.status || 'DRAFT' }}
+    </span>
+    <button class="btn-secondary btn-sm" (click)="modalNovaVersao = true">+ Nova Versão</button>
+  </div>
+</div>
+
+<!-- Navigation Tabs -->
+<div class="tabs">
+  <button class="tab-btn" [class.active]="activeTab === 'studio'" (click)="activeTab = 'studio'">
+    Regras & Expressão (DSL)
+  </button>
+  <button class="tab-btn" [class.active]="activeTab === 'testes'" (click)="activeTab = 'testes'">
+    Harness de Testes & Qualidade
+  </button>
+  <button class="tab-btn" [class.active]="activeTab === 'simulador'" (click)="activeTab = 'simulador'">
+    Simulador Interativo
+  </button>
+  <button class="tab-btn" [class.active]="activeTab === 'historico'" (click)="activeTab = 'historico'">
+    Histórico & Auditoria
+  </button>
+  <button class="tab-btn" [class.active]="activeTab === 'guia'" (click)="activeTab = 'guia'">
+    Guia de Fórmulas & Funções
+  </button>
+</div>
+
+<!-- Main Content -->
+<div class="main-content">
+
+  <!-- ABA 1: STUDIO (REGRAS E EXPRESSÃO) -->
+  <div class="tab-view" [class.active]="activeTab === 'studio'">
+    <div class="grid-studio">
+      
+      <!-- Coluna Esquerda: Schema de Inputs -->
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+              Dicionário de Entradas (Schema)
+            </span>
+            <button class="btn-secondary btn-sm" (click)="abrirModalNovoInput()">+ Adicionar</button>
+          </div>
+
+          <div class="schema-list">
+            <div *ngIf="getSchemaKeys().length === 0" style="font-size: 13px; color: var(--text-dim);">
+              Nenhuma entrada declarada no schema.
+            </div>
+
+            <div *ngFor="let k of getSchemaKeys()" class="schema-item">
+              <div class="schema-item-header">
+                <span class="schema-code">{{ getInputNome(k) }}</span>
+                <div style="display: flex; gap: 4px;">
+                  <span class="badge-tag">{{ getInputTipo(k) }}</span>
+                  <span class="badge-tag">{{ getInputObrigatorio(k) ? 'Obrigatório' : 'Opcional' }}</span>
+                  <button class="btn-secondary btn-sm" style="padding: 2px 6px; font-size: 11px;" (click)="removerInput(k)">&times;</button>
+                </div>
+              </div>
+              <div class="schema-meta">
+                <span>Intervalo: {{ getInputMin(k) }} .. {{ getInputMax(k) }}</span>
+                <span *ngIf="getInputDescricao(k)">&bull; {{ getInputDescricao(k) }}</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Unmapped Variables Chips -->
+          <div *ngIf="unmappedVariables.length > 0" class="unmapped-box">
+            <div style="font-size: 11.5px; font-weight: 700; color: var(--warning); margin-bottom: 6px;">
+              Variáveis na fórmula sem schema definido:
+            </div>
+            <div class="chips-container">
+              <button *ngFor="let u of unmappedVariables" type="button" class="chip" (click)="adicionarInputRapido(u)">
+                + Adicionar '{{ u }}'
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Política de Arredondamento -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Política de Arredondamento</span>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Casas Decimais (Scale)</label>
+              <select [(ngModel)]="roundPrecision">
+                <option [value]="1">1 casa (ex: 7.5)</option>
+                <option [value]="2">2 casas (ex: 7.55)</option>
+                <option [value]="0">0 casas (Inteiro)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Modo de Arredondamento</label>
+              <select [(ngModel)]="roundMode">
+                <option value="HALF_UP">HALF_UP (Padrão MEC)</option>
+                <option value="HALF_EVEN">HALF_EVEN (Bancário)</option>
+                <option value="DOWN">DOWN (Truncamento)</option>
+                <option value="CEILING">CEILING (Teto)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Coluna Direita: Editor de Expressão -->
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              Expressão da Fórmula (DSL)
+            </span>
+            <button class="btn-primary btn-sm" (click)="salvarVersao()">Salvar Versão</button>
+          </div>
+
+          <!-- Quick insert toolbar -->
+          <div class="editor-toolbar">
+            <span>Inserir Função:</span>
+            <button type="button" class="chip" (click)="inserirFuncao('MEDIA()')">MEDIA(a, b)</button>
+            <button type="button" class="chip" (click)="inserirFuncao('SE( >= 6, , )')">SE(cond, a, b)</button>
+            <button type="button" class="chip" (click)="inserirFuncao('MIN()')">MIN()</button>
+            <button type="button" class="chip" (click)="inserirFuncao('MAX()')">MAX()</button>
+            <button type="button" class="chip" (click)="inserirFuncao('COALESCE(, 0)')">COALESCE(val, 0)</button>
+            <button type="button" class="chip" (click)="inserirFuncao('ARRED(, 1)')">ARRED(val, casas)</button>
+          </div>
+
+          <textarea
+            class="editor-textarea"
+            spellcheck="false"
+            [(ngModel)]="expression"
+            (ngModelChange)="validarExpressaoEmTempoReal()"
+            placeholder="Ex: SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), REC)">
+          </textarea>
+
+          <!-- Feedback de Validação -->
+          <div class="validation-box" [class.valid]="syntaxValid" [class.invalid]="!syntaxValid">
+            <div style="flex: 1;">
+              <div style="font-weight: 700;">{{ syntaxValid ? 'Sintaxe Válida' : 'Erro de Sintaxe' }}</div>
+              <div class="validation-detail">{{ syntaxValid ? syntaxDesc : syntaxError }}</div>
+              <div *ngIf="contractMessage" [style.color]="contractValid ? 'var(--accent)' : 'var(--warning)'" style="margin-top: 6px; font-size: 12px;">
+                {{ contractMessage }}
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Descrição -->
+        <div class="card">
+          <div class="card-header"><span class="card-title">Contexto Pedagógico</span></div>
+          <div style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">
+            {{ currentFormula?.description || 'Sem descrição.' }}
+          </div>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ABA 2: TEST HARNESS & QUALITY GATES -->
+  <div class="tab-view" [class.active]="activeTab === 'testes'">
+    <div class="quality-gate-banner" [class.passed]="testReport?.todosPassaram" [class.failed]="testReport && !testReport.todosPassaram">
+      <div>
+        <div style="font-weight: 700; font-size: 15px;">
+          {{ testReport ? (testReport.todosPassaram ? 'Quality Gate Aprovado (' + testReport.sucessos + '/' + testReport.total + ' passaram)' : 'Quality Gate Bloqueado (' + testReport.falhas + ' falhas)') : 'Test Harness & Quality Gate' }}
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;">
+          O motor determinístico exige 100% de sucesso nos casos de teste antes de autorizar a publicação oficial desta versão.
+        </div>
+      </div>
+      <button class="btn-primary" (click)="rodarTestes()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Rodar Bateria de Testes
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Casos de Teste Cadastrados</span>
+        <button class="btn-secondary btn-sm" (click)="abrirModalNovoTeste()">+ Adicionar Cenário</button>
+      </div>
+
+      <table>
+        <thead>
+          <tr>
+            <th>Cenário / Descrição</th>
+            <th>Entradas</th>
+            <th>Esperado</th>
+            <th>Obtido</th>
+            <th>Status</th>
+            <th style="width: 80px;">Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngIf="testCases.length === 0">
+            <td colspan="6" style="text-align: center; color: var(--text-dim); padding: 24px;">Nenhum caso de teste cadastrado.</td>
+          </tr>
+          <tr *ngFor="let t of testCases; let i = index">
+            <td><strong>{{ t.description }}</strong></td>
+            <td><code>{{ t.inputs | json }}</code></td>
+            <td><strong>{{ t.expectedOutput }}</strong></td>
+            <td>{{ testReport?.itens?.[i]?.saidaObtida !== undefined ? testReport?.itens?.[i]?.saidaObtida : '—' }}</td>
+            <td>
+              <span *ngIf="!testReport" class="badge-tag">Pendente</span>
+              <span *ngIf="testReport && testReport.itens?.[i]?.passou" class="status-badge status-PUBLISHED">&#10003; Passou</span>
+              <span *ngIf="testReport && !testReport.itens?.[i]?.passou" class="status-badge status-DRAFT" style="background: var(--error-tint); color: var(--error);">&#10007; Falhou</span>
+            </td>
+            <td><button class="btn-secondary btn-sm" (click)="removerTeste(t.id)">Excluir</button></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ABA 3: SIMULADOR INTERATIVO -->
+  <div class="tab-view" [class.active]="activeTab === 'simulador'">
+    <div class="grid-studio">
+      <div class="card">
+        <div class="card-header"><span class="card-title">Entradas para Simulação</span></div>
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+          <div *ngFor="let k of getSchemaKeys()" class="form-group">
+            <label style="display: flex; justify-content: space-between;">
+              <span><strong>{{ getInputNome(k) }}</strong> ({{ getInputDescricao(k) || 'Nota' }})</span>
+              <span style="color: var(--text-dim); font-size: 11px;">{{ getInputMin(k) }} a {{ getInputMax(k) }}</span>
+            </label>
+            <input type="number" step="0.1" [(ngModel)]="simInputs[k]" [min]="getInputMin(k)" [max]="getInputMax(k)">
+          </div>
+        </div>
+        <button class="btn-primary" style="margin-top: 14px;" (click)="simularCalculo()">
+          Simular Cálculo Determinístico
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-header"><span class="card-title">Resultado Oficial do Cálculo</span></div>
+        <div class="sim-result-card">
+          <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase;">Nota Final Calculada</div>
+          <div class="sim-number">{{ simResult !== null ? simResult : '—' }}</div>
+          <div style="font-size: 12px; color: var(--text-dim); font-family: var(--font-mono);">
+            {{ simResultMeta }}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABA 4: HISTÓRICO & AUDITORIA -->
+  <div class="tab-view" [class.active]="activeTab === 'historico'">
+    <div class="card">
+      <div class="card-header"><span class="card-title">Versões Registradas</span></div>
+      <table>
+        <thead>
+          <tr>
+            <th>Versão</th>
+            <th>Status</th>
+            <th>Criado Em</th>
+            <th>Publicado Em</th>
+            <th>Publicado Por</th>
+            <th>Expressão</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr *ngFor="let v of versions" style="cursor: pointer;" (click)="atualizarDslSpec(v)">
+            <td><strong>v{{ v.version }}</strong></td>
+            <td><span class="status-badge" [ngClass]="'status-' + v.status">{{ v.status }}</span></td>
+            <td>{{ v.createdAt || '—' }}</td>
+            <td>{{ v.publishedAt || '—' }}</td>
+            <td>{{ v.publishedBy || '—' }}</td>
+            <td><code>{{ v.expression }}</code></td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card" style="margin-top: 24px;">
+      <div class="card-header"><span class="card-title">Especificação Formal da Versão (Auditoria)</span></div>
+      <div class="diff-view">{{ historyDslSpec }}</div>
+    </div>
+  </div>
+
+  <!-- ABA 5: GUIA DE FÓRMULAS & FUNÇÕES -->
+  <div class="tab-view" [class.active]="activeTab === 'guia'">
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+
+      <!-- Visão Geral -->
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+            Visão Geral da Linguagem DSL do Grade Engine
+          </span>
+        </div>
+        <div style="font-size: 14px; line-height: 1.6; color: var(--text-muted);">
+          A DSL do Grade Engine é uma linguagem puramente determinística para cálculo e fechamento de notas escolares e universitárias. 
+          Ela conta com precisão decimal exata via <code>BigDecimal</code>, garantindo ausência de erros de aproximação binária.
+        </div>
+      </div>
+
+      <!-- Operadores -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Operadores Suportados</span></div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
+          <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Aritméticos: + &nbsp; - &nbsp; * &nbsp; /</div>
+            <div style="font-size: 13px; color: var(--text-muted);">
+              Soma, subtração, multiplicação e divisão com precedência matemática padrão. Parênteses <code>( )</code> suportam até 200 níveis de aninhamento.
+            </div>
+          </div>
+          <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Comparadores: &gt; &nbsp; &lt; &nbsp; &gt;= &nbsp; &lt;= &nbsp; = &nbsp; !</div>
+            <div style="font-size: 13px; color: var(--text-muted);">
+              Utilizados no primeiro argumento da função <code>SE(...)</code>. <code>=</code> representa igualdade e <code>!</code> representa diferença.
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Catálogo Completo de Funções -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Catálogo Completo de Funções</span></div>
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MEDIA(termo1, termo2, ...)</span>
+              <span class="badge-tag">Mínimo 1 argumento</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Calcula a média aritmética simples de todos os argumentos fornecidos.</div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+              Exemplo: <code>MEDIA(P1, P2, P3)</code> &rarr; equivalente a <code>(P1 + P2 + P3) / 3</code>
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">SE(condicao, valor_se_verdadeiro, valor_se_falso)</span>
+              <span class="badge-tag">3 argumentos obrigatórios</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">
+              Avalia a condição lógica no primeiro argumento. Se verdadeira, retorna o segundo; senão retorna o terceiro. Suporta aninhamento. (Alias: <code>if(...)</code>)
+            </div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+              Exemplo: <code>SE(MEDIA(N1, N2) &gt;= 6.0, MEDIA(N1, N2), REC)</code>
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MIN(...) &nbsp;|&nbsp; MAX(...)</span>
+              <span class="badge-tag">Mínimo 1 argumento</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Retorna respectivamente o menor ou o maior valor entre os termos.</div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+              Exemplo: <code>MAX(PROVA_REGULAR, COALESCE(SUBSTITUTIVA, 0))</code>
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">COALESCE(valor, valor_padrao)</span>
+              <span class="badge-tag">Alias: PADRAO(...)</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Tratamento seguro contra valores ausentes ou nulos.</div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+              Exemplo: <code>COALESCE(REC, 0)</code> &rarr; se o aluno não fez recuperação, assume 0
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">ARRED(valor, casas_decimais)</span>
+              <span class="badge-tag">Alias: ROUND(...)</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Arredondamento formal com a quantidade de casas indicada.</div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+              Exemplo: <code>ARRED((P1 * 2 + P2 * 3) / 5, 2)</code>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <!-- Receitas Prontas do Mundo Real -->
+      <div class="card">
+        <div class="card-header"><span class="card-title">Receitas de Regras Acadêmicas Reais</span></div>
+        <div style="display: flex; flex-direction: column; gap: 14px;">
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>1. Fechamento Anual com Prova de Recuperação</strong>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              Aprovado se a média semestral for &gt;= 6.0; senão calcula média com a recuperação.
+            </div>
+            <code>SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))</code>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>2. Média Ponderada da Graduação</strong>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('(P1 * 2 + P2 * 3 + TRAB * 1) / 6')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              P1 peso 2, P2 peso 3 e Trabalhos peso 1. Soma dos pesos = 6.
+            </div>
+            <code>(P1 * 2 + P2 * 3 + TRAB * 1) / 6</code>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>3. Melhores 2 de 3 (Descarte da Menor Nota)</strong>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('(P1 + P2 + P3 - MIN(P1, P2, P3)) / 2')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              O aluno faz 3 provas, descarta a menor e calcula a média das 2 melhores.
+            </div>
+            <code>(P1 + P2 + P3 - MIN(P1, P2, P3)) / 2</code>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>4. Prova Substitutiva que só conta se melhorar</strong>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('MEDIA(P1, MAX(P2, COALESCE(SUB, 0)))')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              A nota P2 é substituída por SUB apenas se SUB for superior a P2.
+            </div>
+            <code>MEDIA(P1, MAX(P2, COALESCE(SUB, 0)))</code>
+          </div>
+
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+</div>
+
+<!-- Modais -->
+
+<!-- Modal: Nova Fórmula -->
+<div class="modal-overlay" [class.open]="modalNovaFormula">
+  <div class="modal">
+    <h3 style="margin: 0; font-size: 16px;">Criar Nova Fórmula</h3>
+    <div class="form-group">
+      <label>Código Identificador</label>
+      <input type="text" [(ngModel)]="novoFormulaCode" placeholder="ex: media_recuperacao_final">
+    </div>
+    <div class="form-group">
+      <label>Nome Amigável</label>
+      <input type="text" [(ngModel)]="novoFormulaName" placeholder="ex: Média com Recuperação Final">
+    </div>
+    <div class="form-group">
+      <label>Categoria</label>
+      <input type="text" [(ngModel)]="novoFormulaCat" value="EDUCACAO_BASICA">
+    </div>
+    <div class="form-group">
+      <label>Descrição Pedagógica</label>
+      <textarea [(ngModel)]="novoFormulaDesc" placeholder="Descreva o propósito da regra..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" (click)="modalNovaFormula = false">Cancelar</button>
+      <button class="btn-primary" (click)="submeterNovaFormula()">Criar Fórmula</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Nova Versão -->
+<div class="modal-overlay" [class.open]="modalNovaVersao">
+  <div class="modal">
+    <h3 style="margin: 0; font-size: 16px;">Criar Nova Versão</h3>
+    <div class="form-group">
+      <label>Número da Nova Versão</label>
+      <input type="text" [(ngModel)]="novoVersaoNum" placeholder="ex: 1.1 ou 2.0">
+    </div>
+    <div style="font-size: 12.5px; color: var(--text-muted);">
+      A nova versão herdará o schema de inputs da versão atual para você editar como rascunho (DRAFT).
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" (click)="modalNovaVersao = false">Cancelar</button>
+      <button class="btn-primary" (click)="submeterNovaVersao()">Criar Versão</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Novo Input -->
+<div class="modal-overlay" [class.open]="modalNovoInput">
+  <div class="modal">
+    <h3 style="margin: 0; font-size: 16px;">Adicionar Variável de Entrada (Input)</h3>
+    <div class="form-group">
+      <label>Nome da Variável</label>
+      <input type="text" [(ngModel)]="novoInputNome" placeholder="ex: REC, N3, TRAB">
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <div class="form-group">
+        <label>Valor Mínimo</label>
+        <input type="number" [(ngModel)]="novoInputMin" step="0.1">
+      </div>
+      <div class="form-group">
+        <label>Valor Máximo</label>
+        <input type="number" [(ngModel)]="novoInputMax" step="0.1">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>
+        <input type="checkbox" [(ngModel)]="novoInputReq"> Entrada Obrigatória
+      </label>
+    </div>
+    <div class="form-group">
+      <label>Descrição</label>
+      <input type="text" [(ngModel)]="novoInputDesc" placeholder="ex: Prova Substitutiva">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" (click)="modalNovoInput = false">Cancelar</button>
+      <button class="btn-primary" (click)="submeterNovoInput()">Salvar Entrada</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Novo Teste -->
+<div class="modal-overlay" [class.open]="modalNovoTeste">
+  <div class="modal">
+    <h3 style="margin: 0; font-size: 16px;">Novo Caso de Teste</h3>
+    <div class="form-group">
+      <label>Descrição do Cenário</label>
+      <input type="text" [(ngModel)]="novoTesteDesc" placeholder="ex: Aprovado com recuperação">
+    </div>
+    <div class="form-group">
+      <label>Valores das Entradas</label>
+      <div *ngFor="let k of getSchemaKeys()" style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+        <span style="font-size: 13px; font-weight: 600;">{{ getInputNome(k) }}:</span>
+        <input type="number" step="0.1" [(ngModel)]="novoTesteInputs[k]" style="width: 120px;">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Saída Esperada (Resultado Oficial)</label>
+      <input type="number" step="0.1" [(ngModel)]="novoTesteExp" placeholder="ex: 7.5">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" (click)="modalNovoTeste = false">Cancelar</button>
+      <button class="btn-primary" (click)="submeterNovoTeste()">Adicionar Caso de Teste</button>
+    </div>
+  </div>
+</div>

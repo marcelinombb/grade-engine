@@ -12,6 +12,7 @@ import com.gradeengine.formula.application.*;
 import com.gradeengine.formula.config.*;
 import com.gradeengine.formula.infrastructure.persistence.*;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.math.BigDecimal;
 
 /**
@@ -25,6 +26,21 @@ public record DefinicaoInput(
     boolean obrigatorio,
     String descricao
 ) {
+    @JsonProperty("type")
+    public String type() {
+        return tipo;
+    }
+
+    @JsonProperty("required")
+    public boolean required() {
+        return obrigatorio;
+    }
+
+    @JsonProperty("description")
+    public String description() {
+        return descricao;
+    }
+
     public static DefinicaoInput decimalObrigatorio(String nome, double min, double max, String descricao) {
         return new DefinicaoInput(
             nome,
