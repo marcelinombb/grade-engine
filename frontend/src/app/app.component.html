@@ -178,7 +178,7 @@
             class="editor-textarea"
             spellcheck="false"
             [ngModel]="expression()"
-            (ngModelChange)="expression.set($event)"
+            (ngModelChange)="aoMudarExpressao($event)"
             placeholder="Ex: SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), REC)">
           </textarea>
 

@@ -340,3 +340,28 @@ Anteriormente, o operador necessitava alternar entre abas distintas ("Regras & E
    * Abertura direta de receitas do catálogo de fórmulas direciona o operador para a tela unificada, permitindo edição e teste de simulação imediatos.
 3. **Paridade com a Interface Estática:**
    * Atualizado tanto o frontend Angular 20 (`frontend/`) quanto o Formula Studio embutido no Spring Boot (`src/main/resources/static/index.html` e `docs/index.html`).
+
+---
+
+### ADR 017: Edição Contínua de Rascunhos, Remoção Imutável de Schema e Simulação Dinâmica
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+Durante o refinamento iterativo no Formula Studio, foram identificadas duas limitações de usabilidade e contrato:
+1. **Remoção de Variáveis do Schema:** A exclusão de um campo de entrada pelo botão `&times;` sofria mutação em memória sem clonagem imutável do objeto nos Signals do Angular e não possuía rota HTTP `PUT` no backend para persistir alterações em rascunhos existentes.
+2. **Desacoplamento do Simulador:** Ao alterar o texto da fórmula no editor ou selecionar outra fórmula no dropdown, o endpoint `/simulate` continuava avaliando a expressão estática salva no repositório da versão, ignorando o rascunho em edição pelo usuário.
+
+#### Decisão
+1. **Contrato REST para Edição de Rascunho (`PUT /api/v1/formulas/{code}/versions/{version}`):**
+   * Exposto endpoint explícito `PUT` para atualizar expressão, schema de inputs e política de arredondamento de versões em estado `DRAFT`.
+   * Atualizado `POST` para atuar como upsert seguro caso a versão enviada já exista em modo rascunho, bloqueando alterações apenas se estiver `PUBLISHED` ou `DEPRECATED`.
+2. **Simulação Dinâmica com Fallback Transparente:**
+   * O endpoint `POST /{code}/versions/{version}/simulate` agora aceita parâmetros opcionais `expression` e `rounding_policy` no corpo da requisição. Se informados, o cálculo determinístico é executado imediatamente sobre a expressão digitada em tempo real no editor.
+3. **Reatividade Signals First no Frontend Angular 20:**
+   * Implementada clonagem imutável ao remover ou adicionar entradas no schema (`{ ...v.inputsSchema }`), garantindo que os Signals derivados (`schemaKeys`, `simInputs`) reajam instantaneamente.
+   * `aoMudarExpressao()` dispara simulação automática assim que a sintaxe estiver válida.
+   * `selecionarFormula()` e `selecionarVersaoObj()` sincronizam simultaneamente o editor, o schema e o simulador para a fórmula e versão ativas.
+4. **Sincronização com o Formula Studio Estático:**
+   * Replicado o mesmo comportamento nos arquivos `src/main/resources/static/index.html` e `docs/index.html`.

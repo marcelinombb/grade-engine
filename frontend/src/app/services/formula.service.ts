@@ -98,6 +98,10 @@ export class FormulaService {
     return this.http.post<FormulaVersion>(`${this.apiUrl}/${code}/versions`, data);
   }
 
+  updateVersion(code: string, version: string, data: any): Observable<FormulaVersion> {
+    return this.http.put<FormulaVersion>(`${this.apiUrl}/${code}/versions/${version}`, data);
+  }
+
   getTests(code: string, version: string): Observable<FormulaTestCase[]> {
     return this.http.get<FormulaTestCase[]>(`${this.apiUrl}/${code}/versions/${version}/tests`);
   }
@@ -118,7 +122,16 @@ export class FormulaService {
     return this.http.post<FormulaVersion>(`${this.apiUrl}/${code}/versions/${version}/publish`, { published_by: publishedBy });
   }
 
-  simulate(code: string, version: string, inputs: Record<string, number>): Observable<{ result: number }> {
-    return this.http.post<{ result: number }>(`${this.apiUrl}/${code}/versions/${version}/simulate`, { inputs });
+  simulate(
+    code: string,
+    version: string,
+    inputs: Record<string, number>,
+    expression?: string,
+    roundingPolicy?: RoundingPolicy
+  ): Observable<{ result: number }> {
+    const payload: any = { inputs };
+    if (expression) payload.expression = expression;
+    if (roundingPolicy) payload.rounding_policy = roundingPolicy;
+    return this.http.post<{ result: number }>(`${this.apiUrl}/${code}/versions/${version}/simulate`, payload);
   }
 }

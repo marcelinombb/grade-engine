@@ -90,12 +90,42 @@ public class FormulaController {
         @RequestBody JsonNode body
     ) {
         String versaoStr = body.get("version").asText();
-        String expressao = body.get("expression").asText();
-        Map<String, DefinicaoInput> schema = parseSchema(body.get("inputs_schema"));
-        PoliticaArredondamento politica = parseRoundingPolicy(body.get("rounding_policy"));
+        String expressao = body.has("expression") ? body.get("expression").asText() : "";
+        JsonNode schemaNode = body.has("inputs_schema") ? body.get("inputs_schema") : body.get("inputsSchema");
+        Map<String, DefinicaoInput> schema = parseSchema(schemaNode);
+        JsonNode rpNode = body.has("rounding_policy") ? body.get("rounding_policy") : body.get("roundingPolicy");
+        PoliticaArredondamento politica = parseRoundingPolicy(rpNode);
+
+        Optional<FormulaVersion> existente = versionRepo.buscarPorFormulaEVersao(code, versaoStr);
+        if (existente.isPresent()) {
+            if (!existente.get().status().isImutavel()) {
+                FormulaVersion atualizada = lifecycleService.atualizarVersao(existente.get().id(), expressao, schema, politica);
+                return ResponseEntity.ok(atualizada);
+            }
+            throw new IllegalArgumentException("A versão " + versaoStr + " já existe e está imutável.");
+        }
 
         FormulaVersion versao = lifecycleService.criarVersao(code, versaoStr, expressao, schema, politica);
         return ResponseEntity.status(HttpStatus.CREATED).body(versao);
+    }
+
+    @PutMapping("/{code}/versions/{version}")
+    public ResponseEntity<FormulaVersion> atualizarVersao(
+        @PathVariable("code") String code,
+        @PathVariable("version") String version,
+        @RequestBody JsonNode body
+    ) {
+        FormulaVersion versao = versionRepo.buscarPorFormulaEVersao(code, version)
+            .orElseThrow(() -> new IllegalArgumentException("Versão não encontrada: " + version));
+
+        String expressao = body.has("expression") ? body.get("expression").asText() : versao.expression();
+        JsonNode schemaNode = body.has("inputs_schema") ? body.get("inputs_schema") : body.get("inputsSchema");
+        Map<String, DefinicaoInput> schema = schemaNode != null ? parseSchema(schemaNode) : versao.inputsSchema();
+        JsonNode rpNode = body.has("rounding_policy") ? body.get("rounding_policy") : body.get("roundingPolicy");
+        PoliticaArredondamento politica = rpNode != null ? parseRoundingPolicy(rpNode) : versao.roundingPolicy();
+
+        FormulaVersion atualizada = lifecycleService.atualizarVersao(versao.id(), expressao, schema, politica);
+        return ResponseEntity.ok(atualizada);
     }
 
     @GetMapping("/{code}/versions/{version}")
@@ -189,8 +219,12 @@ public class FormulaController {
         @PathVariable("version") String version,
         @RequestBody JsonNode body
     ) {
-        Map<String, BigDecimal> inputs = parseInputs(body.get("inputs"));
-        BigDecimal resultado = executionService.simular(code, version, inputs);
+        Map<String, BigDecimal> inputs = parseInputs(body != null ? body.get("inputs") : null);
+        String expressao = body != null && body.has("expression") ? body.get("expression").asText() : null;
+        JsonNode rpNode = body != null ? (body.has("rounding_policy") ? body.get("rounding_policy") : body.get("roundingPolicy")) : null;
+        PoliticaArredondamento politica = rpNode != null ? parseRoundingPolicy(rpNode) : null;
+
+        BigDecimal resultado = executionService.simular(code, version, expressao, inputs, politica);
         return ResponseEntity.ok(Map.of("result", resultado));
     }
 

@@ -118,12 +118,30 @@ public class FormulaExecutionService {
         String versaoEspecifica,
         Map<String, BigDecimal> inputs
     ) {
+        return simular(formulaCode, versaoEspecifica, null, inputs, null);
+    }
+
+    public BigDecimal simular(
+        String formulaCode,
+        String versaoEspecifica,
+        String expressaoOpcional,
+        Map<String, BigDecimal> inputs,
+        PoliticaArredondamento politicaOpcional
+    ) {
         FormulaVersion versao = versionRepository.buscarPorFormulaEVersao(formulaCode, versaoEspecifica)
             .orElseThrow(() -> new IllegalArgumentException("Versão " + versaoEspecifica + " não encontrada para " + formulaCode));
 
+        String expressao = (expressaoOpcional != null && !expressaoOpcional.isBlank())
+            ? expressaoOpcional
+            : versao.expression();
+
+        PoliticaArredondamento politica = politicaOpcional != null
+            ? politicaOpcional
+            : versao.roundingPolicy();
+
         ContextoDeCalculo contexto = ContextoDeCalculo.deDecimais(inputs);
         try {
-            return engine.avaliarDecimal(versao.expression(), contexto, versao.roundingPolicy());
+            return engine.avaliarDecimal(expressao, contexto, politica);
         } catch (ErroDoMotor erro) {
             throw new IllegalArgumentException("Erro na simulação: " + erro.getMessage(), erro);
         }

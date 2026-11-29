@@ -1226,6 +1226,7 @@
     validarExpressaoEmTempoReal();
     await carregarTestes();
     renderizarHistorico();
+    executarSimulacao();
   }
 
   // Renderizar Schema de Inputs
@@ -1300,6 +1301,10 @@
     const editor = document.getElementById("expressionEditor");
     editor.addEventListener("input", () => {
       validarExpressaoEmTempoReal();
+      const res = validarFormula(editor.value.trim());
+      if (res.valida) {
+        executarSimulacao();
+      }
     });
   }
 
@@ -1312,6 +1317,10 @@
     editor.focus();
     editor.selectionStart = editor.selectionEnd = start + offsetCursor;
     validarExpressaoEmTempoReal();
+    const res = validarFormula(editor.value.trim());
+    if (res.valida) {
+      executarSimulacao();
+    }
   }
 
   // Validação em Tempo Real (AST + Contrato)
@@ -1372,7 +1381,7 @@
   }
 
   // Ações de Schema
-  function adicionarInputRapido(nome) {
+  async function adicionarInputRapido(nome) {
     if (!state.currentVersion.inputsSchema) state.currentVersion.inputsSchema = {};
     state.currentVersion.inputsSchema[nome] = {
       name: nome,
@@ -1384,12 +1393,43 @@
     };
     renderizarInputsSchema();
     validarExpressaoEmTempoReal();
+    if (state.apiOnline) {
+      await salvarRascunhoVersaoSilenciosamente();
+    }
+    executarSimulacao();
   }
 
-  function removerInput(nome) {
+  async function removerInput(nome) {
+    if (!state.currentVersion || !state.currentVersion.inputsSchema) return;
     delete state.currentVersion.inputsSchema[nome];
     renderizarInputsSchema();
     validarExpressaoEmTempoReal();
+    if (state.apiOnline) {
+      await salvarRascunhoVersaoSilenciosamente();
+    }
+    executarSimulacao();
+  }
+
+  async function salvarRascunhoVersaoSilenciosamente() {
+    if (!state.apiOnline || !state.currentVersion) return;
+    try {
+      const payload = {
+        version: state.currentVersion.version,
+        expression: document.getElementById("expressionEditor").value.trim(),
+        inputs_schema: state.currentVersion.inputsSchema,
+        rounding_policy: {
+          precision: parseInt(document.getElementById("roundPrecision").value, 10),
+          mode: document.getElementById("roundMode").value
+        }
+      };
+      await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions/${state.currentVersion.version}`, {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload)
+      });
+    } catch (e) {
+      console.error(e);
+    }
   }
 
   // Salvar Rascunho / Atualizar Versão
@@ -1408,8 +1448,8 @@
           inputs_schema: state.currentVersion.inputsSchema,
           rounding_policy: state.currentVersion.roundingPolicy
         };
-        const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions`, {
-          method: "POST",
+        const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions/${state.currentVersion.version}`, {
+          method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload)
         });
@@ -1425,6 +1465,7 @@
 
     alert("Alterações salvas localmente!");
     validarExpressaoEmTempoReal();
+    executarSimulacao();
   }
 
   // Casos de Teste & Harness
@@ -1581,24 +1622,37 @@
 
   // Simulador Interativo
   async function executarSimulacao() {
-    const schema = state.currentVersion.inputsSchema || {};
+    const schema = state.currentVersion ? (state.currentVersion.inputsSchema || {}) : {};
     const inputs = {};
     for (const k of Object.keys(schema)) {
       const el = document.getElementById(`sim_input_${k}`);
       if (el) inputs[k] = parseFloat(el.value || 0);
     }
 
-    if (state.apiOnline) {
+    const expr = document.getElementById("expressionEditor").value.trim();
+    const precision = parseInt(document.getElementById("roundPrecision").value, 10);
+    const mode = document.getElementById("roundMode").value;
+
+    if (state.apiOnline && state.currentVersion) {
       try {
         const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions/${state.currentVersion.version}/simulate`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ inputs })
+          body: JSON.stringify({
+            inputs,
+            expression: expr,
+            rounding_policy: { precision, mode }
+          })
         });
         if (resp.ok) {
           const data = await resp.json();
           document.getElementById("simResultValue").textContent = data.result;
-          document.getElementById("simResultMeta").textContent = `Versão v${state.currentVersion.version} | Motor Determinístico Spring Boot | Precisão ${state.currentVersion.roundingPolicy?.precision || 1}`;
+          document.getElementById("simResultMeta").textContent = `Versão v${state.currentVersion.version} | Motor Determinístico Spring Boot | Precisão ${precision}`;
+          return;
+        } else {
+          const err = await resp.json();
+          document.getElementById("simResultValue").textContent = "—";
+          document.getElementById("simResultMeta").textContent = "Erro: " + (err.error || "Falha na simulação");
           return;
         }
       } catch (e) {
@@ -1606,7 +1660,7 @@
       }
     }
 
-    alert("Execute o backend Spring Boot para simulação oficial determinística.");
+    document.getElementById("simResultMeta").textContent = "Inicie o backend Spring Boot para simulação oficial determinística.";
   }
 
   // Histórico & Diff

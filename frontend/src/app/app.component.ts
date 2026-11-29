@@ -7,7 +7,8 @@ import {
   FormulaVersion,
   DefinicaoInput,
   FormulaTestCase,
-  RelatorioTestes
+  RelatorioTestes,
+  RoundingPolicy
 } from './services/formula.service';
 
 declare global {
@@ -244,7 +245,7 @@ ${inputsLines}
         next: (data) => {
           this.versions.set(data);
           if (data.length > 0) {
-            this.selecionarVersao(data[0].version);
+            this.selecionarVersaoObj(data[0]);
           } else {
             this.carregarVersaoMock(code);
           }
@@ -283,19 +284,36 @@ ${inputsLines}
       }
     ];
     this.versions.set(mockVersions);
-    this.selecionarVersao(mockVersions[0].version);
+    this.selecionarVersaoObj(mockVersions[0]);
+  }
+
+  selecionarVersaoObj(v: FormulaVersion): void {
+    this.selectedVersionNumber.set(v.version);
+    this.expression.set(v.expression || '');
+    this.roundPrecision.set(v.roundingPolicy?.precision ?? 1);
+    this.roundMode.set(v.roundingPolicy?.mode || 'HALF_UP');
+
+    const inputs: Record<string, number> = {};
+    const schema = v.inputsSchema || {};
+    for (const k of Object.keys(schema)) {
+      inputs[k] = 7.0;
+    }
+    this.simInputs.set(inputs);
+    this.simResult.set(null);
+    this.simResultMeta.set('Aguardando simulação');
+
+    this.carregarTestes();
+    if (this.apiOnline() && Object.keys(schema).length > 0) {
+      this.simularCalculo();
+    }
   }
 
   selecionarVersao(versionNumber: string): void {
     this.selectedVersionNumber.set(versionNumber);
-    const v = this.currentVersion();
+    const v = this.versions().find(item => item.version === versionNumber);
     if (v) {
-      this.expression.set(v.expression || '');
-      this.roundPrecision.set(v.roundingPolicy?.precision ?? 1);
-      this.roundMode.set(v.roundingPolicy?.mode || 'HALF_UP');
+      this.selecionarVersaoObj(v);
     }
-    this.carregarTestes();
-    this.inicializarSimulador();
   }
 
   // Schema Accessors (defensivo contra undefined)
@@ -332,34 +350,99 @@ ${inputsLines}
   }
 
   // Ações de Edição
+  aoMudarExpressao(novaExpr: string): void {
+    this.expression.set(novaExpr);
+    if (this.syntaxValid()) {
+      this.simularCalculo();
+    }
+  }
+
   inserirFuncao(snippet: string): void {
     const atual = this.expression();
-    this.expression.set((atual ? atual + ' ' : '') + snippet);
+    const nova = (atual ? atual + ' ' : '') + snippet;
+    this.aoMudarExpressao(nova);
   }
 
   adicionarInputRapido(nome: string): void {
     const v = this.currentVersion();
+    const f = this.currentFormula();
     if (!v) return;
-    if (!v.inputsSchema) v.inputsSchema = {};
-    v.inputsSchema[nome] = {
-      nome: nome,
-      tipo: 'DECIMAL',
-      min: 0,
-      max: 10,
-      obrigatorio: true,
-      descricao: 'Variável detectada automaticamente'
+
+    const novoSchema: Record<string, DefinicaoInput> = {
+      ...(v.inputsSchema || {}),
+      [nome]: {
+        nome: nome,
+        tipo: 'DECIMAL',
+        min: 0,
+        max: 10,
+        obrigatorio: true,
+        descricao: 'Variável detectada automaticamente'
+      }
     };
-    // Gatilho de reatividade para versions
-    this.versions.update(list => [...list]);
-    this.inicializarSimulador();
+
+    const versaoAtualizada: FormulaVersion = {
+      ...v,
+      inputsSchema: novoSchema
+    };
+
+    this.versions.update(list => list.map(item => item.version === v.version ? versaoAtualizada : item));
+    this.simInputs.update(map => ({ ...map, [nome]: 7.0 }));
+
+    if (this.apiOnline() && f) {
+      this.salvarVersaoSilenciosamente();
+    } else {
+      this.simularCalculo();
+    }
   }
 
   removerInput(k: string): void {
     const v = this.currentVersion();
+    const f = this.currentFormula();
     if (!v?.inputsSchema) return;
-    delete v.inputsSchema[k];
-    this.versions.update(list => [...list]);
-    this.inicializarSimulador();
+
+    const novoSchema = { ...v.inputsSchema };
+    delete novoSchema[k];
+
+    const versaoAtualizada: FormulaVersion = {
+      ...v,
+      inputsSchema: novoSchema
+    };
+
+    this.versions.update(list => list.map(item => item.version === v.version ? versaoAtualizada : item));
+    this.simInputs.update(map => {
+      const copy = { ...map };
+      delete copy[k];
+      return copy;
+    });
+
+    if (this.apiOnline() && f) {
+      this.salvarVersaoSilenciosamente();
+    } else {
+      this.simularCalculo();
+    }
+  }
+
+  salvarVersaoSilenciosamente(): void {
+    const v = this.currentVersion();
+    const f = this.currentFormula();
+    if (!v || !f) return;
+
+    const payload = {
+      version: v.version,
+      expression: this.expression(),
+      inputs_schema: v.inputsSchema,
+      rounding_policy: {
+        precision: Number(this.roundPrecision()),
+        mode: this.roundMode()
+      }
+    };
+
+    this.formulaService.updateVersion(f.code, v.version, payload).subscribe({
+      next: () => {
+        this.simularCalculo();
+      },
+      error: (err) => console.error('Erro ao salvar versão silenciosamente:', err)
+    });
   }
 
   salvarVersao(): void {
@@ -373,14 +456,15 @@ ${inputsLines}
       mode: this.roundMode()
     };
 
+    const payload = {
+      version: v.version,
+      expression: v.expression,
+      inputs_schema: v.inputsSchema,
+      rounding_policy: v.roundingPolicy
+    };
+
     if (this.apiOnline()) {
-      const payload = {
-        version: v.version,
-        expression: v.expression,
-        inputs_schema: v.inputsSchema,
-        rounding_policy: v.roundingPolicy
-      };
-      this.formulaService.createVersion(f.code, payload).subscribe({
+      this.formulaService.updateVersion(f.code, v.version, payload).subscribe({
         next: () => {
           alert('Versão atualizada com sucesso no backend Spring Boot!');
           this.carregarVersoes(f.code);
@@ -491,8 +575,20 @@ ${inputsLines}
     const v = this.currentVersion();
     if (!f || !v) return;
 
+    const expr = (this.expression() || '').trim();
+    if (!expr) {
+      this.simResult.set(null);
+      this.simResultMeta.set('Fórmula vazia no editor');
+      return;
+    }
+
+    const rp: RoundingPolicy = {
+      precision: Number(this.roundPrecision()),
+      mode: this.roundMode()
+    };
+
     if (this.apiOnline()) {
-      this.formulaService.simulate(f.code, v.version, this.simInputs()).subscribe({
+      this.formulaService.simulate(f.code, v.version, this.simInputs(), expr, rp).subscribe({
         next: (res) => {
           this.simResult.set(res.result);
           this.simResultMeta.set(`Versão v${v.version} | Motor Spring Boot (BigDecimal) | Precisão ${this.roundPrecision()}`);
@@ -509,7 +605,7 @@ ${inputsLines}
 
   // Guia & Receitas
   carregarReceita(expr: string): void {
-    this.expression.set(expr);
+    this.aoMudarExpressao(expr);
     this.activeTab.set('studio');
     alert('Expressão carregada no Editor DSL com sucesso!');
   }

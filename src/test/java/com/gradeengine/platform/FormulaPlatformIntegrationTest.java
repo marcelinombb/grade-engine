@@ -162,11 +162,82 @@ public class FormulaPlatformIntegrationTest {
         assertEquals(0, jsonBatch.get("falhas").asInt());
     }
 
+    @Test
+    void atualizacaoVersaoESimulacaoDinamica() throws Exception {
+        // Criar formula para teste
+        post(baseUrl, """
+            {
+              "code": "dinamica_teste",
+              "name": "Teste Dinamico",
+              "description": "Teste",
+              "category": "GERAL"
+            }
+            """);
+
+        // Criar versao 1.0 com N1 e N2
+        post(baseUrl + "/dinamica_teste/versions", """
+            {
+              "version": "1.0",
+              "expression": "MEDIA(N1, N2)",
+              "inputs_schema": {
+                "N1": { "type": "DECIMAL", "min": 0, "max": 10, "required": true },
+                "N2": { "type": "DECIMAL", "min": 0, "max": 10, "required": true }
+              }
+            }
+            """);
+
+        // 1. Simular com a expressao padrao da versao
+        HttpResponse<String> respSimPadrao = post(baseUrl + "/dinamica_teste/versions/1.0/simulate", """
+            {
+              "inputs": { "N1": 6.0, "N2": 8.0 }
+            }
+            """);
+        assertEquals(200, respSimPadrao.statusCode());
+        JsonNode jsonSimPadrao = mapper.readTree(respSimPadrao.body());
+        assertEquals(7.0, jsonSimPadrao.get("result").asDouble());
+
+        // 2. Simular com expressao dinamica enviada do editor
+        HttpResponse<String> respSimDinamica = post(baseUrl + "/dinamica_teste/versions/1.0/simulate", """
+            {
+              "expression": "N1 * 2 + N2",
+              "inputs": { "N1": 6.0, "N2": 8.0 }
+            }
+            """);
+        assertEquals(200, respSimDinamica.statusCode());
+        JsonNode jsonSimDinamica = mapper.readTree(respSimDinamica.body());
+        assertEquals(20.0, jsonSimDinamica.get("result").asDouble());
+
+        // 3. Atualizar versao via PUT (removendo N2 e adicionando PESO)
+        HttpResponse<String> respPut = put(baseUrl + "/dinamica_teste/versions/1.0", """
+            {
+              "expression": "N1 * PESO",
+              "inputs_schema": {
+                "N1": { "type": "DECIMAL", "min": 0, "max": 10, "required": true },
+                "PESO": { "type": "DECIMAL", "min": 1, "max": 5, "required": true }
+              }
+            }
+            """);
+        assertEquals(200, respPut.statusCode());
+        JsonNode jsonPut = mapper.readTree(respPut.body());
+        assertEquals("N1 * PESO", jsonPut.get("expression").asText());
+        assertFalse(jsonPut.get("inputsSchema").has("N2"), "N2 deve ter sido removido do schema");
+        assertTrue(jsonPut.get("inputsSchema").has("PESO"), "PESO deve existir no schema");
+    }
+
     private HttpResponse<String> post(String uri, String body) throws Exception {
         HttpRequest req = HttpRequest.newBuilder()
             .uri(URI.create(uri))
             .header("Content-Type", "application/json")
             .POST(HttpRequest.BodyPublishers.ofString(body))
+            .build();
+        return client.send(req, HttpResponse.BodyHandlers.ofString());
+    }
+
+    private HttpResponse<String> put(String uri, String body) throws Exception {
+        HttpRequest req = HttpRequest.newBuilder()
+            .uri(URI.create(uri))
+            .header("Content-Type", "application/json")
+            .PUT(HttpRequest.BodyPublishers.ofString(body))
             .build();
         return client.send(req, HttpResponse.BodyHandlers.ofString());
     }
