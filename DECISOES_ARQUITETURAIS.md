@@ -1,0 +1,185 @@
+# Registro de Decisões de Arquitetura (ADR)
+## Academic Formula Platform
+
+Este documento registra as decisões de arquitetura e produto acordadas para a evolução do motor de cálculo de notas para a **Academic Formula Platform**.
+
+---
+
+### ADR 001: Separação entre Calculation Engine e Academic Formula Platform
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+A proposta inicial contemplava a expansão da sintaxe da DSL para incluir blocos declarativos estruturados (`FORMULA { INPUTS { ... } CALCULATE { ... } OUTPUT ... }`). No entanto, o motor existente (`grade-engine` / `exitus_grade_engine`) já possui lexer, parser, AST e avaliação funcional para expressões matemáticas.
+
+#### Decisão
+1. **Preservar a DSL atual:** A DSL permanece como uma linguagem pura de expressões matemáticas (ex: `MEDIA(N1, N2, N3)`, `SE(MEDIA(P1, P2) >= 6, 10, 0)`).
+2. **Metadados fora da DSL:** A definição de contratos (entradas, tipos como `DECIMAL`, intervalos permitidos, obrigatoriedade) passa a ser gerenciada pela plataforma através de esquemas estruturados (ex: JSON).
+3. **Desacoplamento de responsabilidades:**
+   * **Calculation Engine:** Biblioteca independente de cálculo. Recebe uma expressão e um contexto (mapa de variáveis) e retorna o resultado determinístico.
+   * **Academic Formula Platform:** Camada de governança responsável por cadastro, validação de contratos, versionamento, suítes de testes, publicação e auditoria de execuções.
+4. **Critério para evolução futura da DSL:** A inclusão de sintaxe para blocos declarativos só ocorrerá se houver necessidade concreta de múltiplos cálculos intermediários, dependências complexas ou múltiplos retornos que não possam ser resolvidos de forma limpa pela abordagem atual.
+
+#### Consequências
+* Menor tempo de desenvolvimento e redução de complexidade no interpretador.
+* O motor de cálculo permanece leve, sem dependências externas e altamente reutilizável.
+* O Formula Studio pode trabalhar com formulários estruturados amigáveis para cadastro de variáveis em vez de exigir que o usuário digite código fonte completo.
+
+---
+
+### ADR 002: Validação Estática e Casos de Teste como Requisito de Publicação
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+Fórmulas acadêmicas afetam diretamente o histórico escolar dos alunos. Erros de digitação de variáveis ou regressões lógicas após alterações não podem chegar ao ambiente de produção.
+
+#### Decisão
+1. **Validação Estática Cruzada:** A plataforma analisa a AST gerada pelo motor e cruza os identificadores utilizados na expressão com a lista declarada de `inputs`:
+   * Variável usada na expressão e não declarada em `inputs` $\rightarrow$ Erro de compilação.
+   * Variável declarada em `inputs` e não usada na expressão $\rightarrow$ Aviso (*warning*).
+2. **Testes Mandatórios para Publicação:** Uma versão de fórmula só pode transicionar do estado de rascunho/desenvolvimento para `PUBLICADA` se possuir casos de teste cadastrados (`FormulaTestCase`) e todos forem executados com sucesso no motor oficial de cálculo.
+3. **Imutabilidade pós-publicação:** Uma versão publicada é imutável. Qualquer alteração subsequente exige a criação de uma nova versão (ex: `1.0` $\rightarrow$ `1.1`).
+
+---
+
+### ADR 003: Governança e Papel da Inteligência Artificial
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+A plataforma prevê o uso de LLMs para auxiliar usuários (explicar fórmulas, traduzir linguagem natural para expressões e sugerir testes).
+
+#### Decisão
+1. **IA estritamente consultiva:** A IA não toma decisões acadêmicas, não calcula notas oficiais e não publica fórmulas automaticamente.
+2. **Execução determinística:** O cálculo oficial de notas é sempre executado pelo Calculation Engine determinístico.
+3. **Privacidade e LGPD:** Nenhuma informação identificável de alunos (PII) é enviada a modelos de linguagem; o assistente opera apenas com metadados e expressões abstratas.
+
+---
+
+### ADR 004: Modelo Híbrido de Propriedade de Fórmulas
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Decisão
+Adotar o modelo híbrido: o sistema disponibiliza um catálogo central de modelos de fórmulas pré-configurados (templates oficiais). Cada instituição (tenant) pode reutilizar diretamente ou clonar um modelo para personalização autônoma, mantendo histórico e rastreabilidade da origem.
+
+
+---
+
+### ADR 005: Modelagem do Domínio e Entidades Principais
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Decisão
+O domínio central da plataforma é modelado em quatro entidades principais:
+
+1. **`Formula`**: Representa a identidade e o conceito de uma regra de cálculo (ex: "Média Final do Ensino Fundamental II").
+   * Campos: `id` (UUID), `tenant_id` (UUID, nulo para templates globais), `code` (slug único por tenant), `name`, `description`, `origin_template_id` (rastreabilidade se clonado de template), `created_at`.
+2. **`FormulaVersion`**: Definição da versão de uma fórmula.
+   * Campos: `id` (UUID), `formula_id` (UUID), `version` (string semântica, ex: `1.0`), `expression` (texto da DSL), `inputs_schema` (JSONB com definições de variáveis, tipos, limites e obrigatoriedade), `rounding_policy` (JSONB com precisão e modo), `status` (`DRAFT`, `IN_TESTING`, `PUBLISHED`, `DEPRECATED`), `published_at`, `published_by`.
+3. **`FormulaTestCase`**: Cenários de teste associados a uma versão para garantir integridade.
+   * Campos: `id` (UUID), `formula_version_id` (UUID), `description`, `inputs` (JSONB com valores simulados), `expected_output` (numérico), `last_run_passed` (boolean), `last_run_at`.
+4. **`FormulaExecution`**: Registro imutável de execução para fins de auditoria acadêmica.
+   * Campos: `id` (UUID), `tenant_id` (UUID), `formula_version_id` (UUID da versão exata executada), `context_reference` (identificador do contexto, ex: id do aluno/diário), `inputs_snapshot` (JSONB com as notas exatas utilizadas), `result` (numérico calculado), `executed_at`.
+
+---
+
+### ADR 006: Máquina de Estados e Ciclo de Vida da Versão
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Decisão
+Uma versão de fórmula (`FormulaVersion`) segue um ciclo de vida rigoroso:
+
+1. **`DRAFT` (Rascunho):**
+   * Estado inicial. Permite edição irrestrita da expressão, entradas e política de arredondamento.
+2. **`IN_TESTING` (Em Teste):**
+   * Sintaxe e semântica estática já validadas contra o schema de `inputs`.
+   * Permite cadastrar e executar casos de teste (`FormulaTestCase`).
+   * Qualquer alteração na expressão retorna o estado para `DRAFT`.
+3. **`PUBLISHED` (Publicada):**
+   * Atingido somente após 100% dos testes associados passarem com sucesso.
+   * **Imutável**: Nenhum campo da fórmula ou de seus testes pode ser modificado.
+   * Versão disponível para consumo em produção.
+4. **`DEPRECATED` (Depreciada):**
+   * Versão descontinuada (substituída por uma versão mais recente).
+   * Mantida para reexecução histórica e auditoria de cálculos passados.
+
+---
+
+### ADR 007: Política de Arredondamento e Precisão Decimal Explícita
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Decisão
+1. **Precisão e Escala:** Toda fórmula deve ter uma política explícita de arredondamento (`rounding_policy`) declarada na versão:
+   * `precision`: Número de casas decimais (ex: 1 ou 2).
+   * `mode`: Modo de arredondamento formal (ex: `HALF_UP` tradicional escolar, `HALF_EVEN` bancário, `FLOOR` truncamento).
+2. **Execução sem ponto flutuante binário:** Cálculos que envolvem notas utilizam representação decimal com escala definida (`BigDecimal` / ponto fixo) para evitar erros de aproximação de ponto flutuante binário (`IEEE 754`).
+
+
+---
+
+### ADR 008: Especificação e Padrões da API REST
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Decisão
+1. **Contratos Documentados:** A especificação formal dos endpoints da plataforma foi definida no arquivo `API_SPECIFICATION.md` na raiz do projeto.
+2. **Separação de Papéis:**
+   * Endpoints de **Gestão e Studio**: Criação, validação sintática/semântica, simulação e suíte de testes.
+   * Endpoints de **Execução Oficial**: Consumo pelo ERP com geração de registro imutável de auditoria (`POST /execute` e `POST /execute-batch`).
+3. **Multi-tenancy:** Identificado via header HTTP padrão `X-Tenant-ID`, permitindo isolamento de dados entre diferentes instituições e acesso compartilhado a modelos oficiais (`origin_template_id`).
+
+
+---
+
+### ADR 009: Evolução Técnica do Calculation Engine (`grade-engine`)
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+Para atender às necessidades da Academic Formula Platform (validação estática, rigor aritmético, flexibilidade para usuários e tratamento de notas ausentes), o motor Java precisa de evoluções pontuais sem quebrar a API pública legada.
+
+#### Decisão
+1. **Extração Pública de Identificadores:**
+   * O motor expõe o método `extrairVariaveis(String formula)` e inclui o `Set<String>` de variáveis no retorno de `ResultadoValidacao.Valida`.
+   * Paridade no `validador.js` incluindo `variaveis: [...]` para feedback instantâneo no Formula Studio.
+2. **Case-Insensitivity de Funções e Palavras-Chave:**
+   * Funções e condicionais podem ser invocadas em maiúsculas ou minúsculas (ex: `MEDIA`, `media`, `SE`, `se`, `IF`, `if`, `MIN`, `min`, `MAX`, `max`).
+3. **Aritmética de Alta Precisão com `BigDecimal` e Arredondamento:**
+   * Criação do record `PoliticaArredondamento(int precisao, RoundingMode modo)`.
+   * Suporte a avaliação decimal exata via `BigDecimal`, evitando desvios de precisão de ponto flutuante binário (`double`).
+   * Preservação da API baseada em `double` para retrocompatibilidade.
+4. **Tratamento de Notas Opcionais:**
+   * Inclusão da função `COALESCE(variavel, valor_se_ausente)` / `PADRAO(variavel, valor_se_ausente)` para tratar cenários como recuperação anual ou avaliações facultativas sem lançar exceção de variável inexistente.
+
+
+---
+
+### ADR 010: Isolamento de Funções em Pacote Próprio e Catálogo Extensível
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+Anteriormente, o suporte a funções embutidas (`media`, `if`/`se`, `min`, `max`, `coalesce`, `round`) estava disperso em declarações `switch` rígidas dentro de `Parser.java`, `Avaliador.java` e `AvaliadorDecimal.java`. Essa abordagem violava o princípio Aberto/Fechado (OCP), dificultava a criação de novas funções matemáticas e impedia que a plataforma consultasse metadados (como aridade e documentação) dinamicamente.
+
+#### Decisão
+1. **Pacote Dedicado:** Criar o pacote `com.gradeengine.funcoes` para abrigar todas as definições e implementações de funções.
+2. **Interface `Funcao`:** Cada função implementa um contrato próprio definindo:
+   * Nome canônico e aliases alternativos (ex: `"se"` e `["if"]`).
+   * Aridade mínima e máxima.
+   * Método de avaliação recebendo argumentos em AST (`List<Expr>`), contexto e despachante de avaliação (permitindo avaliação *eager* para matemáticas ou *lazy/curto-circuito* para condicionais e tratamento de nulos).
+3. **Catálogo Central (`CatalogoDeFuncoes`):** Registro singleton/estático com busca $O(1)$ case-insensitive. O `Parser` valida a existência e a aridade através do catálogo, eliminando `switch-cases` manuais.
+4. **Metadados para Formula Studio:** A plataforma pode expor via API o catálogo de funções disponíveis com aridades e descrições para auto-complete e tooltips no editor.
