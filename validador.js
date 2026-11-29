@@ -24,7 +24,9 @@
     if (typeof module === "object" && module.exports) {
         module.exports = factory();
     } else {
-        root.validarFormula = factory().validarFormula;
+        const api = factory();
+        root.validarFormula = api.validarFormula;
+        root.avaliarFormula = api.avaliarFormula;
     }
 })(typeof self !== "undefined" ? self : this, function () {
     "use strict";
@@ -287,7 +289,7 @@
                     if (nomeNormalizado === "media") return this.parseMedia(nome);
                     if (nomeNormalizado === "min" || nomeNormalizado === "max") return this.parseMinMax(nome);
                     if (nomeNormalizado === "coalesce" || nomeNormalizado === "padrao") return this.parseCoalesce(nome);
-                    if (nomeNormalizado === "round") return this.parseRound(nome);
+                    if (nomeNormalizado === "round" || nomeNormalizado === "arred") return this.parseRound(nome);
                     throw new ErroDeFormula(`A função '${nome}' não existe`);
                 }
 
@@ -510,6 +512,142 @@
     }
 
     // ---------------------------------------------------------------
+    // Avaliador determinístico client-side (para modo offline / GitHub Pages)
+    // ---------------------------------------------------------------
+
+    function arredondar(valor, precisao, modo) {
+        const casas = Number.isInteger(precisao) && precisao >= 0 ? precisao : 1;
+        const fator = Math.pow(10, casas);
+        // Mitiga artefatos de ponto flutuante binário (ex: 1.005 * 100 -> 100.5)
+        const escalado = Number((valor * fator).toPrecision(12));
+        const modoNorm = (modo || "HALF_UP").toUpperCase();
+
+        let inteiro;
+        switch (modoNorm) {
+            case "DOWN":
+                inteiro = Math.trunc(escalado);
+                break;
+            case "FLOOR":
+                inteiro = Math.floor(escalado);
+                break;
+            case "CEILING":
+                inteiro = Math.ceil(escalado);
+                break;
+            case "HALF_EVEN": {
+                const floorVal = Math.floor(escalado);
+                const frac = Math.abs(escalado - floorVal);
+                if (Math.abs(frac - 0.5) < 1e-10) {
+                    inteiro = floorVal % 2 === 0 ? floorVal : floorVal + 1;
+                } else {
+                    inteiro = Math.round(escalado);
+                }
+                break;
+            }
+            case "HALF_UP":
+            default:
+                inteiro = escalado >= 0
+                    ? Math.floor(escalado + 0.5)
+                    : Math.ceil(escalado - 0.5);
+                break;
+        }
+        return Number((inteiro / fator).toFixed(casas));
+    }
+
+    function resolverVariavel(nome, inputs) {
+        if (!inputs || typeof inputs !== "object") {
+            throw new ErroDeFormula(`Variável não informada: '${nome}'`);
+        }
+        if (Object.prototype.hasOwnProperty.call(inputs, nome)) {
+            const val = inputs[nome];
+            if (val === null || val === undefined || val === "" || Number.isNaN(Number(val))) {
+                throw new ErroDeFormula(`Variável não informada: '${nome}'`);
+            }
+            return Number(val);
+        }
+        const alvo = nome.toLowerCase();
+        for (const chave of Object.keys(inputs)) {
+            if (chave.toLowerCase() === alvo) {
+                const val = inputs[chave];
+                if (val === null || val === undefined || val === "" || Number.isNaN(Number(val))) {
+                    throw new ErroDeFormula(`Variável não informada: '${nome}'`);
+                }
+                return Number(val);
+            }
+        }
+        throw new ErroDeFormula(`Variável não informada: '${nome}'`);
+    }
+
+    function avaliarNo(node, inputs) {
+        switch (node.tipo) {
+            case "Numero":
+                return node.valor;
+            case "Variavel":
+                return resolverVariavel(node.nome, inputs);
+            case "Soma":
+                return avaliarNo(node.esquerda, inputs) + avaliarNo(node.direita, inputs);
+            case "Subtracao":
+                return avaliarNo(node.esquerda, inputs) - avaliarNo(node.direita, inputs);
+            case "Multiplicacao":
+                return avaliarNo(node.esquerda, inputs) * avaliarNo(node.direita, inputs);
+            case "Divisao": {
+                const divisor = avaliarNo(node.direita, inputs);
+                if (divisor === 0) {
+                    throw new ErroDeFormula("Divisão por zero na fórmula");
+                }
+                return avaliarNo(node.esquerda, inputs) / divisor;
+            }
+            case "Maior":
+                return avaliarNo(node.esquerda, inputs) > avaliarNo(node.direita, inputs);
+            case "Menor":
+                return avaliarNo(node.esquerda, inputs) < avaliarNo(node.direita, inputs);
+            case "MaiorIgual":
+                return avaliarNo(node.esquerda, inputs) >= avaliarNo(node.direita, inputs);
+            case "MenorIgual":
+                return avaliarNo(node.esquerda, inputs) <= avaliarNo(node.direita, inputs);
+            case "Igual":
+                return Math.abs(avaliarNo(node.esquerda, inputs) - avaliarNo(node.direita, inputs)) < 1e-10;
+            case "Diferente":
+                return Math.abs(avaliarNo(node.esquerda, inputs) - avaliarNo(node.direita, inputs)) >= 1e-10;
+            case "Funcao": {
+                const fn = node.nome.toLowerCase();
+                if (fn === "if" || fn === "se") {
+                    const cond = avaliarNo(node.args[0], inputs);
+                    return cond ? avaliarNo(node.args[1], inputs) : avaliarNo(node.args[2], inputs);
+                }
+                if (fn === "media") {
+                    const soma = node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs), 0);
+                    return soma / node.args.length;
+                }
+                if (fn === "min") {
+                    return Math.min(...node.args.map(arg => avaliarNo(arg, inputs)));
+                }
+                if (fn === "max") {
+                    return Math.max(...node.args.map(arg => avaliarNo(arg, inputs)));
+                }
+                if (fn === "coalesce" || fn === "padrao") {
+                    try {
+                        const val = avaliarNo(node.args[0], inputs);
+                        if (val === null || val === undefined || Number.isNaN(val)) {
+                            return avaliarNo(node.args[1], inputs);
+                        }
+                        return val;
+                    } catch (_e) {
+                        return avaliarNo(node.args[1], inputs);
+                    }
+                }
+                if (fn === "round" || fn === "arred") {
+                    const val = avaliarNo(node.args[0], inputs);
+                    const casas = node.args.length > 1 ? Math.round(avaliarNo(node.args[1], inputs)) : 0;
+                    return arredondar(val, casas, "HALF_UP");
+                }
+                throw new ErroDeFormula(`A função '${node.nome}' não existe`);
+            }
+            default:
+                throw new ErroDeFormula(`Nó AST desconhecido: ${node.tipo}`);
+        }
+    }
+
+    // ---------------------------------------------------------------
     // API pública
     // ---------------------------------------------------------------
 
@@ -532,5 +670,27 @@
         }
     }
 
-    return { validarFormula };
+    function avaliarFormula(formula, inputs, roundingPolicy) {
+        try {
+            const tokens = new Lexer(formula).tokens();
+            const ast = new Parser(tokens).parse();
+            const bruto = avaliarNo(ast, inputs || {});
+            if (typeof bruto !== "number" || !Number.isFinite(bruto)) {
+                throw new ErroDeFormula("A expressão não resultou em um valor numérico válido");
+            }
+            const precisao = roundingPolicy && roundingPolicy.precision !== undefined ? Number(roundingPolicy.precision) : 1;
+            const modo = roundingPolicy && roundingPolicy.mode ? roundingPolicy.mode : "HALF_UP";
+            return {
+                ok: true,
+                resultado: arredondar(bruto, precisao, modo)
+            };
+        } catch (erro) {
+            if (erro instanceof ErroDeFormula) {
+                return { ok: false, erro: erro.message };
+            }
+            throw erro;
+        }
+    }
+
+    return { validarFormula, avaliarFormula };
 });

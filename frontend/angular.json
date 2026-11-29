@@ -56,6 +56,31 @@
               ],
               "outputHashing": "all"
             },
+            "gh-pages": {
+              "outputPath": {
+                "base": "../docs",
+                "browser": ""
+              },
+              "baseHref": "./",
+              "optimization": {
+                "scripts": true,
+                "styles": { "minify": true },
+                "fonts": false
+              },
+              "budgets": [
+                {
+                  "type": "initial",
+                  "maximumWarning": "500kB",
+                  "maximumError": "1MB"
+                },
+                {
+                  "type": "anyComponentStyle",
+                  "maximumWarning": "15kB",
+                  "maximumError": "30kB"
+                }
+              ],
+              "outputHashing": "all"
+            },
             "development": {
               "optimization": false,
               "extractLicenses": false,

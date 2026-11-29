@@ -71,9 +71,54 @@ export interface RelatorioTestes {
 })
 export class FormulaService {
   private http = inject(HttpClient);
-  public apiUrl = 'http://localhost:8080/api/v1/formulas';
+  private readonly STORAGE_KEY = 'grade_engine_api_url';
+  public apiUrl = this.loadInitialApiUrl();
+
+  private loadInitialApiUrl(): string {
+    try {
+      const saved = localStorage.getItem(this.STORAGE_KEY);
+      if (saved && saved.trim()) {
+        return this.normalizeUrl(saved);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
+      return 'http://localhost:8080/api/v1/formulas';
+    }
+    return '';
+  }
+
+  public normalizeUrl(raw: string): string {
+    const trimmed = (raw || '').trim().replace(/\/+$/, '');
+    if (!trimmed) return '';
+    if (trimmed.endsWith('/api/v1/formulas')) return trimmed;
+    if (trimmed.endsWith('/api/v1')) return `${trimmed}/formulas`;
+    return `${trimmed}/api/v1/formulas`;
+  }
+
+  public setApiUrl(raw: string): string {
+    const normalized = this.normalizeUrl(raw);
+    this.apiUrl = normalized;
+    try {
+      if (normalized) {
+        localStorage.setItem(this.STORAGE_KEY, normalized);
+      } else {
+        localStorage.removeItem(this.STORAGE_KEY);
+      }
+    } catch {
+      // ignore
+    }
+    return normalized;
+  }
 
   checkConnection(): Observable<boolean> {
+    if (!this.apiUrl) {
+      return new Observable(obs => {
+        obs.next(false);
+        obs.complete();
+      });
+    }
     return new Observable(obs => {
       this.http.get<Formula[]>(this.apiUrl).subscribe({
         next: () => { obs.next(true); obs.complete(); },

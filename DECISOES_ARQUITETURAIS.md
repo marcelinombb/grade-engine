@@ -365,3 +365,24 @@ Durante o refinamento iterativo no Formula Studio, foram identificadas duas limi
    * `selecionarFormula()` e `selecionarVersaoObj()` sincronizam simultaneamente o editor, o schema e o simulador para a fórmula e versão ativas.
 4. **Sincronização com o Formula Studio Estático:**
    * Replicado o mesmo comportamento nos arquivos `src/main/resources/static/index.html` e `docs/index.html`.
+
+---
+
+### ADR 018: Publicação do Formula Studio (Angular 20) no GitHub Pages com Modo Híbrido Client-Side
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+O GitHub Pages serve apenas arquivos estáticos e não executa containers ou processos Java/Spring Boot. Para disponibilizar uma demonstração pública, interativa e imediata do Formula Studio (Angular 20 Signals First) sem depender de servidores com *cold start*, era necessário permitir que a aplicação operasse de forma autônoma no navegador quando desconectada da API, mantendo a capacidade de se conectar ao backend Spring Boot oficial sempre que disponível.
+
+#### Decisão
+1. **Avaliador Determinístico Client-Side em `validador.js`:**
+   * Adicionada a função `avaliarFormula(formula, inputs, roundingPolicy)` diretamente sobre a mesma AST produzida pelo `Lexer` e `Parser` do `validador.js`, preservando paridade de sintaxe, aliases (`SE`/`IF`, `COALESCE`/`PADRAO`, `ARRED`/`ROUND`) e modos de arredondamento (`HALF_UP`, `HALF_EVEN`, `DOWN`, `CEILING`, `FLOOR`).
+   * Adicionado também o alias `arred` em `FuncaoRound.java` no motor Java para paridade estrita.
+2. **Modo Híbrido & Persistência em `localStorage` no Angular 20:**
+   * Quando conectado à API Spring Boot, todas as simulações, testes e publicações utilizam exclusivamente o motor determinístico canônico em Java (`BigDecimal`).
+   * Quando offline (ex: GitHub Pages), o Formula Studio alterna automaticamente para o **Modo Standalone (Client-Side)**, executando simulações e Quality Gates localmente e persistindo fórmulas, versões, schemas e casos de teste no `localStorage` (com botão para restaurar os dados de demonstração).
+   * Adicionado modal clicável no indicador de conexão do cabeçalho para que o usuário informe qualquer URL de backend Spring Boot (local ou em nuvem, como Render/Fly.io).
+3. **Build Angular 20 Direto para `docs/` (GitHub Pages):**
+   * Criada a configuração `gh-pages` em `frontend/angular.json` e o script `npm run build:gh-pages` (`--base-href ./`, `outputPath: ../docs`), acompanhado de `docs/.nojekyll`.

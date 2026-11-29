@@ -19,7 +19,22 @@ declare global {
       erro?: string;
       variaveis?: string[];
     };
+    avaliarFormula?: (
+      formula: string,
+      inputs: Record<string, number>,
+      roundingPolicy?: { precision?: number; mode?: string }
+    ) => {
+      ok: boolean;
+      resultado?: number;
+      erro?: string;
+    };
   }
+}
+
+interface OfflineStore {
+  formulas: Formula[];
+  versions: Record<string, FormulaVersion[]>;
+  tests: Record<string, FormulaTestCase[]>;
 }
 
 @Component({
@@ -38,6 +53,12 @@ export class AppComponent implements OnInit {
 
   // Conectividade com API
   readonly apiOnline = signal<boolean>(false);
+  readonly modalConfigApi = signal<boolean>(false);
+  readonly apiUrlInput = signal<string>('');
+  readonly apiCheckLoading = signal<boolean>(false);
+
+  private readonly OFFLINE_STORAGE_KEY = 'grade_engine_studio_data_v1';
+  private offlineStore: OfflineStore | null = null;
 
   // Fórmulas
   readonly formulas = signal<Formula[]>([]);
@@ -183,18 +204,149 @@ ${inputsLines}
   });
 
   // ==========================================
-  // INICIALIZAÇÃO
+  // INICIALIZAÇÃO E PERSISTÊNCIA OFFLINE
   // ==========================================
 
   ngOnInit(): void {
+    this.apiUrlInput.set(this.formulaService.apiUrl);
     this.verificarConexaoECarregar();
   }
 
   verificarConexaoECarregar(): void {
+    this.apiCheckLoading.set(true);
     this.formulaService.checkConnection().subscribe(online => {
       this.apiOnline.set(online);
+      this.apiCheckLoading.set(false);
       this.carregarFormulas();
     });
+  }
+
+  abrirModalConfigApi(): void {
+    this.apiUrlInput.set(this.formulaService.apiUrl);
+    this.modalConfigApi.set(true);
+  }
+
+  salvarConfigApi(): void {
+    const normalized = this.formulaService.setApiUrl(this.apiUrlInput());
+    this.apiUrlInput.set(normalized);
+    this.modalConfigApi.set(false);
+    this.verificarConexaoECarregar();
+  }
+
+  usarModoOffline(): void {
+    this.formulaService.setApiUrl('');
+    this.apiUrlInput.set('');
+    this.apiOnline.set(false);
+    this.modalConfigApi.set(false);
+    this.carregarFormulas();
+  }
+
+  resetarDadosDemoOffline(): void {
+    if (!confirm('Restaurar todas as fórmulas, versões e testes de demonstração locais?')) return;
+    try {
+      localStorage.removeItem(this.OFFLINE_STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    this.offlineStore = this.criarStoreDemoInicial();
+    this.persistirOfflineStore();
+    this.modalConfigApi.set(false);
+    if (!this.apiOnline()) {
+      this.carregarMockFallback();
+    }
+  }
+
+  private getOfflineStore(): OfflineStore {
+    if (this.offlineStore) return this.offlineStore;
+    try {
+      const raw = localStorage.getItem(this.OFFLINE_STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw) as OfflineStore;
+        if (parsed && Array.isArray(parsed.formulas) && parsed.formulas.length > 0) {
+          this.offlineStore = parsed;
+          return parsed;
+        }
+      }
+    } catch {
+      // ignore corrupted storage
+    }
+    this.offlineStore = this.criarStoreDemoInicial();
+    this.persistirOfflineStore();
+    return this.offlineStore;
+  }
+
+  private persistirOfflineStore(): void {
+    if (!this.offlineStore) return;
+    try {
+      localStorage.setItem(this.OFFLINE_STORAGE_KEY, JSON.stringify(this.offlineStore));
+    } catch {
+      // ignore storage quota errors
+    }
+  }
+
+  private criarStoreDemoInicial(): OfflineStore {
+    const now = new Date().toISOString();
+    return {
+      formulas: [
+        {
+          code: 'MEDIA_ANUAL',
+          name: 'Média Anual com Recuperação',
+          description: 'Calcula a média de duas etapas regulares (N1 e N2). Se menor que 6.0, calcula a média entre a média regular e a prova de recuperação (REC).',
+          category: 'EDUCACAO_BASICA'
+        },
+        {
+          code: 'MEDIA_PONDERADA_GRADUACAO',
+          name: 'Média Ponderada da Graduação (P1x2 + P2x3 + Trabx1)',
+          description: 'Ponderação clássica de graduação: P1 tem peso 2, P2 tem peso 3 e Trabalhos tem peso 1.',
+          category: 'ENSINO_SUPERIOR'
+        }
+      ],
+      versions: {
+        MEDIA_ANUAL: [
+          {
+            id: 'demo_v1_media_anual',
+            formulaCode: 'MEDIA_ANUAL',
+            version: '1.0',
+            expression: 'SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))',
+            inputsSchema: {
+              N1: { nome: 'N1', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota do 1º Semestre' },
+              N2: { nome: 'N2', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota do 2º Semestre' },
+              REC: { nome: 'REC', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: false, descricao: 'Prova de Recuperação Semestral' }
+            },
+            roundingPolicy: { precision: 1, mode: 'HALF_UP' },
+            status: 'DRAFT',
+            createdAt: now
+          }
+        ],
+        MEDIA_PONDERADA_GRADUACAO: [
+          {
+            id: 'demo_v1_media_ponderada',
+            formulaCode: 'MEDIA_PONDERADA_GRADUACAO',
+            version: '1.0',
+            expression: 'ARRED((P1 * 2 + P2 * 3 + TRAB * 1) / 6, 2)',
+            inputsSchema: {
+              P1: { nome: 'P1', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Prova 1 (Peso 2)' },
+              P2: { nome: 'P2', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Prova 2 (Peso 3)' },
+              TRAB: { nome: 'TRAB', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Trabalhos Práticos (Peso 1)' }
+            },
+            roundingPolicy: { precision: 2, mode: 'HALF_UP' },
+            status: 'DRAFT',
+            createdAt: now
+          }
+        ]
+      },
+      tests: {
+        'MEDIA_ANUAL::1.0': [
+          { id: 't1', description: 'Aprovado direto sem necessidade de recuperação', inputs: { N1: 7.0, N2: 8.0 }, expectedOutput: 7.5 },
+          { id: 't2', description: 'Recuperação aplicada com sucesso', inputs: { N1: 4.0, N2: 4.0, REC: 8.0 }, expectedOutput: 6.0 },
+          { id: 't3', description: 'Recuperação insuficiente para aprovação', inputs: { N1: 2.0, N2: 4.0, REC: 4.0 }, expectedOutput: 3.5 }
+        ],
+        'MEDIA_PONDERADA_GRADUACAO::1.0': [
+          { id: 't4', description: 'Cálculo ponderado regular', inputs: { P1: 7.5, P2: 8.2, TRAB: 9.0 }, expectedOutput: 8.1 },
+          { id: 't5', description: 'Nota máxima em todas as etapas', inputs: { P1: 10.0, P2: 10.0, TRAB: 10.0 }, expectedOutput: 10.0 }
+        ]
+      }
+    };
   }
 
   carregarFormulas(): void {
@@ -216,22 +368,11 @@ ${inputsLines}
   }
 
   private carregarMockFallback(): void {
-    const mocks: Formula[] = [
-      {
-        code: 'MEDIA_ANUAL',
-        name: 'Média Anual com Recuperação',
-        description: 'Calcula a média de duas etapas regulares (N1 e N2). Se menor que 6.0, calcula com a recuperação (REC).',
-        category: 'EDUCACAO_BASICA'
-      },
-      {
-        code: 'MEDIA_PONDERADA_GRADUACAO',
-        name: 'Média Ponderada da Graduação',
-        description: 'P1 peso 2, P2 peso 3 e Trabalhos peso 1.',
-        category: 'ENSINO_SUPERIOR'
-      }
-    ];
-    this.formulas.set(mocks);
-    this.selecionarFormula(mocks[0].code);
+    const store = this.getOfflineStore();
+    this.formulas.set([...store.formulas]);
+    if (store.formulas.length > 0) {
+      this.selecionarFormula(store.formulas[0].code);
+    }
   }
 
   selecionarFormula(code: string): void {
@@ -258,33 +399,28 @@ ${inputsLines}
   }
 
   private carregarVersaoMock(code: string): void {
-    const isPond = code.includes('PONDERADA');
-    const mockVersions: FormulaVersion[] = [
-      {
-        id: 'v1',
-        formulaCode: code,
-        version: '1.0',
-        expression: isPond
-          ? '(P1 * 2 + P2 * 3 + TRAB * 1) / 6'
-          : 'SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))',
-        inputsSchema: isPond
-          ? {
-              P1: { nome: 'P1', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Prova 1' },
-              P2: { nome: 'P2', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Prova 2' },
-              TRAB: { nome: 'TRAB', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Trabalhos' }
-            }
-          : {
-              N1: { nome: 'N1', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: '1º Semestre' },
-              N2: { nome: 'N2', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: '2º Semestre' },
-              REC: { nome: 'REC', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: false, descricao: 'Recuperação' }
-            },
-        roundingPolicy: { precision: isPond ? 2 : 1, mode: 'HALF_UP' },
-        status: 'DRAFT',
-        createdAt: new Date().toISOString()
-      }
-    ];
-    this.versions.set(mockVersions);
-    this.selecionarVersaoObj(mockVersions[0]);
+    const store = this.getOfflineStore();
+    if (!store.versions[code] || store.versions[code].length === 0) {
+      store.versions[code] = [
+        {
+          id: 'v1_' + Date.now(),
+          formulaCode: code,
+          version: '1.0',
+          expression: 'MEDIA(N1, N2)',
+          inputsSchema: {
+            N1: { nome: 'N1', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota 1' },
+            N2: { nome: 'N2', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota 2' }
+          },
+          roundingPolicy: { precision: 1, mode: 'HALF_UP' },
+          status: 'DRAFT',
+          createdAt: new Date().toISOString()
+        }
+      ];
+      this.persistirOfflineStore();
+    }
+    const list = store.versions[code];
+    this.versions.set([...list]);
+    this.selecionarVersaoObj(list[0]);
   }
 
   selecionarVersaoObj(v: FormulaVersion): void {
@@ -292,6 +428,7 @@ ${inputsLines}
     this.expression.set(v.expression || '');
     this.roundPrecision.set(v.roundingPolicy?.precision ?? 1);
     this.roundMode.set(v.roundingPolicy?.mode || 'HALF_UP');
+    this.testReport.set(null);
 
     const inputs: Record<string, number> = {};
     const schema = v.inputsSchema || {};
@@ -303,7 +440,7 @@ ${inputsLines}
     this.simResultMeta.set('Aguardando simulação');
 
     this.carregarTestes();
-    if (this.apiOnline() && Object.keys(schema).length > 0) {
+    if (Object.keys(schema).length > 0) {
       this.simularCalculo();
     }
   }
@@ -357,10 +494,37 @@ ${inputsLines}
     }
   }
 
+  aoMudarPrecisao(novaPrecisao: number): void {
+    this.roundPrecision.set(Number(novaPrecisao));
+    if (this.syntaxValid()) {
+      this.simularCalculo();
+    }
+  }
+
+  aoMudarModoArred(novoModo: string): void {
+    this.roundMode.set(novoModo);
+    if (this.syntaxValid()) {
+      this.simularCalculo();
+    }
+  }
+
   inserirFuncao(snippet: string): void {
     const atual = this.expression();
     const nova = (atual ? atual + ' ' : '') + snippet;
     this.aoMudarExpressao(nova);
+  }
+
+  private sincronizarVersaoOffline(formulaCode: string, versaoAtualizada: FormulaVersion): void {
+    const store = this.getOfflineStore();
+    const list = store.versions[formulaCode] || [];
+    const idx = list.findIndex(item => item.version === versaoAtualizada.version);
+    if (idx >= 0) {
+      list[idx] = versaoAtualizada;
+    } else {
+      list.push(versaoAtualizada);
+    }
+    store.versions[formulaCode] = [...list];
+    this.persistirOfflineStore();
   }
 
   adicionarInputRapido(nome: string): void {
@@ -391,6 +555,7 @@ ${inputsLines}
     if (this.apiOnline() && f) {
       this.salvarVersaoSilenciosamente();
     } else {
+      if (f) this.sincronizarVersaoOffline(f.code, versaoAtualizada);
       this.simularCalculo();
     }
   }
@@ -418,6 +583,7 @@ ${inputsLines}
     if (this.apiOnline() && f) {
       this.salvarVersaoSilenciosamente();
     } else {
+      if (f) this.sincronizarVersaoOffline(f.code, versaoAtualizada);
       this.simularCalculo();
     }
   }
@@ -450,17 +616,20 @@ ${inputsLines}
     const f = this.currentFormula();
     if (!v || !f) return;
 
-    v.expression = this.expression();
-    v.roundingPolicy = {
-      precision: Number(this.roundPrecision()),
-      mode: this.roundMode()
+    const versaoAtualizada: FormulaVersion = {
+      ...v,
+      expression: this.expression(),
+      roundingPolicy: {
+        precision: Number(this.roundPrecision()),
+        mode: this.roundMode()
+      }
     };
 
     const payload = {
-      version: v.version,
-      expression: v.expression,
-      inputs_schema: v.inputsSchema,
-      rounding_policy: v.roundingPolicy
+      version: versaoAtualizada.version,
+      expression: versaoAtualizada.expression,
+      inputs_schema: versaoAtualizada.inputsSchema,
+      rounding_policy: versaoAtualizada.roundingPolicy
     };
 
     if (this.apiOnline()) {
@@ -472,11 +641,18 @@ ${inputsLines}
         error: (err) => alert('Erro ao salvar: ' + (err.error?.error || err.message))
       });
     } else {
-      alert('Versão atualizada localmente!');
+      this.versions.update(list => list.map(item => item.version === v.version ? versaoAtualizada : item));
+      this.sincronizarVersaoOffline(f.code, versaoAtualizada);
+      this.simularCalculo();
+      alert('Versão salva localmente no navegador (localStorage)!');
     }
   }
 
   // Test Harness & Quality Gate
+  private getTestStorageKey(code: string, version: string): string {
+    return `${code}::${version}`;
+  }
+
   carregarTestes(): void {
     const f = this.currentFormula();
     const v = this.currentVersion();
@@ -488,10 +664,9 @@ ${inputsLines}
         error: () => this.testCases.set([])
       });
     } else {
-      this.testCases.set([
-        { id: 't1', description: 'Aprovado sem recuperação', inputs: { N1: 7.0, N2: 8.0 }, expectedOutput: 7.5 },
-        { id: 't2', description: 'Recuperação aprovada', inputs: { N1: 4.0, N2: 4.0, REC: 8.0 }, expectedOutput: 6.0 }
-      ]);
+      const store = this.getOfflineStore();
+      const key = this.getTestStorageKey(f.code, v.version);
+      this.testCases.set([...(store.tests[key] || [])]);
     }
   }
 
@@ -500,14 +675,64 @@ ${inputsLines}
     const v = this.currentVersion();
     if (!f || !v) return;
 
-    if (!this.apiOnline()) {
-      alert('Conecte ao backend Spring Boot para executar o Test Harness canônico.');
+    if (this.apiOnline()) {
+      this.formulaService.runTests(f.code, v.version).subscribe({
+        next: (report) => this.testReport.set(report),
+        error: (err) => alert('Erro ao rodar testes: ' + err.message)
+      });
       return;
     }
 
-    this.formulaService.runTests(f.code, v.version).subscribe({
-      next: (report) => this.testReport.set(report),
-      error: (err) => alert('Erro ao rodar testes: ' + err.message)
+    // Modo Standalone Client-Side (GitHub Pages / Offline)
+    const inicio = performance.now();
+    const expr = (this.expression() || '').trim();
+    const rp: RoundingPolicy = {
+      precision: Number(this.roundPrecision()),
+      mode: this.roundMode()
+    };
+    const avaliador = window.avaliarFormula;
+    const casos = this.testCases();
+    const itens = casos.map(tc => {
+      if (typeof avaliador !== 'function') {
+        return {
+          testCaseId: tc.id,
+          descricao: tc.description,
+          passou: false,
+          saidaEsperada: tc.expectedOutput,
+          saidaObtida: NaN,
+          mensagemErro: 'Avaliador client-side indisponível'
+        };
+      }
+      const res = avaliador(expr, tc.inputs, rp);
+      if (!res.ok || res.resultado === undefined) {
+        return {
+          testCaseId: tc.id,
+          descricao: tc.description,
+          passou: false,
+          saidaEsperada: tc.expectedOutput,
+          saidaObtida: NaN,
+          mensagemErro: res.erro || 'Erro ao avaliar'
+        };
+      }
+      const passou = Math.abs(res.resultado - tc.expectedOutput) < 1e-6;
+      return {
+        testCaseId: tc.id,
+        descricao: tc.description,
+        passou,
+        saidaEsperada: tc.expectedOutput,
+        saidaObtida: res.resultado
+      };
+    });
+
+    const sucessos = itens.filter(i => i.passou).length;
+    const falhas = itens.length - sucessos;
+    this.testReport.set({
+      total: itens.length,
+      sucessos,
+      falhas,
+      todosPassaram: itens.length > 0 && falhas === 0,
+      itens,
+      tempoExecucaoMs: Math.max(1, Math.round(performance.now() - inicio))
     });
   }
 
@@ -529,9 +754,32 @@ ${inputsLines}
         error: (err) => alert('Quality Gate rejeitado: ' + (err.error?.error || err.message))
       });
     } else {
-      v.status = 'PUBLISHED';
-      this.versions.update(list => [...list]);
-      alert('Versão marcada como PUBLISHED no Studio.');
+      // Executa Quality Gate local antes de permitir publicação
+      if (!this.syntaxValid() || !this.contractValid()) {
+        alert('Quality Gate rejeitado: corrija a sintaxe e o contrato de variáveis antes de publicar.');
+        return;
+      }
+      this.rodarTestes();
+      const rep = this.testReport();
+      if (!rep || rep.total === 0) {
+        alert('Quality Gate rejeitado: cadastre ao menos 1 caso de teste antes de publicar.');
+        return;
+      }
+      if (!rep.todosPassaram) {
+        alert(`Quality Gate rejeitado: ${rep.falhas} teste(s) falharam. Todos devem passar.`);
+        return;
+      }
+      const publicada: FormulaVersion = {
+        ...v,
+        expression: this.expression(),
+        roundingPolicy: { precision: Number(this.roundPrecision()), mode: this.roundMode() },
+        status: 'PUBLISHED',
+        publishedAt: new Date().toISOString(),
+        publishedBy: 'studio_standalone'
+      };
+      this.versions.update(list => list.map(item => item.version === v.version ? publicada : item));
+      this.sincronizarVersaoOffline(f.code, publicada);
+      alert('Versão aprovada no Quality Gate e marcada como PUBLISHED localmente!');
     }
   }
 
@@ -545,7 +793,12 @@ ${inputsLines}
         next: () => this.carregarTestes()
       });
     } else {
-      this.testCases.update(list => list.filter(t => t.id !== testId));
+      const novaLista = this.testCases().filter(t => t.id !== testId);
+      this.testCases.set(novaLista);
+      const store = this.getOfflineStore();
+      store.tests[this.getTestStorageKey(f.code, v.version)] = novaLista;
+      this.persistirOfflineStore();
+      this.testReport.set(null);
     }
   }
 
@@ -558,16 +811,14 @@ ${inputsLines}
     this.simInputs.set(inputs);
     this.simResult.set(null);
     this.simResultMeta.set('Aguardando simulação');
-    if (this.apiOnline() && this.schemaKeys().length > 0) {
+    if (this.schemaKeys().length > 0) {
       this.simularCalculo();
     }
   }
 
   atualizarSimInput(k: string, valor: number): void {
     this.simInputs.update(map => ({ ...map, [k]: valor }));
-    if (this.apiOnline()) {
-      this.simularCalculo();
-    }
+    this.simularCalculo();
   }
 
   simularCalculo(): void {
@@ -599,7 +850,20 @@ ${inputsLines}
         }
       });
     } else {
-      this.simResultMeta.set('Inicie o servidor Spring Boot na porta 8080 para simulação determinística oficial.');
+      const avaliador = window.avaliarFormula;
+      if (typeof avaliador === 'function') {
+        const res = avaliador(expr, this.simInputs(), rp);
+        if (res.ok && res.resultado !== undefined) {
+          this.simResult.set(res.resultado);
+          this.simResultMeta.set(`Versão v${v.version} | Motor Client-Side (Modo Standalone) | Precisão ${this.roundPrecision()} (${this.roundMode()})`);
+        } else {
+          this.simResult.set(null);
+          this.simResultMeta.set('Erro na simulação: ' + (res.erro || 'Verifique os valores de entrada'));
+        }
+      } else {
+        this.simResult.set(null);
+        this.simResultMeta.set('Avaliador client-side carregando...');
+      }
     }
   }
 
@@ -631,7 +895,10 @@ ${inputsLines}
         }
       });
     } else {
-      this.formulas.update(list => [...list, nova]);
+      const store = this.getOfflineStore();
+      store.formulas = [...store.formulas, nova];
+      this.persistirOfflineStore();
+      this.formulas.set([...store.formulas]);
       this.modalNovaFormula.set(false);
       this.selecionarFormula(nova.code);
     }
@@ -657,18 +924,19 @@ ${inputsLines}
       });
     } else {
       const novaVersao: FormulaVersion = {
-        id: 'v_' + vNum,
+        id: 'v_' + vNum + '_' + Date.now(),
         formulaCode: f.code,
         version: vNum,
         expression: this.expression(),
-        inputsSchema: this.currentVersion()?.inputsSchema || {},
+        inputsSchema: { ...(this.currentVersion()?.inputsSchema || {}) },
         roundingPolicy: { precision: Number(this.roundPrecision()), mode: this.roundMode() },
         status: 'DRAFT',
         createdAt: new Date().toISOString()
       };
+      this.sincronizarVersaoOffline(f.code, novaVersao);
       this.versions.update(list => [...list, novaVersao]);
       this.modalNovaVersao.set(false);
-      this.selecionarVersao(vNum);
+      this.selecionarVersaoObj(novaVersao);
     }
   }
 
@@ -684,20 +952,36 @@ ${inputsLines}
   submeterNovoInput(): void {
     const nome = this.novoInputNome().trim();
     const v = this.currentVersion();
+    const f = this.currentFormula();
     if (!nome || !v) return;
 
-    if (!v.inputsSchema) v.inputsSchema = {};
-    v.inputsSchema[nome] = {
-      nome,
-      tipo: 'DECIMAL',
-      min: Number(this.novoInputMin()),
-      max: Number(this.novoInputMax()),
-      obrigatorio: this.novoInputReq(),
-      descricao: this.novoInputDesc().trim()
+    const novoSchema: Record<string, DefinicaoInput> = {
+      ...(v.inputsSchema || {}),
+      [nome]: {
+        nome,
+        tipo: 'DECIMAL',
+        min: Number(this.novoInputMin()),
+        max: Number(this.novoInputMax()),
+        obrigatorio: this.novoInputReq(),
+        descricao: this.novoInputDesc().trim()
+      }
     };
+
+    const versaoAtualizada: FormulaVersion = {
+      ...v,
+      inputsSchema: novoSchema
+    };
+
     this.modalNovoInput.set(false);
-    this.versions.update(list => [...list]);
-    this.inicializarSimulador();
+    this.versions.update(list => list.map(item => item.version === v.version ? versaoAtualizada : item));
+    this.simInputs.update(map => ({ ...map, [nome]: 7.0 }));
+
+    if (this.apiOnline() && f) {
+      this.salvarVersaoSilenciosamente();
+    } else {
+      if (f) this.sincronizarVersaoOffline(f.code, versaoAtualizada);
+      this.simularCalculo();
+    }
   }
 
   abrirModalNovoTeste(): void {
@@ -735,10 +1019,17 @@ ${inputsLines}
         }
       });
     } else {
-      this.testCases.update(list => [
-        ...list,
-        { id: 't_' + Date.now(), description: desc, inputs: payload.inputs, expectedOutput: payload.expected_output }
-      ]);
+      const novoCaso: FormulaTestCase = {
+        id: 't_' + Date.now(),
+        description: desc,
+        inputs: { ...payload.inputs },
+        expectedOutput: payload.expected_output
+      };
+      const novaLista = [...this.testCases(), novoCaso];
+      this.testCases.set(novaLista);
+      const store = this.getOfflineStore();
+      store.tests[this.getTestStorageKey(f.code, v.version)] = novaLista;
+      this.persistirOfflineStore();
       this.modalNovoTeste.set(false);
     }
   }

@@ -10,10 +10,11 @@
   </div>
 
   <div class="header-actions">
-    <div class="conn-pill">
+    <button type="button" class="conn-pill" (click)="abrirModalConfigApi()" title="Configurar URL do Backend Spring Boot" style="cursor: pointer;">
       <span class="conn-dot" [class.connected]="apiOnline()"></span>
-      <span>{{ apiOnline() ? 'API Spring Boot Conectada' : 'Modo Standalone Offline' }}</span>
-    </div>
+      <span>{{ apiCheckLoading() ? 'Verificando API...' : (apiOnline() ? 'API Spring Boot Conectada' : 'Modo Standalone (Client-Side)') }}</span>
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="opacity: 0.7;"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    </button>
     <button class="btn-publish" (click)="publicarVersao()" [disabled]="currentVersion()?.status === 'PUBLISHED'">
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
       Publicar Versão
@@ -133,7 +134,7 @@
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
             <div class="form-group">
               <label>Casas Decimais (Scale)</label>
-              <select [ngModel]="roundPrecision()" (ngModelChange)="roundPrecision.set($event)">
+              <select [ngModel]="roundPrecision()" (ngModelChange)="aoMudarPrecisao($event)">
                 <option [value]="1">1 casa (ex: 7.5)</option>
                 <option [value]="2">2 casas (ex: 7.55)</option>
                 <option [value]="0">0 casas (Inteiro)</option>
@@ -141,7 +142,7 @@
             </div>
             <div class="form-group">
               <label>Modo de Arredondamento</label>
-              <select [ngModel]="roundMode()" (ngModelChange)="roundMode.set($event)">
+              <select [ngModel]="roundMode()" (ngModelChange)="aoMudarModoArred($event)">
                 <option value="HALF_UP">HALF_UP (Padrão MEC)</option>
                 <option value="HALF_EVEN">HALF_EVEN (Bancário)</option>
                 <option value="DOWN">DOWN (Truncamento)</option>
@@ -637,6 +638,34 @@
     <div class="modal-footer">
       <button class="btn-secondary" (click)="modalNovoTeste.set(false)">Cancelar</button>
       <button class="btn-primary" (click)="submeterNovoTeste()">Adicionar Caso de Teste</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Configuração de Conexão Backend API -->
+<div class="modal-overlay" [class.open]="modalConfigApi()">
+  <div class="modal">
+    <h3 style="margin: 0; font-size: 16px;">Conexão com Backend Spring Boot</h3>
+    <div style="font-size: 13px; color: var(--text-muted); line-height: 1.5;">
+      No <strong>GitHub Pages</strong> ou sem servidor local, o Formula Studio executa automaticamente em
+      <strong>Modo Standalone Client-Side</strong> (salvando fórmulas e testes no <code>localStorage</code>).
+      Se desejar conectar ao motor oficial <code>BigDecimal</code> em Java, informe a URL da API abaixo:
+    </div>
+    <div class="form-group">
+      <label>URL Base da API (ex: http://localhost:8080 ou https://sua-api.onrender.com)</label>
+      <input
+        type="text"
+        [ngModel]="apiUrlInput()"
+        (ngModelChange)="apiUrlInput.set($event)"
+        placeholder="http://localhost:8080/api/v1/formulas">
+    </div>
+    <div style="display: flex; justify-content: space-between; align-items: center; padding-top: 6px; border-top: 1px solid var(--border);">
+      <button class="btn-secondary btn-sm" (click)="resetarDadosDemoOffline()">Restaurar Demo Local</button>
+      <div style="display: flex; gap: 8px;">
+        <button class="btn-secondary" (click)="usarModoOffline()">Usar Offline</button>
+        <button class="btn-secondary" (click)="modalConfigApi.set(false)">Fechar</button>
+        <button class="btn-primary" (click)="salvarConfigApi()">Testar & Conectar</button>
+      </div>
     </div>
   </div>
 </div>

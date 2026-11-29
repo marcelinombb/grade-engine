@@ -25,6 +25,11 @@ public final class FuncaoRound implements Funcao {
     }
 
     @Override
+    public List<String> aliases() {
+        return List.of("arred");
+    }
+
+    @Override
     public int aridadeMinima() {
         return 1;
     }
