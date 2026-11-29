@@ -493,6 +493,18 @@
   }
 
   /* Simulator Big Display */
+  .sim-grid {
+    display: grid;
+    grid-template-columns: 1.2fr 0.8fr;
+    gap: 20px;
+    align-items: stretch;
+  }
+  @media (max-width: 900px) {
+    .sim-grid {
+      grid-template-columns: 1fr;
+    }
+  }
+
   .sim-result-card {
     background: var(--surface-sunken);
     border: 2px solid var(--accent);
@@ -567,9 +579,8 @@
 
 <!-- Navigation Tabs -->
 <div class="tabs">
-  <button class="tab-btn active" onclick="mostrarAba('studio', this)">Regras & Expressão (DSL)</button>
+  <button class="tab-btn active" onclick="mostrarAba('studio', this)">Regras, Expressão & Simulador</button>
   <button class="tab-btn" onclick="mostrarAba('testes', this)">Harness de Testes & Qualidade</button>
-  <button class="tab-btn" onclick="mostrarAba('simulador', this)">Simulador Interativo</button>
   <button class="tab-btn" onclick="mostrarAba('historico', this)">Histórico & Auditoria</button>
   <button class="tab-btn" onclick="mostrarAba('guia', this)">Guia de Fórmulas & Funções</button>
 </div>
@@ -672,6 +683,43 @@
           </div>
         </div>
 
+        <!-- Card: Simulador Interativo Unificado -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Simulador Interativo em Tempo Real
+            </span>
+            <button class="btn-primary btn-sm" onclick="executarSimulacao()">
+              Simular Cálculo
+            </button>
+          </div>
+
+          <div class="sim-grid">
+            <div>
+              <div style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;">
+                Entradas da Simulação
+              </div>
+              <div id="simInputsForm" style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px;">
+                <!-- Campos dinâmicos baseados no schema -->
+              </div>
+            </div>
+
+            <div>
+              <div style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">
+                Resultado Oficial
+              </div>
+              <div class="sim-result-card" style="padding: 16px;">
+                <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Nota Calculada</div>
+                <div id="simResultValue" class="sim-number" style="font-size: 38px; line-height: 1.1;">—</div>
+                <div id="simResultMeta" style="font-size: 11px; color: var(--text-dim); font-family: var(--font-mono); word-break: break-all; margin-top: 4px;">
+                  Aguardando simulação
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
         <!-- Formula Documentation & Metadata Card -->
         <div class="card">
           <div class="card-header">
@@ -723,36 +771,6 @@
           <!-- Renderizado dinamicamente -->
         </tbody>
       </table>
-    </div>
-  </div>
-
-  <!-- ABA 3: SIMULADOR INTERATIVO -->
-  <div id="tab-simulador" class="tab-view">
-    <div class="grid-studio">
-      <div class="card">
-        <div class="card-header">
-          <span class="card-title">Entradas para Simulação</span>
-        </div>
-        <div id="simInputsForm" style="display: flex; flex-direction: column; gap: 14px;">
-          <!-- Campos dinâmicos baseados no schema -->
-        </div>
-        <button class="btn-primary" style="margin-top: 10px;" onclick="executarSimulacao()">
-          Simular Cálculo Determinístico
-        </button>
-      </div>
-
-      <div class="card">
-        <div class="card-header">
-          <span class="card-title">Resultado Oficial do Cálculo</span>
-        </div>
-        <div class="sim-result-card">
-          <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Nota Final Calculada</div>
-          <div id="simResultValue" class="sim-number">—</div>
-          <div id="simResultMeta" style="font-size: 12px; color: var(--text-dim); font-family: var(--font-mono);">
-            Aguardando simulação
-          </div>
-        </div>
-      </div>
     </div>
   </div>
 

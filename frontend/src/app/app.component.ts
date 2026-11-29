@@ -474,10 +474,16 @@ ${inputsLines}
     this.simInputs.set(inputs);
     this.simResult.set(null);
     this.simResultMeta.set('Aguardando simulação');
+    if (this.apiOnline() && this.schemaKeys().length > 0) {
+      this.simularCalculo();
+    }
   }
 
   atualizarSimInput(k: string, valor: number): void {
     this.simInputs.update(map => ({ ...map, [k]: valor }));
+    if (this.apiOnline()) {
+      this.simularCalculo();
+    }
   }
 
   simularCalculo(): void {
@@ -491,10 +497,13 @@ ${inputsLines}
           this.simResult.set(res.result);
           this.simResultMeta.set(`Versão v${v.version} | Motor Spring Boot (BigDecimal) | Precisão ${this.roundPrecision()}`);
         },
-        error: (err) => alert('Erro na simulação: ' + (err.error?.error || err.message))
+        error: (err) => {
+          this.simResult.set(null);
+          this.simResultMeta.set('Erro na simulação: ' + (err.error?.error || err.message));
+        }
       });
     } else {
-      alert('Inicie o servidor Spring Boot na porta 8080 para simulação determinística oficial.');
+      this.simResultMeta.set('Inicie o servidor Spring Boot na porta 8080 para simulação determinística oficial.');
     }
   }
 

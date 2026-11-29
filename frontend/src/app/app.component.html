@@ -50,13 +50,10 @@
 <!-- Navigation Tabs -->
 <div class="tabs">
   <button class="tab-btn" [class.active]="activeTab() === 'studio'" (click)="activeTab.set('studio')">
-    Regras & Expressão (DSL)
+    Regras, Expressão & Simulador
   </button>
   <button class="tab-btn" [class.active]="activeTab() === 'testes'" (click)="activeTab.set('testes')">
     Harness de Testes & Qualidade
-  </button>
-  <button class="tab-btn" [class.active]="activeTab() === 'simulador'" (click)="activeTab.set('simulador')">
-    Simulador Interativo
   </button>
   <button class="tab-btn" [class.active]="activeTab() === 'historico'" (click)="activeTab.set('historico')">
     Histórico & Auditoria
@@ -199,10 +196,69 @@
           </div>
         </div>
 
-        <!-- Descrição -->
+        <!-- Card: Simulador Interativo Unificado -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+              Simulador Interativo em Tempo Real
+            </span>
+            <button class="btn-primary btn-sm" (click)="simularCalculo()">
+              Simular Cálculo
+            </button>
+          </div>
+
+          <div class="sim-grid">
+            <!-- Entradas de Teste -->
+            <div style="display: flex; flex-direction: column; gap: 12px;">
+              <div style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">
+                Entradas da Simulação
+              </div>
+              @if (schemaKeys().length === 0) {
+                <div style="font-size: 13px; color: var(--text-dim); padding: 8px 0;">
+                  Cadastre entradas no schema ao lado para simular.
+                </div>
+              } @else {
+                <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px;">
+                  @for (k of schemaKeys(); track k) {
+                    <div class="form-group">
+                      <label style="display: flex; justify-content: space-between; font-size: 11px;">
+                        <span><strong>{{ getInputNome(k) }}</strong></span>
+                        <span style="color: var(--text-dim);">{{ getInputMin(k) }}..{{ getInputMax(k) }}</span>
+                      </label>
+                      <input
+                        type="number"
+                        step="0.1"
+                        [ngModel]="simInputs()[k]"
+                        (ngModelChange)="atualizarSimInput(k, $event)"
+                        [min]="getInputMin(k)"
+                        [max]="getInputMax(k)">
+                    </div>
+                  }
+                </div>
+              }
+            </div>
+
+            <!-- Resultado Oficial -->
+            <div>
+              <div style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">
+                Resultado Oficial
+              </div>
+              <div class="sim-result-card" style="padding: 16px;">
+                <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Nota Calculada</div>
+                <div class="sim-number" style="font-size: 38px; line-height: 1.1;">{{ simResult() !== null ? simResult() : '—' }}</div>
+                <div style="font-size: 11px; color: var(--text-dim); font-family: var(--font-mono); word-break: break-all; margin-top: 4px;">
+                  {{ simResultMeta() }}
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Descrição / Contexto Pedagógico -->
         <div class="card">
           <div class="card-header"><span class="card-title">Contexto Pedagógico</span></div>
-          <div style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">
+          <div style="color: var(--text-muted); font-size: 13.5px; line-height: 1.6;">
             {{ currentFormula()?.description || 'Sem descrição.' }}
           </div>
         </div>
@@ -279,39 +335,7 @@
     </div>
   }
 
-  <!-- ABA 3: SIMULADOR INTERATIVO -->
-  @if (activeTab() === 'simulador') {
-    <div class="grid-studio">
-      <div class="card">
-        <div class="card-header"><span class="card-title">Entradas para Simulação</span></div>
-        <div style="display: flex; flex-direction: column; gap: 14px;">
-          @for (k of schemaKeys(); track k) {
-            <div class="form-group">
-              <label style="display: flex; justify-content: space-between;">
-                <span><strong>{{ getInputNome(k) }}</strong> ({{ getInputDescricao(k) || 'Nota' }})</span>
-                <span style="color: var(--text-dim); font-size: 11px;">{{ getInputMin(k) }} a {{ getInputMax(k) }}</span>
-              </label>
-              <input type="number" step="0.1" [ngModel]="simInputs()[k]" (ngModelChange)="atualizarSimInput(k, $event)" [min]="getInputMin(k)" [max]="getInputMax(k)">
-            </div>
-          }
-        </div>
-        <button class="btn-primary" style="margin-top: 14px;" (click)="simularCalculo()">
-          Simular Cálculo Determinístico
-        </button>
-      </div>
 
-      <div class="card">
-        <div class="card-header"><span class="card-title">Resultado Oficial do Cálculo</span></div>
-        <div class="sim-result-card">
-          <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase;">Nota Final Calculada</div>
-          <div class="sim-number">{{ simResult() !== null ? simResult() : '—' }}</div>
-          <div style="font-size: 12px; color: var(--text-dim); font-family: var(--font-mono);">
-            {{ simResultMeta() }}
-          </div>
-        </div>
-      </div>
-    </div>
-  }
 
   <!-- ABA 4: HISTÓRICO & AUDITORIA -->
   @if (activeTab() === 'historico') {

@@ -320,3 +320,23 @@ Com a maturidade da API Spring Boot e da DSL do Grade Engine, identificou-se a n
      * Operadores aritméticos e comparadores.
      * Catálogo detalhado (`MEDIA`, `SE`, `MIN`, `MAX`, `COALESCE`, `ARRED`).
      * Receitas reais (recuperação anual, média ponderada universitária, melhores 2 de 3, substitutiva condicional) com atalho interativo para carregar diretamente no editor DSL.
+
+---
+
+### ADR 016: Unificação da Tela de Regras, Expressão e Simulador Interativo
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+Anteriormente, o operador necessitava alternar entre abas distintas ("Regras & Expressão" e "Simulador Interativo") durante o ciclo iterativo de modelagem de uma fórmula acadêmica. Isso gerava fricção cognitiva e atrasava o feedback imediato ao testar variações de notas para a expressão sob edição.
+
+#### Decisão
+1. **Unificação na Tela Principal ("Regras, Expressão & Simulador"):**
+   * Agrupamento visual e funcional do Dicionário de Entradas (Schema), Política de Arredondamento, Editor DSL e do **Simulador Interativo** na mesma tela.
+   * O painel do simulador foi incorporado diretamente abaixo do editor de expressão, dispondo de entradas dinâmicas geradas a partir do schema e display de destaque da nota final calculada.
+2. **Reatividade Imediata via Signals:**
+   * A alteração de valores de entrada na simulação aciona reavaliação instantânea via motor determinístico Spring Boot sem alertas invasivos de interface.
+   * Abertura direta de receitas do catálogo de fórmulas direciona o operador para a tela unificada, permitindo edição e teste de simulação imediatos.
+3. **Paridade com a Interface Estática:**
+   * Atualizado tanto o frontend Angular 20 (`frontend/`) quanto o Formula Studio embutido no Spring Boot (`src/main/resources/static/index.html` e `docs/index.html`).
