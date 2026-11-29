@@ -26,6 +26,7 @@ import java.math.RoundingMode;
 import java.util.*;
 
 @RestController
+@CrossOrigin(origins = "*")
 @RequestMapping("/api/v1/formulas")
 public class FormulaController {
 
@@ -73,7 +74,19 @@ public class FormulaController {
         return ResponseEntity.ok(formulaRepo.listarTodas());
     }
 
+    @GetMapping("/{code}")
+    public ResponseEntity<Formula> obterFormula(@PathVariable("code") String code) {
+        return formulaRepo.buscarPorCodigo(code)
+            .map(ResponseEntity::ok)
+            .orElseGet(() -> ResponseEntity.status(HttpStatus.NOT_FOUND).build());
+    }
+
     // 2. Versões e Ciclo de Vida
+
+    @GetMapping("/{code}/versions")
+    public ResponseEntity<List<FormulaVersion>> listarVersoes(@PathVariable("code") String code) {
+        return ResponseEntity.ok(versionRepo.listarPorFormula(code));
+    }
 
     @PostMapping("/{code}/versions")
     public ResponseEntity<FormulaVersion> criarVersao(
@@ -111,6 +124,16 @@ public class FormulaController {
         return ResponseEntity.status(res.valido() ? HttpStatus.OK : HttpStatus.UNPROCESSABLE_ENTITY).body(res);
     }
 
+    @GetMapping("/{code}/versions/{version}/tests")
+    public ResponseEntity<List<FormulaTestCase>> listarTestes(
+        @PathVariable("code") String code,
+        @PathVariable("version") String version
+    ) {
+        FormulaVersion versao = versionRepo.buscarPorFormulaEVersao(code, version)
+            .orElseThrow(() -> new IllegalArgumentException("Versão não encontrada: " + version));
+        return ResponseEntity.ok(testCaseRepo.listarPorVersao(versao.id()));
+    }
+
     @PostMapping("/{code}/versions/{version}/tests")
     public ResponseEntity<FormulaTestCase> adicionarCasoDeTeste(
         @PathVariable("code") String code,
@@ -126,6 +149,16 @@ public class FormulaController {
 
         FormulaTestCase salvo = testCaseRepo.salvar(FormulaTestCase.criar(versao.id(), desc, inputs, exp));
         return ResponseEntity.status(HttpStatus.CREATED).body(salvo);
+    }
+
+    @DeleteMapping("/{code}/versions/{version}/tests/{testId}")
+    public ResponseEntity<Void> removerCasoDeTeste(
+        @PathVariable("code") String code,
+        @PathVariable("version") String version,
+        @PathVariable("testId") String testId
+    ) {
+        testCaseRepo.deletar(testId);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/{code}/versions/{version}/run-tests")

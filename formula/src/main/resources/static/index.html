@@ -1,0 +1,1654 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Formula Studio — Academic Formula Platform</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap">
+<style>
+  :root {
+    --ground: #0f171a;
+    --surface: #172226;
+    --surface-sunken: #10191c;
+    --surface-raised: #1f2d33;
+    --border: #283940;
+    --border-light: #364b54;
+    --text: #e8f0f2;
+    --text-muted: #8ca3ad;
+    --text-dim: #5c727d;
+    --accent: #2dd4bf;
+    --accent-hover: #14b8a6;
+    --accent-tint: rgba(45, 212, 191, 0.12);
+    --accent-border: rgba(45, 212, 191, 0.35);
+    --success: #10b981;
+    --success-tint: rgba(16, 185, 129, 0.12);
+    --warning: #f59e0b;
+    --warning-tint: rgba(245, 158, 11, 0.12);
+    --error: #ef4444;
+    --error-tint: rgba(239, 68, 68, 0.12);
+    --font-sans: "Inter", system-ui, -apple-system, sans-serif;
+    --font-mono: "JetBrains Mono", monospace;
+    --radius: 10px;
+    --shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--ground);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+
+  /* Header */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 14px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 20px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+  }
+  .brand-logo {
+    width: 32px;
+    height: 32px;
+    background: linear-gradient(135deg, var(--accent), #0284c7);
+    border-radius: 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: #0f171a;
+    font-weight: 800;
+    font-size: 16px;
+    font-family: var(--font-mono);
+  }
+  .brand-title {
+    font-size: 16px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+    color: var(--text);
+  }
+  .brand-badge {
+    font-size: 11px;
+    font-weight: 600;
+    padding: 2px 8px;
+    border-radius: 6px;
+    background: var(--accent-tint);
+    color: var(--accent);
+    border: 1px solid var(--accent-border);
+    text-transform: uppercase;
+    font-family: var(--font-mono);
+  }
+
+  .header-actions {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .conn-pill {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 12px;
+    color: var(--text-muted);
+    background: var(--surface-sunken);
+    padding: 5px 12px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    font-family: var(--font-mono);
+  }
+  .conn-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--warning);
+  }
+  .conn-dot.connected { background: var(--success); }
+
+  /* Controls Bar */
+  .toolbar {
+    background: var(--surface-raised);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 16px;
+  }
+  .selector-group {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+  .label-sm {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+  }
+  select, input[type="text"], input[type="number"], textarea {
+    background: var(--surface-sunken);
+    border: 1px solid var(--border);
+    color: var(--text);
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-family: inherit;
+    font-size: 13.5px;
+    transition: all 0.15s ease;
+  }
+  select:focus, input:focus, textarea:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 2px var(--accent-tint);
+  }
+
+  .status-badge {
+    padding: 4px 10px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-family: var(--font-mono);
+    text-transform: uppercase;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+  }
+  .status-DRAFT { background: var(--warning-tint); color: var(--warning); border: 1px solid rgba(245, 158, 11, 0.3); }
+  .status-PUBLISHED { background: var(--success-tint); color: var(--success); border: 1px solid rgba(16, 185, 129, 0.3); }
+  .status-ARCHIVED { background: var(--surface); color: var(--text-dim); border: 1px solid var(--border); }
+
+  /* Buttons */
+  button {
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 8px 14px;
+    border-radius: 6px;
+    border: 1px solid transparent;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: all 0.15s ease;
+  }
+  .btn-primary {
+    background: var(--accent);
+    color: #0f171a;
+  }
+  .btn-primary:hover { background: var(--accent-hover); }
+  .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .btn-secondary:hover { background: var(--surface-raised); border-color: var(--border-light); }
+  .btn-publish {
+    background: var(--success);
+    color: #0f171a;
+    font-weight: 700;
+  }
+  .btn-publish:hover { background: #059669; }
+  .btn-publish:disabled { opacity: 0.4; cursor: not-allowed; }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+
+  /* Navigation Tabs */
+  .tabs {
+    display: flex;
+    gap: 2px;
+    padding: 0 28px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+  .tab-btn {
+    background: transparent;
+    color: var(--text-muted);
+    border: none;
+    border-bottom: 2px solid transparent;
+    border-radius: 0;
+    padding: 12px 18px;
+    font-size: 13.5px;
+    font-weight: 600;
+  }
+  .tab-btn:hover { color: var(--text); }
+  .tab-btn.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  /* Content Views */
+  .main-content {
+    flex: 1;
+    padding: 24px 28px;
+    max-width: 1400px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  .tab-view { display: none; }
+  .tab-view.active { display: block; }
+
+  /* Grid Layouts */
+  .grid-studio {
+    display: grid;
+    grid-template-columns: 380px 1fr;
+    gap: 24px;
+    align-items: start;
+  }
+  @media (max-width: 980px) {
+    .grid-studio { grid-template-columns: 1fr; }
+  }
+
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 20px;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .card-title {
+    font-size: 14px;
+    font-weight: 700;
+    color: var(--text);
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  /* Schema Inputs */
+  .schema-list {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .schema-item {
+    background: var(--surface-sunken);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .schema-item-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .schema-code {
+    font-family: var(--font-mono);
+    font-weight: 700;
+    color: var(--accent);
+    font-size: 14px;
+  }
+  .schema-meta {
+    font-size: 12px;
+    color: var(--text-dim);
+    display: flex;
+    gap: 8px;
+    align-items: center;
+  }
+  .badge-tag {
+    font-family: var(--font-mono);
+    font-size: 10.5px;
+    padding: 2px 6px;
+    border-radius: 4px;
+    background: var(--surface-raised);
+    color: var(--text-muted);
+  }
+
+  /* Chips */
+  .chips-container {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+  .chip {
+    font-family: var(--font-mono);
+    font-size: 12px;
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--surface-sunken);
+    border: 1px solid var(--border);
+    color: var(--text-muted);
+    cursor: pointer;
+    transition: all 0.12s ease;
+  }
+  .chip:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    background: var(--accent-tint);
+  }
+
+  /* Expression Editor */
+  .editor-wrapper {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .editor-toolbar {
+    display: flex;
+    gap: 8px;
+    align-items: center;
+    flex-wrap: wrap;
+    background: var(--surface-sunken);
+    padding: 8px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+  }
+  .editor-toolbar span {
+    font-size: 11.5px;
+    color: var(--text-dim);
+    font-weight: 600;
+    text-transform: uppercase;
+  }
+  .editor-textarea {
+    width: 100%;
+    min-height: 140px;
+    font-family: var(--font-mono);
+    font-size: 16px;
+    line-height: 1.6;
+    padding: 16px;
+    background: var(--surface-sunken);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    color: #f1f5f9;
+    resize: vertical;
+  }
+
+  /* Validation Feedback */
+  .validation-box {
+    border-radius: 8px;
+    padding: 14px 16px;
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    font-size: 13.5px;
+    border: 1px solid transparent;
+  }
+  .validation-box.valid {
+    background: var(--accent-tint);
+    border-color: var(--accent-border);
+    color: var(--accent);
+  }
+  .validation-box.invalid {
+    background: var(--error-tint);
+    border-color: rgba(239, 68, 68, 0.35);
+    color: var(--error);
+  }
+  .validation-detail {
+    font-family: var(--font-mono);
+    font-size: 12.5px;
+    color: var(--text);
+    margin-top: 4px;
+    word-break: break-word;
+  }
+
+  /* Test Harness & Quality Gates */
+  .quality-gate-banner {
+    padding: 16px 20px;
+    border-radius: var(--radius);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    margin-bottom: 20px;
+  }
+  .quality-gate-banner.passed {
+    border-color: var(--success);
+    background: var(--success-tint);
+  }
+  .quality-gate-banner.failed {
+    border-color: var(--error);
+    background: var(--error-tint);
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13.5px;
+    margin-top: 10px;
+  }
+  th, td {
+    padding: 12px 14px;
+    text-align: left;
+    border-bottom: 1px solid var(--border);
+  }
+  th {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: var(--surface-sunken);
+  }
+  td code {
+    font-family: var(--font-mono);
+    color: var(--accent);
+    font-size: 12.5px;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    top: 0; left: 0; right: 0; bottom: 0;
+    background: rgba(0, 0, 0, 0.7);
+    backdrop-filter: blur(4px);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+  }
+  .modal-overlay.open { display: flex; }
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 24px;
+    max-width: 500px;
+    width: 90%;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+  }
+  .form-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .form-group label {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--text-muted);
+  }
+  .modal-footer {
+    display: flex;
+    justify-content: flex-end;
+    gap: 10px;
+    margin-top: 10px;
+  }
+
+  /* Simulator Big Display */
+  .sim-result-card {
+    background: var(--surface-sunken);
+    border: 2px solid var(--accent);
+    border-radius: var(--radius);
+    padding: 24px;
+    text-align: center;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+  }
+  .sim-number {
+    font-family: var(--font-mono);
+    font-size: 48px;
+    font-weight: 800;
+    color: var(--accent);
+  }
+
+  /* Diff Viewer */
+  .diff-view {
+    font-family: var(--font-mono);
+    font-size: 13px;
+    background: var(--surface-sunken);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 16px;
+    white-space: pre-wrap;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header>
+  <div class="brand">
+    <div class="brand-logo">&Sigma;</div>
+    <div>
+      <div class="brand-title">Formula Studio</div>
+      <div style="font-size: 11px; color: var(--text-muted);">Academic Formula Platform</div>
+    </div>
+    <span class="brand-badge">PoC Studio</span>
+  </div>
+
+  <div class="header-actions">
+    <div id="connPill" class="conn-pill">
+      <span id="connDot" class="conn-dot"></span>
+      <span id="connText">Verificando API...</span>
+    </div>
+    <button id="btnPublish" class="btn-publish" onclick="publicarVersaoAtual()" disabled>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
+      Publicar Versão
+    </button>
+  </div>
+</header>
+
+<!-- Controls Bar -->
+<div class="toolbar">
+  <div class="selector-group">
+    <span class="label-sm">Fórmula:</span>
+    <select id="formulaSelect" onchange="aoMudarFormula()"></select>
+    <button class="btn-secondary btn-sm" onclick="abrirModalNovaFormula()">+ Nova</button>
+  </div>
+
+  <div class="selector-group">
+    <span class="label-sm">Versão:</span>
+    <select id="versionSelect" onchange="aoMudarVersao()"></select>
+    <span id="versionStatusBadge" class="status-badge status-DRAFT">DRAFT</span>
+    <button class="btn-secondary btn-sm" onclick="abrirModalNovaVersao()">+ Nova Versão</button>
+  </div>
+</div>
+
+<!-- Navigation Tabs -->
+<div class="tabs">
+  <button class="tab-btn active" onclick="mostrarAba('studio', this)">Regras & Expressão (DSL)</button>
+  <button class="tab-btn" onclick="mostrarAba('testes', this)">Harness de Testes & Qualidade</button>
+  <button class="tab-btn" onclick="mostrarAba('simulador', this)">Simulador Interativo</button>
+  <button class="tab-btn" onclick="mostrarAba('historico', this)">Histórico & Auditoria</button>
+</div>
+
+<!-- Main Content Area -->
+<div class="main-content">
+
+  <!-- ABA 1: STUDIO (REGRAS E EXPRESSÃO) -->
+  <div id="tab-studio" class="tab-view active">
+    <div class="grid-studio">
+      
+      <!-- Coluna Esquerda: Inputs & Arredondamento -->
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+              Dicionário de Entradas (Schema)
+            </span>
+            <button class="btn-secondary btn-sm" onclick="abrirModalNovoInput()">+ Adicionar</button>
+          </div>
+          
+          <div id="schemaList" class="schema-list">
+            <!-- Renderizado dinamicamente -->
+          </div>
+
+          <div id="unmappedVariablesBox" style="display: none; padding: 10px; background: var(--warning-tint); border: 1px solid rgba(245, 158, 11, 0.3); border-radius: 6px;">
+            <div style="font-size: 11.5px; font-weight: 700; color: var(--warning); margin-bottom: 6px;">Variáveis na fórmula sem schema:</div>
+            <div id="unmappedChips" class="chips-container"></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
+              Política de Arredondamento
+            </span>
+          </div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px;">
+            <div class="form-group">
+              <label>Casas Decimais (Scale)</label>
+              <select id="roundPrecision">
+                <option value="1">1 casa (ex: 7.5)</option>
+                <option value="2">2 casas (ex: 7.55)</option>
+                <option value="0">0 casas (Inteiro)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>Modo de Arredondamento</label>
+              <select id="roundMode">
+                <option value="HALF_UP">HALF_UP (Padrão MEC)</option>
+                <option value="HALF_EVEN">HALF_EVEN (Bancário)</option>
+                <option value="DOWN">DOWN (Truncamento)</option>
+                <option value="CEILING">CEILING (Teto)</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+      </div>
+
+      <!-- Coluna Direita: Editor de Expressão -->
+      <div style="display: flex; flex-direction: column; gap: 20px;">
+        
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg>
+              Expressão da Fórmula (DSL)
+            </span>
+            <button id="btnSalvarVersao" class="btn-primary btn-sm" onclick="salvarRascunhoVersao()">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+              Salvar Versão
+            </button>
+          </div>
+
+          <!-- Quick insert toolbar -->
+          <div class="editor-toolbar">
+            <span>Inserir Função:</span>
+            <button type="button" class="chip" onclick="inserirNoEditor('MEDIA()', 6)">MEDIA(a, b)</button>
+            <button type="button" class="chip" onclick="inserirNoEditor('SE( >= 6, , )', 3)">SE(cond, a, b)</button>
+            <button type="button" class="chip" onclick="inserirNoEditor('MIN()', 4)">MIN()</button>
+            <button type="button" class="chip" onclick="inserirNoEditor('MAX()', 4)">MAX()</button>
+            <button type="button" class="chip" onclick="inserirNoEditor('COALESCE(, 0)', 9)">COALESCE(val, padrao)</button>
+            <button type="button" class="chip" onclick="inserirNoEditor('ARRED(, 1)', 6)">ARRED(val, casas)</button>
+          </div>
+
+          <textarea id="expressionEditor" class="editor-textarea" spellcheck="false" placeholder="Ex: SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), REC)"></textarea>
+
+          <!-- Realtime Validation Feedback -->
+          <div id="validationBox" class="validation-box valid">
+            <div id="validationIcon"></div>
+            <div style="flex: 1;">
+              <div id="validationStatusTitle" style="font-weight: 700;">Sintaxe Válida</div>
+              <div id="validationStatusDesc" class="validation-detail"></div>
+              <div id="contractStatusDesc" style="margin-top: 6px; font-size: 12px; color: var(--text-dim);"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Formula Documentation & Metadata Card -->
+        <div class="card">
+          <div class="card-header">
+            <span class="card-title">Descrição e Contexto da Regra</span>
+          </div>
+          <div id="formulaDescText" style="color: var(--text-muted); font-size: 14px; line-height: 1.6;">
+            <!-- Renderizado dinamicamente -->
+          </div>
+        </div>
+
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ABA 2: TEST HARNESS & QUALITY GATES -->
+  <div id="tab-testes" class="tab-view">
+    <div id="qualityGateBanner" class="quality-gate-banner">
+      <div>
+        <div style="font-weight: 700; font-size: 15px;" id="qualityGateTitle">Test Harness & Quality Gate</div>
+        <div style="font-size: 13px; color: var(--text-muted); margin-top: 4px;" id="qualityGateSubtitle">
+          O motor exige 100% de sucesso nos casos de teste antes de autorizar a publicação oficial desta versão.
+        </div>
+      </div>
+      <button class="btn-primary" onclick="executarBateriaDeTestes()">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+        Rodar Bateria de Testes
+      </button>
+    </div>
+
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Casos de Teste Cadastrados</span>
+        <button class="btn-secondary btn-sm" onclick="abrirModalNovoTeste()">+ Adicionar Cenário</button>
+      </div>
+
+      <table id="testCasesTable">
+        <thead>
+          <tr>
+            <th>Cenário / Descrição</th>
+            <th>Entradas</th>
+            <th>Esperado</th>
+            <th>Obtido</th>
+            <th>Status</th>
+            <th style="width: 80px;">Ações</th>
+          </tr>
+        </thead>
+        <tbody id="testCasesBody">
+          <!-- Renderizado dinamicamente -->
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ABA 3: SIMULADOR INTERATIVO -->
+  <div id="tab-simulador" class="tab-view">
+    <div class="grid-studio">
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Entradas para Simulação</span>
+        </div>
+        <div id="simInputsForm" style="display: flex; flex-direction: column; gap: 14px;">
+          <!-- Campos dinâmicos baseados no schema -->
+        </div>
+        <button class="btn-primary" style="margin-top: 10px;" onclick="executarSimulacao()">
+          Simular Cálculo Determinístico
+        </button>
+      </div>
+
+      <div class="card">
+        <div class="card-header">
+          <span class="card-title">Resultado Oficial do Cálculo</span>
+        </div>
+        <div class="sim-result-card">
+          <div style="font-size: 13px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em;">Nota Final Calculada</div>
+          <div id="simResultValue" class="sim-number">—</div>
+          <div id="simResultMeta" style="font-size: 12px; color: var(--text-dim); font-family: var(--font-mono);">
+            Aguardando simulação
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ABA 4: HISTÓRICO & AUDITORIA -->
+  <div id="tab-historico" class="tab-view">
+    <div class="card">
+      <div class="card-header">
+        <span class="card-title">Versões Registradas da Fórmula</span>
+      </div>
+      <table id="versionsTable">
+        <thead>
+          <tr>
+            <th>Versão</th>
+            <th>Status</th>
+            <th>Criado Em</th>
+            <th>Publicado Em</th>
+            <th>Publicado Por</th>
+            <th>Expressão</th>
+          </tr>
+        </thead>
+        <tbody id="versionsBody">
+          <!-- Renderizado dinamicamente -->
+        </tbody>
+      </table>
+    </div>
+
+    <div class="card" style="margin-top: 24px;">
+      <div class="card-header">
+        <span class="card-title">Visualizador de Código & Auditoria</span>
+      </div>
+      <div id="diffView" class="diff-view">Selecione uma versão para visualizar os detalhes.</div>
+    </div>
+  </div>
+
+</div>
+
+<!-- Modais -->
+
+<!-- Modal: Nova Fórmula -->
+<div id="modalNovaFormula" class="modal-overlay">
+  <div class="modal">
+    <h3 style="margin: 0; font-size: 16px;">Criar Nova Fórmula</h3>
+    <div class="form-group">
+      <label>Código Identificador (snake_case ou UPPER)</label>
+      <input type="text" id="novaFormulaCode" placeholder="ex: media_recuperacao_final">
+    </div>
+    <div class="form-group">
+      <label>Nome Amigável</label>
+      <input type="text" id="novaFormulaName" placeholder="ex: Média com Recuperação Final">
+    </div>
+    <div class="form-group">
+      <label>Categoria</label>
+      <input type="text" id="novaFormulaCat" value="EDUCACAO_BASICA">
+    </div>
+    <div class="form-group">
+      <label>Descrição Pedagógica</label>
+      <textarea id="novaFormulaDesc" placeholder="Descreva o propósito da regra..."></textarea>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharModais()">Cancelar</button>
+      <button class="btn-primary" onclick="submeterNovaFormula()">Criar Fórmula</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Nova Versão -->
+<div id="modalNovaVersao" class="modal-overlay">
+  <div class="modal">
+    <h3 style="margin: 0; font-size: 16px;">Criar Nova Versão</h3>
+    <div class="form-group">
+      <label>Número da Nova Versão</label>
+      <input type="text" id="novaVersaoNum" placeholder="ex: 1.1 ou 2.0">
+    </div>
+    <div style="font-size: 12.5px; color: var(--text-muted);">
+      A nova versão herdará a expressão e o schema de inputs da versão atual para você editar como rascunho (DRAFT).
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharModais()">Cancelar</button>
+      <button class="btn-primary" onclick="submeterNovaVersao()">Criar Versão</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Novo Input -->
+<div id="modalNovoInput" class="modal-overlay">
+  <div class="modal">
+    <h3 style="margin: 0; font-size: 16px;">Adicionar Variável de Entrada (Input)</h3>
+    <div class="form-group">
+      <label>Nome / Código da Variável</label>
+      <input type="text" id="novoInputNome" placeholder="ex: REC, N3, SIMULADO">
+    </div>
+    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+      <div class="form-group">
+        <label>Valor Mínimo</label>
+        <input type="number" id="novoInputMin" value="0.0" step="0.1">
+      </div>
+      <div class="form-group">
+        <label>Valor Máximo</label>
+        <input type="number" id="novoInputMax" value="10.0" step="0.1">
+      </div>
+    </div>
+    <div class="form-group">
+      <label>
+        <input type="checkbox" id="novoInputReq" checked> Entrada Obrigatória
+      </label>
+    </div>
+    <div class="form-group">
+      <label>Descrição</label>
+      <input type="text" id="novoInputDesc" placeholder="ex: Prova Substitutiva">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharModais()">Cancelar</button>
+      <button class="btn-primary" onclick="submeterNovoInput()">Salvar Entrada</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Novo Teste -->
+<div id="modalNovoTeste" class="modal-overlay">
+  <div class="modal">
+    <h3 style="margin: 0; font-size: 16px;">Novo Caso de Teste</h3>
+    <div class="form-group">
+      <label>Descrição do Cenário</label>
+      <input type="text" id="novoTesteDesc" placeholder="ex: Aluno atinge nota mínima para aprovação">
+    </div>
+    <div class="form-group">
+      <label>Valores das Entradas</label>
+      <div id="novoTesteInputsContainer" style="display: flex; flex-direction: column; gap: 8px;">
+        <!-- Gerado dinamicamente -->
+      </div>
+    </div>
+    <div class="form-group">
+      <label>Saída Esperada (Resultado Oficial)</label>
+      <input type="number" id="novoTesteExp" step="0.1" placeholder="ex: 7.5">
+    </div>
+    <div class="modal-footer">
+      <button class="btn-secondary" onclick="fecharModais()">Cancelar</button>
+      <button class="btn-primary" onclick="submeterNovoTeste()">Adicionar Caso de Teste</button>
+    </div>
+  </div>
+</div>
+
+<!-- Scripts -->
+<script src="validador.js"></script>
+<script>
+  // Estado Global da Aplicação
+  const state = {
+    apiUrl: window.location.origin.includes(":8080") ? "/api/v1/formulas" : "http://localhost:8080/api/v1/formulas",
+    apiOnline: false,
+    formulas: [],
+    currentFormula: null,
+    currentVersion: null,
+    testCases: [],
+    testReport: null,
+  };
+
+  // Inicialização
+  window.addEventListener("DOMContentLoaded", async () => {
+    configurarEditor();
+    await verificarConexao();
+    await carregarFormulas();
+  });
+
+  // Verificação de Conectividade com Spring Boot API
+  async function verificarConexao() {
+    const pill = document.getElementById("connPill");
+    const dot = document.getElementById("connDot");
+    const text = document.getElementById("connText");
+
+    try {
+      const resp = await fetch(state.apiUrl, { method: "GET" });
+      if (resp.ok) {
+        state.apiOnline = true;
+        dot.className = "conn-dot connected";
+        text.textContent = "API Spring Boot Conectada";
+        return;
+      }
+    } catch (e) {
+      // offline
+    }
+    state.apiOnline = false;
+    dot.className = "conn-dot";
+    text.textContent = "Modo Demonstração Offline";
+  }
+
+  // Carregar Lista de Fórmulas
+  async function carregarFormulas() {
+    if (state.apiOnline) {
+      try {
+        const resp = await fetch(state.apiUrl);
+        state.formulas = await resp.json();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    // Fallback de dados se vazio
+    if (!state.formulas || state.formulas.length === 0) {
+      state.formulas = [
+        {
+          code: "MEDIA_ANUAL",
+          name: "Média Anual com Recuperação",
+          description: "Calcula a média de duas etapas regulares (N1 e N2). Se menor que 6.0, calcula a média com a recuperação (REC).",
+          category: "EDUCACAO_BASICA"
+        }
+      ];
+    }
+
+    const sel = document.getElementById("formulaSelect");
+    sel.innerHTML = state.formulas.map(f => `<option value="${f.code}">${f.name} (${f.code})</option>`).join("");
+    aoMudarFormula();
+  }
+
+  // Troca de Fórmula
+  async function aoMudarFormula() {
+    const code = document.getElementById("formulaSelect").value;
+    state.currentFormula = state.formulas.find(f => f.code === code) || state.formulas[0];
+    document.getElementById("formulaDescText").textContent = state.currentFormula.description || "Sem descrição.";
+
+    await carregarVersoes(state.currentFormula.code);
+  }
+
+  // Carregar Versões da Fórmula
+  async function carregarVersoes(formulaCode) {
+    let versoes = [];
+    if (state.apiOnline) {
+      try {
+        const resp = await fetch(`${state.apiUrl}/${formulaCode}/versions`);
+        if (resp.ok) versoes = await resp.json();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    if (!versoes || versoes.length === 0) {
+      versoes = [
+        {
+          id: "v-demo",
+          formulaCode: formulaCode,
+          version: "1.0",
+          expression: "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))",
+          inputsSchema: {
+            N1: { name: "N1", type: "DECIMAL", min: 0.0, max: 10.0, required: true, description: "1º Semestre" },
+            N2: { name: "N2", type: "DECIMAL", min: 0.0, max: 10.0, required: true, description: "2º Semestre" },
+            REC: { name: "REC", type: "DECIMAL", min: 0.0, max: 10.0, required: false, description: "Recuperação" }
+          },
+          roundingPolicy: { precision: 1, mode: "HALF_UP" },
+          status: "DRAFT",
+          createdAt: new Date().toISOString()
+        }
+      ];
+    }
+
+    state.versoes = versoes;
+    const sel = document.getElementById("versionSelect");
+    sel.innerHTML = versoes.map(v => `<option value="${v.version}">v${v.version}</option>`).join("");
+    aoMudarVersao();
+  }
+
+  // Troca de Versão
+  async function aoMudarVersao() {
+    const vNum = document.getElementById("versionSelect").value;
+    state.currentVersion = state.versoes.find(v => v.version === vNum) || state.versoes[0];
+
+    // Atualizar Badge de Status
+    const badge = document.getElementById("versionStatusBadge");
+    badge.className = `status-badge status-${state.currentVersion.status}`;
+    badge.textContent = state.currentVersion.status;
+
+    // Atualizar Botão Publicar
+    const btnPub = document.getElementById("btnPublish");
+    btnPub.disabled = state.currentVersion.status === "PUBLISHED";
+
+    // Atualizar Campos
+    document.getElementById("expressionEditor").value = state.currentVersion.expression || "";
+    if (state.currentVersion.roundingPolicy) {
+      document.getElementById("roundPrecision").value = state.currentVersion.roundingPolicy.precision || 1;
+      document.getElementById("roundMode").value = state.currentVersion.roundingPolicy.mode || "HALF_UP";
+    }
+
+    renderizarInputsSchema();
+    validarExpressaoEmTempoReal();
+    await carregarTestes();
+    renderizarHistorico();
+  }
+
+  // Renderizar Schema de Inputs
+  function renderizarInputsSchema() {
+    const container = document.getElementById("schemaList");
+    const schema = state.currentVersion.inputsSchema || {};
+    const keys = Object.keys(schema);
+
+    if (keys.length === 0) {
+      container.innerHTML = `<div style="font-size: 13px; color: var(--text-dim);">Nenhuma entrada declarada.</div>`;
+      return;
+    }
+
+    container.innerHTML = keys.map(k => {
+      const inp = schema[k];
+      return `
+        <div class="schema-item">
+          <div class="schema-item-header">
+            <span class="schema-code">${inp.name || k}</span>
+            <div style="display: flex; gap: 4px;">
+              <span class="badge-tag">${inp.type || "DECIMAL"}</span>
+              <span class="badge-tag">${inp.required ? "Obrigatório" : "Opcional"}</span>
+              <button class="btn-secondary btn-sm" style="padding: 2px 6px; font-size: 11px;" onclick="removerInput('${k}')">&times;</button>
+            </div>
+          </div>
+          <div class="schema-meta">
+            <span>Intervalo: ${inp.min} .. ${inp.max}</span>
+            ${inp.description ? `<span>&bull; ${inp.description}</span>` : ""}
+          </div>
+        </div>
+      `;
+    }).join("");
+
+    renderizarFormularioSimulador();
+  }
+
+  // Renderizar Form do Simulador
+  function renderizarFormularioSimulador() {
+    const container = document.getElementById("simInputsForm");
+    const schema = state.currentVersion.inputsSchema || {};
+    const keys = Object.keys(schema);
+
+    if (keys.length === 0) {
+      container.innerHTML = `<div style="color: var(--text-dim); font-size: 13px;">Defina variáveis de entrada primeiro.</div>`;
+      return;
+    }
+
+    container.innerHTML = keys.map(k => {
+      const inp = schema[k];
+      return `
+        <div class="form-group">
+          <label style="display: flex; justify-content: space-between;">
+            <span><strong>${inp.name || k}</strong> (${inp.description || "Nota"})</span>
+            <span style="color: var(--text-dim); font-size: 11px;">${inp.min} a ${inp.max}</span>
+          </label>
+          <input type="number" id="sim_input_${k}" step="0.1" value="7.0" min="${inp.min}" max="${inp.max}">
+        </div>
+      `;
+    }).join("");
+  }
+
+  // Configuração do Editor e Validação em Tempo Real
+  function configurarEditor() {
+    const editor = document.getElementById("expressionEditor");
+    editor.addEventListener("input", () => {
+      validarExpressaoEmTempoReal();
+    });
+  }
+
+  function inserirNoEditor(texto, offsetCursor = 0) {
+    const editor = document.getElementById("expressionEditor");
+    const start = editor.selectionStart;
+    const end = editor.selectionEnd;
+    const atual = editor.value;
+    editor.value = atual.substring(0, start) + texto + atual.substring(end);
+    editor.focus();
+    editor.selectionStart = editor.selectionEnd = start + offsetCursor;
+    validarExpressaoEmTempoReal();
+  }
+
+  // Validação em Tempo Real (AST + Contrato)
+  function validarExpressaoEmTempoReal() {
+    const expr = document.getElementById("expressionEditor").value.trim();
+    const box = document.getElementById("validationBox");
+    const title = document.getElementById("validationStatusTitle");
+    const desc = document.getElementById("validationStatusDesc");
+    const contractDesc = document.getElementById("contractStatusDesc");
+    const unmappedBox = document.getElementById("unmappedVariablesBox");
+    const unmappedChips = document.getElementById("unmappedChips");
+
+    if (!expr) {
+      box.className = "validation-box valid";
+      title.textContent = "Aguardando expressão...";
+      desc.textContent = "Digite uma fórmula para validar a gramática.";
+      contractDesc.textContent = "";
+      unmappedBox.style.display = "none";
+      return;
+    }
+
+    const res = validarFormula(expr);
+
+    if (res.valida) {
+      box.className = "validation-box valid";
+      title.textContent = "Sintaxe Válida";
+      desc.textContent = res.descricao;
+
+      // Validação de Contrato (Variáveis na fórmula vs Inputs no schema)
+      const schema = state.currentVersion ? (state.currentVersion.inputsSchema || {}) : {};
+      const schemaKeys = new Set(Object.keys(schema).map(k => k.toUpperCase()));
+      const unmapped = [];
+
+      (res.variaveis || []).forEach(v => {
+        if (!schemaKeys.has(v.toUpperCase())) {
+          unmapped.push(v);
+        }
+      });
+
+      if (unmapped.length > 0) {
+        contractDesc.innerHTML = `<span style="color: var(--warning);">&#9888; Contrato incompleto: ${unmapped.length} variável(is) usada(s) na fórmula sem definição de input.</span>`;
+        unmappedBox.style.display = "block";
+        unmappedChips.innerHTML = unmapped.map(u => `
+          <button type="button" class="chip" onclick="adicionarInputRapido('${u}')">+ Adicionar '${u}'</button>
+        `).join("");
+      } else {
+        contractDesc.innerHTML = `<span style="color: var(--accent);">&#10003; Contrato válido: Todas as variáveis da expressão estão mapeadas no schema.</span>`;
+        unmappedBox.style.display = "none";
+      }
+
+    } else {
+      box.className = "validation-box invalid";
+      title.textContent = "Erro de Sintaxe";
+      desc.textContent = res.erro;
+      contractDesc.textContent = "";
+      unmappedBox.style.display = "none";
+    }
+  }
+
+  // Ações de Schema
+  function adicionarInputRapido(nome) {
+    if (!state.currentVersion.inputsSchema) state.currentVersion.inputsSchema = {};
+    state.currentVersion.inputsSchema[nome] = {
+      name: nome,
+      type: "DECIMAL",
+      min: 0.0,
+      max: 10.0,
+      required: true,
+      description: "Variável detectada automaticamente"
+    };
+    renderizarInputsSchema();
+    validarExpressaoEmTempoReal();
+  }
+
+  function removerInput(nome) {
+    delete state.currentVersion.inputsSchema[nome];
+    renderizarInputsSchema();
+    validarExpressaoEmTempoReal();
+  }
+
+  // Salvar Rascunho / Atualizar Versão
+  async function salvarRascunhoVersao() {
+    state.currentVersion.expression = document.getElementById("expressionEditor").value.trim();
+    state.currentVersion.roundingPolicy = {
+      precision: parseInt(document.getElementById("roundPrecision").value, 10),
+      mode: document.getElementById("roundMode").value
+    };
+
+    if (state.apiOnline) {
+      try {
+        const payload = {
+          version: state.currentVersion.version,
+          expression: state.currentVersion.expression,
+          inputs_schema: state.currentVersion.inputsSchema,
+          rounding_policy: state.currentVersion.roundingPolicy
+        };
+        const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload)
+        });
+        if (resp.ok) {
+          alert("Versão salva com sucesso no repositório da plataforma!");
+          await carregarVersoes(state.currentFormula.code);
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    alert("Alterações salvas localmente!");
+    validarExpressaoEmTempoReal();
+  }
+
+  // Casos de Teste & Harness
+  async function carregarTestes() {
+    if (state.apiOnline && state.currentVersion) {
+      try {
+        const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions/${state.currentVersion.version}/tests`);
+        if (resp.ok) state.testCases = await resp.json();
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    if (!state.testCases || state.testCases.length === 0) {
+      state.testCases = [
+        {
+          id: "t1",
+          description: "Aprovado direto sem recuperação",
+          inputs: { N1: 7.0, N2: 8.0 },
+          expectedOutput: 7.5
+        },
+        {
+          id: "t2",
+          description: "Recuperação melhora nota",
+          inputs: { N1: 4.0, N2: 4.0, REC: 8.0 },
+          expectedOutput: 6.0
+        }
+      ];
+    }
+
+    renderizarTabelaTestes();
+  }
+
+  function renderizarTabelaTestes() {
+    const tbody = document.getElementById("testCasesBody");
+    if (!state.testCases || state.testCases.length === 0) {
+      tbody.innerHTML = `<tr><td colspan="6" style="text-align: center; color: var(--text-dim); padding: 24px;">Nenhum caso de teste cadastrado para esta versão.</td></tr>`;
+      atualizarBannerQualityGate(false, 0, 0);
+      return;
+    }
+
+    tbody.innerHTML = state.testCases.map((t, idx) => {
+      const inputsStr = Object.entries(t.inputs || {}).map(([k, v]) => `${k}=${v}`).join(", ");
+      let statusHtml = `<span class="badge-tag">Pendente</span>`;
+      let obtidoStr = "—";
+
+      if (state.testReport && state.testReport.itens && state.testReport.itens[idx]) {
+        const item = state.testReport.itens[idx];
+        obtidoStr = item.saidaObtida !== undefined ? item.saidaObtida : "Erro";
+        if (item.passou) {
+          statusHtml = `<span class="status-badge status-PUBLISHED">&#10003; Passou</span>`;
+        } else {
+          statusHtml = `<span class="status-badge status-DRAFT" style="background: var(--error-tint); color: var(--error);">&#10007; Falhou</span>`;
+        }
+      }
+
+      return `
+        <tr>
+          <td><strong>${t.description || "Caso de teste"}</strong></td>
+          <td><code>{ ${inputsStr} }</code></td>
+          <td><strong>${t.expectedOutput}</strong></td>
+          <td>${obtidoStr}</td>
+          <td>${statusHtml}</td>
+          <td>
+            <button class="btn-secondary btn-sm" onclick="removerTeste('${t.id}')">Excluir</button>
+          </td>
+        </tr>
+      `;
+    }).join("");
+  }
+
+  async function executarBateriaDeTestes() {
+    if (!state.apiOnline) {
+      alert("Conecte-se ao servidor Spring Boot para executar o Test Harness determinístico canônico.");
+      return;
+    }
+
+    try {
+      const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions/${state.currentVersion.version}/run-tests`, {
+        method: "POST"
+      });
+      if (resp.ok) {
+        state.testReport = await resp.json();
+        renderizarTabelaTestes();
+        atualizarBannerQualityGate(state.testReport.todosPassaram, state.testReport.sucessos, state.testReport.total);
+      } else {
+        alert("Erro ao executar testes.");
+      }
+    } catch (e) {
+      alert("Falha de conexão com a API: " + e.message);
+    }
+  }
+
+  function atualizarBannerQualityGate(todosPassaram, sucessos, total) {
+    const banner = document.getElementById("qualityGateBanner");
+    const title = document.getElementById("qualityGateTitle");
+    const sub = document.getElementById("qualityGateSubtitle");
+    const btnPub = document.getElementById("btnPublish");
+
+    if (total === 0) {
+      banner.className = "quality-gate-banner";
+      title.textContent = "Test Harness: Nenhum teste cadastrado";
+      sub.textContent = "A publicação exige pelo menos 1 caso de teste automatizado cadastrado.";
+      btnPub.disabled = true;
+      return;
+    }
+
+    if (todosPassaram) {
+      banner.className = "quality-gate-banner passed";
+      title.textContent = `Quality Gate Aprovado! (${sucessos}/${total} testes passaram)`;
+      sub.textContent = "Esta versão atende a todos os critérios de qualidade e integridade do harness e está pronta para publicação oficial.";
+      if (state.currentVersion.status !== "PUBLISHED") {
+        btnPub.disabled = false;
+      }
+    } else {
+      banner.className = "quality-gate-banner failed";
+      title.textContent = `Quality Gate Bloqueado: ${total - sucessos} falha(s) em ${total} testes`;
+      sub.textContent = "Não é permitido publicar uma versão com testes quebrando ou com divergência de cálculo.";
+      btnPub.disabled = true;
+    }
+  }
+
+  // Publicar Versão
+  async function publicarVersaoAtual() {
+    if (!confirm(`Confirma a publicação oficial da versão ${state.currentVersion.version} de '${state.currentFormula.name}'? Ela se tornará a versão ativa em produção.`)) {
+      return;
+    }
+
+    if (state.apiOnline) {
+      try {
+        const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions/${state.currentVersion.version}/publish`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ published_by: "coordenacao_studio" })
+        });
+        if (resp.ok) {
+          alert("Versão publicada com sucesso!");
+          await carregarVersoes(state.currentFormula.code);
+          return;
+        } else {
+          const err = await resp.json();
+          alert("Gate rejeitado: " + (err.error || "Erro de publicação"));
+        }
+      } catch (e) {
+        alert("Erro ao publicar: " + e.message);
+      }
+    } else {
+      state.currentVersion.status = "PUBLISHED";
+      document.getElementById("versionStatusBadge").className = "status-badge status-PUBLISHED";
+      document.getElementById("versionStatusBadge").textContent = "PUBLISHED";
+      alert("Versão marcada como PUBLISHED no Studio.");
+    }
+  }
+
+  // Simulador Interativo
+  async function executarSimulacao() {
+    const schema = state.currentVersion.inputsSchema || {};
+    const inputs = {};
+    for (const k of Object.keys(schema)) {
+      const el = document.getElementById(`sim_input_${k}`);
+      if (el) inputs[k] = parseFloat(el.value || 0);
+    }
+
+    if (state.apiOnline) {
+      try {
+        const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions/${state.currentVersion.version}/simulate`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ inputs })
+        });
+        if (resp.ok) {
+          const data = await resp.json();
+          document.getElementById("simResultValue").textContent = data.result;
+          document.getElementById("simResultMeta").textContent = `Versão v${state.currentVersion.version} | Motor Determinístico Spring Boot | Precisão ${state.currentVersion.roundingPolicy?.precision || 1}`;
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    alert("Execute o backend Spring Boot para simulação oficial determinística.");
+  }
+
+  // Histórico & Diff
+  function renderizarHistorico() {
+    const tbody = document.getElementById("versionsBody");
+    const diff = document.getElementById("diffView");
+
+    tbody.innerHTML = (state.versoes || []).map(v => `
+      <tr style="cursor: pointer;" onclick="selecionarVersaoHistorico('${v.version}')">
+        <td><strong>v${v.version}</strong></td>
+        <td><span class="status-badge status-${v.status}">${v.status}</span></td>
+        <td>${v.createdAt || "—"}</td>
+        <td>${v.publishedAt || "—"}</td>
+        <td>${v.publishedBy || "—"}</td>
+        <td><code>${v.expression}</code></td>
+      </tr>
+    `).join("");
+
+    selecionarVersaoHistorico(state.currentVersion.version);
+  }
+
+  function selecionarVersaoHistorico(vNum) {
+    const v = state.versoes.find(item => item.version === vNum);
+    if (!v) return;
+
+    const diff = document.getElementById("diffView");
+    diff.textContent = `
+// AUDITORIA E ESPECIFICAÇÃO FORMAL DA VERSÃO ${v.version}
+Fórmula: ${v.formulaCode}
+Status: ${v.status}
+Criada em: ${v.createdAt || "N/A"}
+Publicada em: ${v.publishedAt || "Não publicada"}
+Publicada por: ${v.publishedBy || "N/A"}
+
+FORMULA ${v.formulaCode} {
+  INPUTS {
+${Object.entries(v.inputsSchema || {}).map(([k, d]) => `    ${k}: ${d.type} [min=${d.min}, max=${d.max}, required=${d.required}] // ${d.description || ""}`).join("\n")}
+  }
+
+  POLICY {
+    precision: ${v.roundingPolicy?.precision || 1}
+    mode: ${v.roundingPolicy?.mode || "HALF_UP"}
+  }
+
+  CALCULATE {
+    resultado = ${v.expression}
+  }
+
+  OUTPUT resultado
+}
+    `.trim();
+  }
+
+  // Controle de Abas
+  function mostrarAba(nome, btn) {
+    document.querySelectorAll(".tab-view").forEach(el => el.classList.remove("active"));
+    document.querySelectorAll(".tab-btn").forEach(el => el.classList.remove("active"));
+    document.getElementById(`tab-${nome}`).classList.add("active");
+    btn.classList.add("active");
+  }
+
+  // Modais
+  function fecharModais() {
+    document.querySelectorAll(".modal-overlay").forEach(m => m.classList.remove("open"));
+  }
+  function abrirModalNovaFormula() {
+    document.getElementById("modalNovaFormula").classList.add("open");
+  }
+  function abrirModalNovaVersao() {
+    document.getElementById("modalNovaVersao").classList.add("open");
+  }
+  function abrirModalNovoInput() {
+    document.getElementById("modalNovoInput").classList.add("open");
+  }
+  function abrirModalNovoTeste() {
+    const container = document.getElementById("novoTesteInputsContainer");
+    const schema = state.currentVersion.inputsSchema || {};
+    container.innerHTML = Object.keys(schema).map(k => `
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-size: 13px; font-weight: 600;">${k}:</span>
+        <input type="number" id="teste_inp_${k}" step="0.1" value="7.0" style="width: 120px;">
+      </div>
+    `).join("");
+    document.getElementById("modalNovoTeste").classList.add("open");
+  }
+
+  // Submissão de Modais
+  async function submeterNovaFormula() {
+    const code = document.getElementById("novaFormulaCode").value.trim();
+    const name = document.getElementById("novaFormulaName").value.trim();
+    const cat = document.getElementById("novaFormulaCat").value.trim();
+    const desc = document.getElementById("novaFormulaDesc").value.trim();
+
+    if (!code || !name) {
+      alert("Preencha código e nome.");
+      return;
+    }
+
+    if (state.apiOnline) {
+      try {
+        const resp = await fetch(state.apiUrl, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ code, name, category: cat, description: desc })
+        });
+        if (resp.ok) {
+          fecharModais();
+          await carregarFormulas();
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    state.formulas.push({ code, name, category: cat, description: desc });
+    fecharModais();
+    await carregarFormulas();
+  }
+
+  async function submeterNovaVersao() {
+    const num = document.getElementById("novaVersaoNum").value.trim();
+    if (!num) {
+      alert("Digite o número da versão.");
+      return;
+    }
+
+    if (state.apiOnline) {
+      try {
+        const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            version: num,
+            expression: state.currentVersion.expression,
+            inputs_schema: state.currentVersion.inputsSchema,
+            rounding_policy: state.currentVersion.roundingPolicy
+          })
+        });
+        if (resp.ok) {
+          fecharModais();
+          await carregarVersoes(state.currentFormula.code);
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    fecharModais();
+    await carregarVersoes(state.currentFormula.code);
+  }
+
+  function submeterNovoInput() {
+    const nome = document.getElementById("novoInputNome").value.trim();
+    const min = parseFloat(document.getElementById("novoInputMin").value || 0);
+    const max = parseFloat(document.getElementById("novoInputMax").value || 10);
+    const req = document.getElementById("novoInputReq").checked;
+    const desc = document.getElementById("novoInputDesc").value.trim();
+
+    if (!nome) {
+      alert("Informe o nome da variável.");
+      return;
+    }
+
+    if (!state.currentVersion.inputsSchema) state.currentVersion.inputsSchema = {};
+    state.currentVersion.inputsSchema[nome] = {
+      name: nome,
+      type: "DECIMAL",
+      min,
+      max,
+      required: req,
+      description: desc
+    };
+
+    fecharModais();
+    renderizarInputsSchema();
+    validarExpressaoEmTempoReal();
+  }
+
+  async function submeterNovoTeste() {
+    const desc = document.getElementById("novoTesteDesc").value.trim();
+    const exp = parseFloat(document.getElementById("novoTesteExp").value);
+    const schema = state.currentVersion.inputsSchema || {};
+    const inputs = {};
+
+    for (const k of Object.keys(schema)) {
+      const el = document.getElementById(`teste_inp_${k}`);
+      if (el) inputs[k] = parseFloat(el.value || 0);
+    }
+
+    if (!desc || isNaN(exp)) {
+      alert("Informe a descrição e a saída esperada.");
+      return;
+    }
+
+    if (state.apiOnline) {
+      try {
+        const resp = await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions/${state.currentVersion.version}/tests`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            description: desc,
+            expected_output: exp,
+            inputs
+          })
+        });
+        if (resp.ok) {
+          fecharModais();
+          await carregarTestes();
+          return;
+        }
+      } catch (e) {
+        console.error(e);
+      }
+    }
+
+    state.testCases.push({
+      id: "t_" + Date.now(),
+      description: desc,
+      expectedOutput: exp,
+      inputs
+    });
+    fecharModais();
+    renderizarTabelaTestes();
+  }
+
+  async function removerTeste(id) {
+    if (state.apiOnline) {
+      try {
+        await fetch(`${state.apiUrl}/${state.currentFormula.code}/versions/${state.currentVersion.version}/tests/${id}`, {
+          method: "DELETE"
+        });
+      } catch (e) {
+        console.error(e);
+      }
+    }
+    state.testCases = state.testCases.filter(t => t.id !== id);
+    renderizarTabelaTestes();
+  }
+</script>
+</body>
+</html>

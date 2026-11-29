@@ -227,3 +227,31 @@ Para manter o Calculation Engine estritamente determinístico, leve e livre de a
    * Utilizar **Spring Boot 3** (compatível com Java 21) no módulo `formula-platform` para expor a API REST, gerenciar beans e injeção de dependências.
 3. **Preservação dos Contratos:**
    * Todos os contratos definidos em `API_SPECIFICATION.md` permanecem válidos.
+
+---
+
+### ADR 013: Formula Studio (Interface Web Interativa e Paridade com Motor Canônico)
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+A experiência de autoria e governança de fórmulas acadêmicas requer uma interface visual interativa (Formula Studio) que permita:
+1. Cadastrar e visualizar fórmulas e metadados.
+2. Definir o dicionário de variáveis de entrada (inputs schema) e política de arredondamento.
+3. Editar a expressão com autocompletion, feedback sintático instantâneo e validação de contrato estático.
+4. Gerenciar a bateria de casos de teste (adicionar, listar, excluir).
+5. Executar o Test Harness com feedback visual dos Quality Gates.
+6. Realizar simulações interativas determinísticas e auditoria de versões.
+
+#### Decisão
+1. **Arquitetura da UI (Single Page Application híbrida):**
+   * Implementada em HTML5 / CSS3 / JavaScript moderno, sem dependências externas pesadas de build.
+   * Empacotada nativamente dentro do Spring Boot em `formula/src/main/resources/static/index.html` (servida na raiz `/`) e sincronizada em `docs/index.html` para suporte a GitHub Pages / documentação estática.
+2. **Integração com o Backend Canônico:**
+   * A UI consome diretamente os endpoints REST da plataforma (`/api/v1/formulas/...`), habilitando CORS e detecção dinâmica de conectividade com a API.
+   * Em conformidade estrita com o item 5 do `AGENTS.md` (Harness Único e Canônico), a execução de testes oficiais, simulações e aprovação de qualidade é sempre delegada ao `Calculation Engine` no Spring Boot.
+3. **Validação Instantânea no Navegador:**
+   * Utiliza `validador.js` no cliente para análise léxica, sintática, visualização de AST e detecção automática de variáveis em tempo real enquanto o usuário digita.
+4. **Carga Inicial de Demonstração (`DemoDataInitializer`):**
+   * Configuração de componente `CommandLineRunner` que inicializa fórmulas de exemplo (`MEDIA_ANUAL` e `MEDIA_PONDERADA_GRADUACAO`) com casos de teste caso o repositório em memória esteja vazio, garantindo que o Studio esteja imediatamente funcional ao iniciar a aplicação.
