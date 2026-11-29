@@ -6,7 +6,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
 
-sealed interface Expr {
+public sealed interface Expr {
 
     record Numero(double valor) implements Expr {}
     record Variavel(String nome) implements Expr {}
@@ -35,7 +35,7 @@ sealed interface Expr {
         return nomes;
     }
 
-    private static void coletarVariaveis(Expr expr, Set<String> acumulador) {
+    static void coletarVariaveis(Expr expr, Set<String> acumulador) {
         switch (expr) {
             case Numero n -> {}
             case Variavel v -> acumulador.add(v.nome());
@@ -81,8 +81,9 @@ sealed interface Expr {
             case Diferente d -> descrever(d.esquerda()) + " != " + descrever(d.direita());
             case Funcao f -> {
                 String argsStr = f.args().stream().map(Expr::descrever).collect(Collectors.joining(", "));
-                yield switch (f.nome()) {
-                    case "if" -> "if(" + descrever(f.args().get(0)) + ", " + descrever(f.args().get(1)) + ", " + descrever(f.args().get(2)) + ")";
+                String fnNome = f.nome().toLowerCase(java.util.Locale.ROOT);
+                yield switch (fnNome) {
+                    case "if", "se" -> f.nome() + "(" + descrever(f.args().get(0)) + ", " + descrever(f.args().get(1)) + ", " + descrever(f.args().get(2)) + ")";
                     default -> f.nome() + "(" + argsStr + ")";
                 };
             }

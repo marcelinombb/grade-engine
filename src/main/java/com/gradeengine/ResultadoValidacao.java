@@ -1,5 +1,8 @@
 package com.gradeengine;
 
+import java.util.Collections;
+import java.util.Set;
+
 /**
  * Resultado de validar uma fórmula sem avaliá-la -- pensado para o
  * momento de cadastro (quem está configurando a fórmula quer saber se ela
@@ -9,7 +12,11 @@ public sealed interface ResultadoValidacao {
 
     boolean valida();
 
-    record Valida(String descricao) implements ResultadoValidacao {
+    record Valida(String descricao, Set<String> variaveis) implements ResultadoValidacao {
+        public Valida(String descricao) {
+            this(descricao, Collections.emptySet());
+        }
+
         @Override
         public boolean valida() {
             return true;

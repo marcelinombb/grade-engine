@@ -1,5 +1,8 @@
 package com.gradeengine;
 
+import com.gradeengine.funcoes.CatalogoDeFuncoes;
+import com.gradeengine.funcoes.Funcao;
+
 import java.util.ArrayList;
 import java.util.List;
 
@@ -8,11 +11,17 @@ final class Parser {
     private static final int PROFUNDIDADE_MAXIMA = 200;
 
     private final List<Token> tokens;
+    private final CatalogoDeFuncoes catalogo;
     private int cursor = 0;
     private int profundidadeAtual = 0;
 
     Parser(List<Token> tokens) {
+        this(tokens, CatalogoDeFuncoes.padrao());
+    }
+
+    Parser(List<Token> tokens, CatalogoDeFuncoes catalogo) {
         this.tokens = tokens;
+        this.catalogo = catalogo != null ? catalogo : CatalogoDeFuncoes.padrao();
     }
 
     public Expr parse() throws ErroDeParse {
@@ -52,12 +61,12 @@ final class Parser {
             Token proximo = peek();
 
             if (proximo != null && proximo.is(TipoToken.PARENTESE_ESQ)) {
-                return switch (nome) {
-                    case "if" -> parseIf(nome);
-                    case "media" -> parseMedia(nome);
-                    case "min", "max" -> parseMinMax(nome);
-                    default -> throw new ErroDeParse.FuncaoInvalida(nome);
-                };
+                Funcao funcao = catalogo.buscar(nome)
+                    .orElseThrow(() -> new ErroDeParse.FuncaoInvalida(nome));
+
+                Expr.Funcao chamada = consumeFunction(funcao.nome());
+                funcao.validarParse(chamada.args());
+                return chamada;
             }
 
             return new Expr.Variavel(nome);
@@ -186,40 +195,6 @@ final class Parser {
         }
 
         return new Expr.Funcao(nome, params);
-    }
-
-    private record ChamadaValidada(Expr.Funcao chamada, List<Expr> args) {}
-
-    private ChamadaValidada parseChamadaComAridadeMinima(String nome, int minimo) throws ErroDeParse {
-        Expr.Funcao chamada = consumeFunction(nome);
-        List<Expr> args = chamada.args();
-
-        if (args.size() < minimo) {
-            throw new ErroDeParse.QuantidadeDeArgumentosInvalida(
-                args.size() + " argumentos encontrados, onde no mínimo " + minimo
-                    + " eram esperados para " + nome + "(...)."
-            );
-        }
-
-        return new ChamadaValidada(chamada, args);
-    }
-
-    private Expr parseIf(String nome) throws ErroDeParse {
-        ChamadaValidada resultado = parseChamadaComAridadeMinima(nome, 3);
-
-        if (!Expr.isComparacao(resultado.args().get(0))) {
-            throw new ErroDeParse.ArgumentoInvalido("O primeiro argumento deve ser uma comparação");
-        }
-
-        return resultado.chamada();
-    }
-
-    private Expr parseMedia(String nome) throws ErroDeParse {
-        return parseChamadaComAridadeMinima(nome, 1).chamada();
-    }
-
-    private Expr parseMinMax(String nome) throws ErroDeParse {
-        return parseChamadaComAridadeMinima(nome, 1).chamada();
     }
 
     Token peek() {

@@ -159,4 +159,66 @@ class GradeEngineTest {
         engine.validarFormula(formula);
         assertEquals(1, engine.tamanhoCache(), "validarFormula não deve reparsear uma fórmula já em cache");
     }
+
+    @Test
+    void extrairVariaveisRetornaConjuntoCorreto() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        var vars = engine.extrairVariaveis("SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), COALESCE(REC, 0))");
+        assertEquals(java.util.Set.of("N1", "N2", "REC"), vars);
+    }
+
+    @Test
+    void validarFormulaIncluiVariaveisDetectadas() {
+        GradeEngine engine = new GradeEngine();
+        ResultadoValidacao resultado = engine.validarFormula("SE(MEDIA(P1, P2) >= 6, P1, P2)");
+        assertTrue(resultado.valida());
+        assertInstanceOf(ResultadoValidacao.Valida.class, resultado);
+        ResultadoValidacao.Valida valida = (ResultadoValidacao.Valida) resultado;
+        assertEquals(java.util.Set.of("P1", "P2"), valida.variaveis());
+    }
+
+    @Test
+    void avaliaDecimalComArredondamentoHalfUp() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        ContextoDeCalculo contexto = new ContextoDeCalculo();
+        contexto.adicionar("N1", new java.math.BigDecimal("6.1"));
+        contexto.adicionar("N2", new java.math.BigDecimal("7.2"));
+
+        java.math.BigDecimal resultado = engine.avaliarDecimal(
+            "MEDIA(N1, N2)",
+            contexto,
+            new PoliticaArredondamento(1, java.math.RoundingMode.HALF_UP)
+        );
+        assertEquals(new java.math.BigDecimal("6.7"), resultado);
+    }
+
+    @Test
+    void avaliaDecimalComTruncamento() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        ContextoDeCalculo contexto = new ContextoDeCalculo();
+        contexto.adicionar("N1", new java.math.BigDecimal("6.1"));
+        contexto.adicionar("N2", new java.math.BigDecimal("7.2"));
+
+        java.math.BigDecimal resultado = engine.avaliarDecimal(
+            "MEDIA(N1, N2)",
+            contexto,
+            PoliticaArredondamento.truncamento()
+        );
+        assertEquals(new java.math.BigDecimal("6.6"), resultado);
+    }
+
+    @Test
+    void avaliaCoalesceTratandoVariavelAusente() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        ContextoDeCalculo contexto = new ContextoDeCalculo();
+        contexto.adicionar("N1", 4.0);
+        contexto.adicionar("N2", 4.0);
+        // REC não fornecida
+
+        java.math.BigDecimal resultado = engine.avaliarDecimal(
+            "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), COALESCE(REC, 0))",
+            contexto
+        );
+        assertEquals(new java.math.BigDecimal("0.0"), resultado);
+    }
 }

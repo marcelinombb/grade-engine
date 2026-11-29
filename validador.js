@@ -282,9 +282,12 @@
                 const proximo = this.peek();
 
                 if (proximo && proximo.tipo === TIPO.LEFT_PAREN) {
-                    if (nome === "if") return this.parseIf(nome);
-                    if (nome === "media") return this.parseMedia(nome);
-                    if (nome === "min" || nome === "max") return this.parseMinMax(nome);
+                    const nomeNormalizado = nome.toLowerCase();
+                    if (nomeNormalizado === "if" || nomeNormalizado === "se") return this.parseIf(nome);
+                    if (nomeNormalizado === "media") return this.parseMedia(nome);
+                    if (nomeNormalizado === "min" || nomeNormalizado === "max") return this.parseMinMax(nome);
+                    if (nomeNormalizado === "coalesce" || nomeNormalizado === "padrao") return this.parseCoalesce(nome);
+                    if (nomeNormalizado === "round") return this.parseRound(nome);
                     throw new ErroDeFormula(`A função '${nome}' não existe`);
                 }
 
@@ -430,6 +433,26 @@
         parseMinMax(nome) {
             return this.parseChamadaComAridadeMinima(nome, 1);
         }
+
+        parseCoalesce(nome) {
+            const chamada = this.parseChamadaComAridadeMinima(nome, 2);
+            if (chamada.args.length > 2) {
+                throw new ErroDeFormula(
+                    `${chamada.args.length} argumentos encontrados, mas exatamente 2 eram esperados para ${nome}(...).`
+                );
+            }
+            return chamada;
+        }
+
+        parseRound(nome) {
+            const chamada = this.parseChamadaComAridadeMinima(nome, 1);
+            if (chamada.args.length > 2) {
+                throw new ErroDeFormula(
+                    `${chamada.args.length} argumentos encontrados, mas no máximo 2 eram esperados para ${nome}(...).`
+                );
+            }
+            return chamada;
+        }
     }
 
     // ---------------------------------------------------------------
@@ -457,13 +480,32 @@
                 return `Variável: ${node.nome}`;
             case "Funcao": {
                 const args = node.args.map(descrever);
-                if (node.nome === "if") {
-                    return `if(${args[0]}, ${args[1]}, ${args[2]})`;
+                const nomeFn = node.nome.toLowerCase();
+                if (nomeFn === "if" || nomeFn === "se") {
+                    return `${node.nome}(${args[0]}, ${args[1]}, ${args[2]})`;
                 }
                 return `${node.nome}(${args.join(", ")})`;
             }
             default:
                 return `${descrever(node.esquerda)} ${OPERADORES[node.tipo]} ${descrever(node.direita)}`;
+        }
+    }
+
+    function coletarVariaveis(node, acumulador) {
+        if (!node) return;
+        switch (node.tipo) {
+            case "Numero":
+                break;
+            case "Variavel":
+                acumulador.add(node.nome);
+                break;
+            case "Funcao":
+                node.args.forEach(arg => coletarVariaveis(arg, acumulador));
+                break;
+            default:
+                if (node.esquerda) coletarVariaveis(node.esquerda, acumulador);
+                if (node.direita) coletarVariaveis(node.direita, acumulador);
+                break;
         }
     }
 
@@ -475,7 +517,13 @@
         try {
             const tokens = new Lexer(formula).tokens();
             const ast = new Parser(tokens).parse();
-            return { valida: true, descricao: descrever(ast) };
+            const variaveis = new Set();
+            coletarVariaveis(ast, variaveis);
+            return {
+                valida: true,
+                descricao: descrever(ast),
+                variaveis: Array.from(variaveis)
+            };
         } catch (erro) {
             if (erro instanceof ErroDeFormula) {
                 return { valida: false, erro: erro.message };

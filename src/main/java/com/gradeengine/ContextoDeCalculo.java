@@ -1,5 +1,6 @@
 package com.gradeengine;
 
+import java.math.BigDecimal;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
@@ -7,14 +8,14 @@ import java.util.Optional;
 
 public final class ContextoDeCalculo {
 
-    private final Map<String, Double> notas = new HashMap<>();
+    private final Map<String, BigDecimal> notas = new HashMap<>();
 
     public ContextoDeCalculo() {
     }
 
     public ContextoDeCalculo(Map<String, Double> notasIniciais) {
         if (notasIniciais != null) {
-            this.notas.putAll(notasIniciais);
+            notasIniciais.forEach(this::adicionar);
         }
     }
 
@@ -22,20 +23,43 @@ public final class ContextoDeCalculo {
         return new ContextoDeCalculo(notas);
     }
 
+    public static ContextoDeCalculo deDecimais(Map<String, BigDecimal> notas) {
+        ContextoDeCalculo ctx = new ContextoDeCalculo();
+        if (notas != null) {
+            notas.forEach(ctx::adicionar);
+        }
+        return ctx;
+    }
+
     public static ContextoDeCalculo vazio() {
         return new ContextoDeCalculo();
     }
 
     public ContextoDeCalculo adicionar(String codigo, double nota) {
+        notas.put(codigo, BigDecimal.valueOf(nota));
+        return this;
+    }
+
+    public ContextoDeCalculo adicionar(String codigo, BigDecimal nota) {
         notas.put(codigo, nota);
         return this;
     }
 
     public Optional<Double> buscar(String codigo) {
+        BigDecimal val = notas.get(codigo);
+        return val != null ? Optional.of(val.doubleValue()) : Optional.empty();
+    }
+
+    public Optional<BigDecimal> buscarDecimal(String codigo) {
         return Optional.ofNullable(notas.get(codigo));
     }
 
     public Double obter(String codigo) {
+        BigDecimal val = notas.get(codigo);
+        return val != null ? val.doubleValue() : null;
+    }
+
+    public BigDecimal obterDecimal(String codigo) {
         return notas.get(codigo);
     }
 
@@ -44,6 +68,12 @@ public final class ContextoDeCalculo {
     }
 
     public Map<String, Double> notas() {
+        Map<String, Double> mapaDouble = new HashMap<>();
+        notas.forEach((k, v) -> mapaDouble.put(k, v != null ? v.doubleValue() : null));
+        return Collections.unmodifiableMap(mapaDouble);
+    }
+
+    public Map<String, BigDecimal> notasDecimais() {
         return Collections.unmodifiableMap(notas);
     }
 }

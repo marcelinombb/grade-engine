@@ -1,7 +1,11 @@
 package com.gradeengine;
 
+import com.gradeengine.funcoes.CatalogoDeFuncoes;
+
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -11,13 +15,26 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class GradeEngine {
 
+    private final CatalogoDeFuncoes catalogo;
     private final Map<String, Expr> cache = new ConcurrentHashMap<>();
+
+    public GradeEngine() {
+        this(CatalogoDeFuncoes.padrao());
+    }
+
+    public GradeEngine(CatalogoDeFuncoes catalogo) {
+        this.catalogo = catalogo != null ? catalogo : CatalogoDeFuncoes.padrao();
+    }
+
+    public CatalogoDeFuncoes catalogo() {
+        return catalogo;
+    }
 
     public double avaliar(String formula, ContextoDeCalculo contexto) throws ErroDoMotor {
         Expr expressao = obterOuParsear(formula);
 
         try {
-            return Avaliador.avaliar(expressao, contexto);
+            return Avaliador.avaliar(expressao, contexto, catalogo);
         } catch (ErroDeCalculo erro) {
             throw ErroDoMotor.calculo(erro);
         }
@@ -25,6 +42,41 @@ public final class GradeEngine {
 
     public double avaliar(String formula, Map<String, Double> notas) throws ErroDoMotor {
         return avaliar(formula, ContextoDeCalculo.de(notas));
+    }
+
+    /**
+     * Avalia a fórmula utilizando aritmética decimal exata (BigDecimal) e
+     * aplicando a política de arredondamento fornecida.
+     */
+    public BigDecimal avaliarDecimal(String formula, ContextoDeCalculo contexto, PoliticaArredondamento politica) throws ErroDoMotor {
+        Expr expressao = obterOuParsear(formula);
+        try {
+            return AvaliadorDecimal.avaliar(expressao, contexto, politica, catalogo);
+        } catch (ErroDeCalculo erro) {
+            throw ErroDoMotor.calculo(erro);
+        }
+    }
+
+    /**
+     * Avalia a fórmula com aritmética decimal exata utilizando a política de
+     * arredondamento padrão escolar (1 casa decimal, HALF_UP).
+     */
+    public BigDecimal avaliarDecimal(String formula, ContextoDeCalculo contexto) throws ErroDoMotor {
+        return avaliarDecimal(formula, contexto, PoliticaArredondamento.padrao());
+    }
+
+    /**
+     * Avalia a fórmula a partir de um Map de BigDecimal e política explícita.
+     */
+    public BigDecimal avaliarDecimal(String formula, Map<String, BigDecimal> notas, PoliticaArredondamento politica) throws ErroDoMotor {
+        return avaliarDecimal(formula, ContextoDeCalculo.deDecimais(notas), politica);
+    }
+
+    /**
+     * Avalia a fórmula a partir de um Map de BigDecimal com política padrão.
+     */
+    public BigDecimal avaliarDecimal(String formula, Map<String, BigDecimal> notas) throws ErroDoMotor {
+        return avaliarDecimal(formula, ContextoDeCalculo.deDecimais(notas), PoliticaArredondamento.padrao());
     }
 
     /**
@@ -36,13 +88,21 @@ public final class GradeEngine {
     }
 
     /**
+     * Retorna o conjunto de nomes de variáveis referenciadas na fórmula.
+     */
+    public Set<String> extrairVariaveis(String formula) throws ErroDoMotor {
+        return Expr.variaveisReferenciadas(obterOuParsear(formula));
+    }
+
+    /**
      * Mesma checagem de validar(...), mas sem exception: o motivo do erro
      * (se houver) vem embutido no retorno, para uso direto em um fluxo de
-     * cadastro sem try/catch.
+     * cadastro sem try/catch, incluindo as variáveis detectadas.
      */
     public ResultadoValidacao validarFormula(String formula) {
         try {
-            return new ResultadoValidacao.Valida(validar(formula));
+            Expr expr = obterOuParsear(formula);
+            return new ResultadoValidacao.Valida(Expr.descrever(expr), Expr.variaveisReferenciadas(expr));
         } catch (ErroDoMotor erro) {
             return new ResultadoValidacao.Invalida(erro.getMessage());
         }
@@ -72,7 +132,7 @@ public final class GradeEngine {
 
         Expr expressao;
         try {
-            expressao = new Parser(tokens).parse();
+            expressao = new Parser(tokens, catalogo).parse();
         } catch (ErroDeParse erro) {
             throw ErroDoMotor.parse(erro);
         }
