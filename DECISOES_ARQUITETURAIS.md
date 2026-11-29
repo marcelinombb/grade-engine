@@ -183,3 +183,27 @@ Anteriormente, o suporte a funções embutidas (`media`, `if`/`se`, `min`, `max`
    * Método de avaliação recebendo argumentos em AST (`List<Expr>`), contexto e despachante de avaliação (permitindo avaliação *eager* para matemáticas ou *lazy/curto-circuito* para condicionais e tratamento de nulos).
 3. **Catálogo Central (`CatalogoDeFuncoes`):** Registro singleton/estático com busca $O(1)$ case-insensitive. O `Parser` valida a existência e a aridade através do catálogo, eliminando `switch-cases` manuais.
 4. **Metadados para Formula Studio:** A plataforma pode expor via API o catálogo de funções disponíveis com aridades e descrições para auto-complete e tooltips no editor.
+
+
+---
+
+### ADR 011: Escopo da Prova de Conceito (PoC) da Academic Formula Platform
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+A fase atual é uma prova de conceito (PoC) para demonstrar a governança de fórmulas, ciclo de vida (`DRAFT` $\rightarrow$ `PUBLISHED`), auditoria e execução determinística.
+
+#### Decisão
+1. **Sem Multi-Tenancy na PoC:**
+   * O isolamento multi-tenant (`tenant_id`) é omitido nesta fase para focar na mecânica essencial do ciclo de vida, testes mandatórios e auditoria. As entidades referenciam diretamente o código único da fórmula.
+2. **Arquitetura da Camada da Plataforma (`com.gradeengine.platform`):**
+   * **Domínio:** `Formula`, `FormulaVersion`, `FormulaTestCase`, `FormulaExecution`.
+   * **Repositórios em Memória:** Repositórios desacoplados via interfaces, permitindo substituição transparente por PostgreSQL/JPA futuramente.
+   * **Serviços de Governança:**
+     * `ValidadorDeContrato`: cruza os identificadores extraídos da AST via `grade-engine` com as variáveis declaradas no schema.
+     * `HarnessDeTestes`: executa os casos de teste antes de permitir publicação.
+     * `ServicoCicloDeVida`: garante imutabilidade de versões publicadas.
+     * `ServicoDeExecucao`: executa e registra o snapshot completo para fins de auditoria.
+   * **Servidor HTTP REST:** Endpoints HTTP leves baseados na especificação `API_SPECIFICATION.md` com serialização Jackson.
