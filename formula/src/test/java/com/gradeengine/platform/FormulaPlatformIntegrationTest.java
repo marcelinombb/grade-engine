@@ -2,10 +2,10 @@ package com.gradeengine.platform;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gradeengine.platform.api.FormulaPlatformServer;
-import org.junit.jupiter.api.AfterAll;
-import org.junit.jupiter.api.BeforeAll;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.test.web.server.LocalServerPort;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -14,28 +14,21 @@ import java.net.http.HttpResponse;
 
 import static org.junit.jupiter.api.Assertions.*;
 
-class FormulaPlatformServerTest {
+@SpringBootTest(webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
+class FormulaPlatformIntegrationTest {
 
-    private static FormulaPlatformServer server;
-    private static HttpClient client;
-    private static ObjectMapper mapper;
-    private static String baseUrl;
+    @LocalServerPort
+    private int port;
 
-    @BeforeAll
-    static void setup() throws Exception {
-        // Usa porta 0 para alocar porta efêmera disponível no OS
-        server = new FormulaPlatformServer(0);
-        server.start();
-        baseUrl = "http://localhost:" + server.getPort() + "/api/v1/formulas";
+    private HttpClient client;
+    private ObjectMapper mapper;
+    private String baseUrl;
+
+    @BeforeEach
+    void setup() {
+        baseUrl = "http://localhost:" + port + "/api/v1/formulas";
         client = HttpClient.newHttpClient();
         mapper = new ObjectMapper();
-    }
-
-    @AfterAll
-    static void teardown() {
-        if (server != null) {
-            server.stop();
-        }
     }
 
     @Test
@@ -73,7 +66,7 @@ class FormulaPlatformServerTest {
             """;
 
         HttpResponse<String> respVersao = post(baseUrl + "/media_final_em/versions", payloadVersao);
-        assertEquals(201, respVersao.statusCode());
+        assertEquals(201, respVersao.statusCode(), "Erro ao criar versao: " + respVersao.body());
         JsonNode jsonVersao = mapper.readTree(respVersao.body());
         assertEquals("DRAFT", jsonVersao.get("status").asText());
 
@@ -156,7 +149,7 @@ class FormulaPlatformServerTest {
         assertEquals(0, jsonBatch.get("falhas").asInt());
     }
 
-    private static HttpResponse<String> post(String uri, String body) throws Exception {
+    private HttpResponse<String> post(String uri, String body) throws Exception {
         HttpRequest req = HttpRequest.newBuilder()
             .uri(URI.create(uri))
             .header("Content-Type", "application/json")

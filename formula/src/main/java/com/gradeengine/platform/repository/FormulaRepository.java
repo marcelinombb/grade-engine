@@ -1,12 +1,14 @@
 package com.gradeengine.platform.repository;
 
 import com.gradeengine.platform.domain.Formula;
+import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+@Repository
 public class FormulaRepository {
 
     private final Map<String, Formula> porCodigo = new ConcurrentHashMap<>();

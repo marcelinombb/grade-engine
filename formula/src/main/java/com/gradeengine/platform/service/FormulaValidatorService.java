@@ -4,12 +4,14 @@ import com.gradeengine.GradeEngine;
 import com.gradeengine.ResultadoValidacao;
 import com.gradeengine.platform.domain.DefinicaoInput;
 import com.gradeengine.platform.domain.FormulaVersion;
+import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
+@Service
 public class FormulaValidatorService {
 
     private final GradeEngine engine;

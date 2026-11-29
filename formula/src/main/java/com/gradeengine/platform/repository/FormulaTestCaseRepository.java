@@ -1,12 +1,14 @@
 package com.gradeengine.platform.repository;
 
 import com.gradeengine.platform.domain.FormulaTestCase;
+import org.springframework.stereotype.Repository;
 
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+@Repository
 public class FormulaTestCaseRepository {
 
     private final Map<String, FormulaTestCase> porId = new ConcurrentHashMap<>();

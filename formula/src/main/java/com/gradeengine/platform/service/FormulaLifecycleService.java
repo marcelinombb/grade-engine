@@ -7,11 +7,13 @@ import com.gradeengine.platform.domain.FormulaVersion;
 import com.gradeengine.platform.domain.StatusVersao;
 import com.gradeengine.platform.repository.FormulaRepository;
 import com.gradeengine.platform.repository.FormulaVersionRepository;
+import org.springframework.stereotype.Service;
 
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
 
+@Service
 public class FormulaLifecycleService {
 
     private final FormulaRepository formulaRepository;

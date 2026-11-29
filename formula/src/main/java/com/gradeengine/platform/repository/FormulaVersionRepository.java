@@ -2,6 +2,7 @@ package com.gradeengine.platform.repository;
 
 import com.gradeengine.platform.domain.FormulaVersion;
 import com.gradeengine.platform.domain.StatusVersao;
+import org.springframework.stereotype.Repository;
 
 import java.util.Collection;
 import java.util.List;
@@ -9,6 +10,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ConcurrentHashMap;
 
+@Repository
 public class FormulaVersionRepository {
 
     private final Map<String, FormulaVersion> porId = new ConcurrentHashMap<>();

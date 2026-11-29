@@ -7,12 +7,14 @@ import com.gradeengine.platform.domain.FormulaTestCase;
 import com.gradeengine.platform.domain.FormulaVersion;
 import com.gradeengine.platform.repository.FormulaTestCaseRepository;
 import com.gradeengine.platform.repository.FormulaVersionRepository;
+import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
+@Service
 public class FormulaTestingService {
 
     private final FormulaTestCaseRepository testCaseRepository;

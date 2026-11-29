@@ -8,6 +8,7 @@ import com.gradeengine.platform.domain.FormulaVersion;
 import com.gradeengine.platform.domain.StatusVersao;
 import com.gradeengine.platform.repository.FormulaExecutionRepository;
 import com.gradeengine.platform.repository.FormulaVersionRepository;
+import org.springframework.stereotype.Service;
 
 import java.math.BigDecimal;
 import java.util.ArrayList;
@@ -15,6 +16,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
+@Service
 public class FormulaExecutionService {
 
     private final FormulaExecutionRepository executionRepository;

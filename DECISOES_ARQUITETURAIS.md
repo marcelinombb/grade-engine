@@ -207,3 +207,23 @@ A fase atual é uma prova de conceito (PoC) para demonstrar a governança de fó
      * `ServicoCicloDeVida`: garante imutabilidade de versões publicadas.
      * `ServicoDeExecucao`: executa e registra o snapshot completo para fins de auditoria.
    * **Servidor HTTP REST:** Endpoints HTTP leves baseados na especificação `API_SPECIFICATION.md` com serialização Jackson.
+
+
+---
+
+### ADR 012: Modularização Maven (`engine` puro vs `formula-platform` Spring Boot)
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+Para manter o Calculation Engine estritamente determinístico, leve e livre de acoplamento com frameworks web/infraestrutura, é necessário separar o repositório em dois módulos Maven independentes.
+
+#### Decisão
+1. **Estrutura Multi-Módulo Maven:**
+   * **`grade-engine` (Módulo Engine):** Biblioteca de cálculo pura (lexer, parser, AST, catálogo de funções, avaliadores, contexto e I/O leve). Não possui qualquer dependência com Spring Boot.
+   * **`formula-platform` (Módulo Plataforma):** Aplicação Spring Boot (Spring Web, DI, validação, serviços de ciclo de vida e controladores REST) que consome `grade-engine` como dependência Maven.
+2. **Framework da Plataforma:**
+   * Utilizar **Spring Boot 3** (compatível com Java 21) no módulo `formula-platform` para expor a API REST, gerenciar beans e injeção de dependências.
+3. **Preservação dos Contratos:**
+   * Todos os contratos definidos em `API_SPECIFICATION.md` permanecem válidos.
