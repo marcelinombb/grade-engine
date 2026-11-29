@@ -295,25 +295,26 @@ A divisão física em multi-módulos Maven (`engine/` e `formula/`) trouxe fric�
 
 ---
 
-### ADR 015: Monorepo com Frontend Angular 18 e Guia Interativo de Fórmulas
+### ADR 015: Monorepo com Frontend Angular 20 (Signals First) e Guia Interativo de Fórmulas
 
 * **Data:** 29/11/2026
 * **Status:** Aprovado
 
 #### Contexto
 Com a maturidade da API Spring Boot e da DSL do Grade Engine, identificou-se a necessidade de:
-1. Uma estrutura **monorepo** dedicada, separando a aplicação frontend moderna em sua própria pasta (`frontend/`), utilizando o framework **Angular 18**.
+1. Uma estrutura **monorepo** dedicada, separando a aplicação frontend moderna em sua própria pasta (`frontend/`), utilizando o framework **Angular 20** com a arquitetura reativa moderna **Signals First**.
 2. Correção de paridade de campos de schema (`DefinicaoInput`), evitando valores `undefined` em interfaces visuais através do suporte bilíngue (`tipo`/`type`, `obrigatorio`/`required`, `descricao`/`description`).
 3. Uma tela/aba dedicada a documentação educacional, ensinando aos operadores como montar expressões, usar operadores matemáticos/lógicos e aplicar o catálogo completo de funções com receitas práticas do mundo real.
 
 #### Decisão
-1. **Estrutura Monorepo (`frontend/`):**
-   * Criado o diretório `frontend/` com aplicação standalone Angular 18, contendo:
-     * `FormulaService`: cliente HTTP tipado para consumo de todas as rotas da API REST.
-     * `AppComponent`: gestão reativa de estado, formulários de schema, Quality Gates, simulador e visualizador de diff de versões.
-     * Paridade com `validador.js` para validação léxica/sintática no navegador.
+1. **Estrutura Monorepo e Angular 20 Signals First (`frontend/`):**
+   * Configurado o diretório `frontend/` com Angular 20 standalone:
+     * Arquitetura reativa baseada em `signal()` e `computed()` para todo o gerenciamento de estado e derivações (fórmulas, versões, expressão, validação léxica/sintática instantânea, schema, simulação e suíte de testes).
+     * Controle de fluxo moderno nos templates (`@if`, `@else`, `@for`, `@switch`, `@case`), eliminando a necessidade de diretivas legadas (`*ngIf`, `*ngFor`).
+     * `FormulaService`: cliente HTTP tipado para consumo de todas as rotas da API REST do Spring Boot.
+     * Design System escuro com tipografia moderna e feedback visual imediato.
 2. **Correção de Serialização de Inputs:**
-   * Adicionadas anotações `@JsonProperty` em `DefinicaoInput` e tratamento no `FormulaController` para suportar tanto os contratos legados em português quanto em inglês.
+   * Adicionadas anotações `@JsonProperty` em `DefinicaoInput` e tratamento no `FormulaController` para suportar tanto os contratos legados em português quanto em inglês, eliminando qualquer exibição de `undefined`.
 3. **Guia e Receitas de Fórmulas:**
    * Adicionada a aba **Guia de Fórmulas & Funções** tanto no frontend Angular quanto no Formula Studio embutido, documentando:
      * Operadores aritméticos e comparadores.
