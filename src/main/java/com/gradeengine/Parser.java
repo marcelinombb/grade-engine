@@ -61,10 +61,11 @@ final class Parser {
             Token proximo = peek();
 
             if (proximo != null && proximo.is(TipoToken.PARENTESE_ESQ)) {
-                Funcao funcao = catalogo.buscar(nome)
+                String nomeNormalizado = nome.toLowerCase(java.util.Locale.ROOT);
+                Funcao funcao = catalogo.buscar(nomeNormalizado)
                     .orElseThrow(() -> new ErroDeParse.FuncaoInvalida(nome));
 
-                Expr.Funcao chamada = consumeFunction(funcao.nome());
+                Expr.Funcao chamada = consumeFunction(nomeNormalizado);
                 funcao.validarParse(chamada.args());
                 return chamada;
             }
