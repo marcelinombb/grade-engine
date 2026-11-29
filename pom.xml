@@ -5,16 +5,11 @@
     <modelVersion>4.0.0</modelVersion>
 
     <groupId>com.gradeengine</groupId>
-    <artifactId>academic-formula-platform-parent</artifactId>
+    <artifactId>academic-formula-platform</artifactId>
     <version>0.1.0</version>
-    <packaging>pom</packaging>
+    <packaging>jar</packaging>
 
-    <name>Academic Formula Platform (Parent)</name>
-
-    <modules>
-        <module>engine</module>
-        <module>formula</module>
-    </modules>
+    <name>Academic Formula Platform</name>
 
     <properties>
         <java.version>21</java.version>
@@ -27,7 +22,6 @@
 
     <dependencyManagement>
         <dependencies>
-            <!-- Spring Boot Dependencies BOM -->
             <dependency>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-dependencies</artifactId>
@@ -35,15 +29,30 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
-
-            <!-- Módulo interno Engine -->
-            <dependency>
-                <groupId>com.gradeengine</groupId>
-                <artifactId>grade-engine</artifactId>
-                <version>${project.version}</version>
-            </dependency>
         </dependencies>
     </dependencyManagement>
+
+    <dependencies>
+        <!-- Spring Boot Web para API REST e Formula Studio estático -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- Apache Commons CSV para importação em lote -->
+        <dependency>
+            <groupId>org.apache.commons</groupId>
+            <artifactId>commons-csv</artifactId>
+            <version>1.11.0</version>
+        </dependency>
+
+        <!-- Spring Boot Test com JUnit 5 -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
 
     <build>
         <plugins>
@@ -60,6 +69,18 @@
                 <groupId>org.apache.maven.plugins</groupId>
                 <artifactId>maven-surefire-plugin</artifactId>
                 <version>3.2.5</version>
+            </plugin>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+                <version>${spring-boot.version}</version>
+                <executions>
+                    <execution>
+                        <goals>
+                            <goal>repackage</goal>
+                        </goals>
+                    </execution>
+                </executions>
             </plugin>
         </plugins>
     </build>

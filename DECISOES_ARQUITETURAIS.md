@@ -255,3 +255,40 @@ A experiência de autoria e governança de fórmulas acadêmicas requer uma inte
    * Utiliza `validador.js` no cliente para análise léxica, sintática, visualização de AST e detecção automática de variáveis em tempo real enquanto o usuário digita.
 4. **Carga Inicial de Demonstração (`DemoDataInitializer`):**
    * Configuração de componente `CommandLineRunner` que inicializa fórmulas de exemplo (`MEDIA_ANUAL` e `MEDIA_PONDERADA_GRADUACAO`) com casos de teste caso o repositório em memória esteja vazio, garantindo que o Studio esteja imediatamente funcional ao iniciar a aplicação.
+
+---
+
+### ADR 014: Unificação em Módulo Único e Organização Estruturada por Pacotes
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado (substitui a separação multi-módulo do ADR 012)
+
+#### Contexto
+A divisão física em multi-módulos Maven (`engine/` e `formula/`) trouxe fricção desnecessária para a PoC e para a rotina de desenvolvimento diário (necessidade de parâmetros como `-pl formula -am`, complexidade de resolução de artefatos locais no reator e erros de plugin lookup no Maven). A visão arquitetural do projeto descrita em `academic-formula-platform.md` preconiza separação de responsabilidades e organização clara, que pode ser alcançada com excelência através da segregação lógica de pacotes dentro de um **único JAR executável**.
+
+#### Decisão
+1. **Projeto Maven Único (`academic-formula-platform`):**
+   * Eliminados os diretórios de subprojetos `engine/` e `formula/`.
+   * Um único `pom.xml` na raiz do repositório, com `packaging: jar`, gerando um artefato consolidado executável.
+   * Suporte nativo a execução simplificada com `./mvnw spring-boot:run` ou `java -jar target/academic-formula-platform-0.1.0.jar`.
+2. **Organização Lógica de Pacotes:**
+   * **`com.gradeengine.engine`**:
+     * `lexer/`: Lexer, tokens e erros léxicos.
+     * `parser/`: Parser e builders de expressão.
+     * `ast/`: Definições da Árvore Sintática Abstrata (`Expr`).
+     * `validator/`: Validador de expressões.
+     * `interpreter/`: Avaliadores (`AvaliadorDecimal`, `GradeEngine`, `PoliticaArredondamento`, contexto).
+     * `functions/`: Interface `Funcao`, catálogo e implementações OCP.
+     * `io/`: Leitores de contexto (JSON/CSV) e avaliação em lote.
+   * **`com.gradeengine.formula`**:
+     * `domain/`: Entidades de governança (`Formula`, `FormulaVersion`, `FormulaTestCase`, `DefinicaoInput`, `FormulaExecution`).
+     * `application/`: Serviços de validação, testes, ciclo de vida e execução.
+     * `infrastructure/persistence/`: Repositórios de dados em memória.
+     * `config/`: Carga de dados de demonstração (`DemoDataInitializer`).
+   * **`com.gradeengine.api`**:
+     * Controladores REST (`FormulaController`).
+   * **`com.gradeengine`**:
+     * Classe principal da aplicação (`AcademicFormulaApplication` e `Main`).
+3. **Consistência e Facilidade Operacional:**
+   * Elimina completamente a dependência de flags do reator (`-am`, `-pl`).
+   * Mantém 100% dos testes unitários e de integração passando em um único comando `./mvnw test`.
