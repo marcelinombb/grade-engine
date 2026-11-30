@@ -1361,7 +1361,7 @@
       });
 
       if (unmapped.length > 0) {
-        contractDesc.innerHTML = `<span style="color: var(--warning);">&#9888; Contrato incompleto: ${unmapped.length} variável(is) usada(s) na fórmula sem definição de input.</span>`;
+        contractDesc.innerHTML = `<span style="color: var(--warning);">&#9888; Contrato incompleto: ${unmapped.length} variável(is) sem definição no schema (<strong>${unmapped.join(", ")}</strong>).</span>`;
         unmappedBox.style.display = "block";
         unmappedChips.innerHTML = unmapped.map(u => `
           <button type="button" class="chip" onclick="adicionarInputRapido('${u}')">+ Adicionar '${u}'</button>

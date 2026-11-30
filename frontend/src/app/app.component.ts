@@ -157,7 +157,8 @@ export class AppComponent implements OnInit {
   readonly contractMessage = computed(() => {
     const unmapped = this.unmappedVariables();
     if (unmapped.length > 0) {
-      return `Contrato incompleto: ${unmapped.length} variável(is) usada(s) na fórmula sem definição no schema.`;
+      const lista = unmapped.join(', ');
+      return `Contrato incompleto: ${unmapped.length} variável(is) sem definição no schema (${lista}).`;
     }
     return 'Contrato válido: todas as variáveis estão declaradas no schema de entradas.';
   });
