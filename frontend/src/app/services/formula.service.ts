@@ -83,8 +83,15 @@ export class FormulaService {
     } catch {
       // ignore storage errors
     }
-    if (typeof window !== 'undefined' && window.location.hostname === 'localhost') {
-      return 'http://localhost:8080/api/v1/formulas';
+    if (typeof window !== 'undefined') {
+      const host = window.location.hostname;
+      if (host.endsWith('github.io')) {
+        return '';
+      }
+      if (host === 'localhost' || host === '127.0.0.1') {
+        return 'http://localhost:8080/api/v1/formulas';
+      }
+      return '/api/v1/formulas';
     }
     return '';
   }

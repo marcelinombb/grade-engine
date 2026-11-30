@@ -386,3 +386,23 @@ O GitHub Pages serve apenas arquivos estáticos e não executa containers ou pro
    * Adicionado modal clicável no indicador de conexão do cabeçalho para que o usuário informe qualquer URL de backend Spring Boot (local ou em nuvem, como Render/Fly.io).
 3. **Build Angular 20 Direto para `docs/` (GitHub Pages):**
    * Criada a configuração `gh-pages` em `frontend/angular.json` e o script `npm run build:gh-pages` (`--base-href ./`, `outputPath: ../docs`), acompanhado de `docs/.nojekyll`.
+
+---
+
+### ADR 019: Dockerização Multi-Stage e Orquestração com Docker Compose
+
+* **Data:** 29/11/2026
+* **Status:** Aprovado
+
+#### Contexto
+Para facilitar a execução local e em ambientes isolados sem exigir instalação prévia de JDK 21, Maven ou Node.js 20, era necessário containerizar o backend Spring Boot e o frontend Angular 20 com orquestração unificada.
+
+#### Decisão
+1. **Backend (`Dockerfile` na raiz):**
+   * Build *multi-stage*: compilação Maven com `maven:3.9-eclipse-temurin-21-alpine` (com cache de dependências via `dependency:go-offline`) e imagem final enxuta `eclipse-temurin:21-jre-alpine` executando com usuário não-root (`appuser`) e `HEALTHCHECK` nativo.
+2. **Frontend (`frontend/Dockerfile` + `frontend/nginx.conf`):**
+   * Build *multi-stage*: compilação Angular 20 em `node:20-alpine` e serviço estático via `nginx:1.27-alpine` com fallback de rotas SPA e proxy reverso `/api/` encaminhando para `http://backend:8080/api/`.
+3. **Orquestração (`docker-compose.yml`):**
+   * Sobe `backend` (porta `8080`) e `frontend` (porta `4200`) em rede dedicada, iniciando o frontend apenas após o `healthcheck` do backend estar saudável (`condition: service_healthy`).
+4. **Detecção Inteligente de API no Frontend:**
+   * Atualizado `FormulaService` para usar `/api/v1/formulas` (proxy Nginx) quando hospedado em servidor Docker/remoto, `http://localhost:8080/api/v1/formulas` em desenvolvimento local e modo *standalone client-side* no GitHub Pages (`*.github.io`).

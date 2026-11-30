@@ -29,7 +29,16 @@ Motor determinístico de cálculo e governança de fórmulas acadêmicas, compos
 
 ## Quick Start
 
-**Pré-requisitos:** JDK 21+, Node.js 20+.
+### Com Docker (Recomendado — sem instalar Java ou Node)
+
+```bash
+docker compose up --build
+```
+
+- **Formula Studio (Angular 20):** `http://localhost:4200`
+- **API Spring Boot:** `http://localhost:8080/api/v1/formulas`
+
+### Localmente (JDK 21+ e Node.js 20+)
 
 ```bash
 # 1. Subir o Backend Spring Boot (porta 8080)
