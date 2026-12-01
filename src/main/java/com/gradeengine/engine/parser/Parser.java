@@ -33,7 +33,7 @@ public final class Parser {
     }
 
     public Expr parse() throws ErroDeParse {
-        Expr expr = comparacao();
+        Expr expr = logicaOu();
         if (aindaFaltamTokens()) {
             throw new ErroDeParse.ExpressaoInvalida();
         }
@@ -83,7 +83,7 @@ public final class Parser {
 
         if (atual.is(TipoToken.PARENTESE_ESQ)) {
             advance();
-            Expr expr = comparacao();
+            Expr expr = logicaOu();
             Token fechamento = peek();
             if (fechamento != null && fechamento.is(TipoToken.PARENTESE_DIR)) {
                 advance();
@@ -108,6 +108,38 @@ public final class Parser {
             } else if (atual.is(TipoToken.MENOS)) {
                 advance();
                 esquerda = new Expr.Subtracao(esquerda, termo());
+            } else {
+                break;
+            }
+        }
+
+        return esquerda;
+    }
+
+    private Expr logicaOu() throws ErroDeParse {
+        Expr esquerda = logicaE();
+
+        while (true) {
+            Token atual = peek();
+            if (atual != null && atual.is(TipoToken.OU)) {
+                advance();
+                esquerda = new Expr.LogicoOu(esquerda, logicaE());
+            } else {
+                break;
+            }
+        }
+
+        return esquerda;
+    }
+
+    private Expr logicaE() throws ErroDeParse {
+        Expr esquerda = comparacao();
+
+        while (true) {
+            Token atual = peek();
+            if (atual != null && atual.is(TipoToken.E)) {
+                advance();
+                esquerda = new Expr.LogicoE(esquerda, comparacao());
             } else {
                 break;
             }
@@ -189,7 +221,7 @@ public final class Parser {
         }
 
         while (true) {
-            params.add(comparacao());
+            params.add(logicaOu());
 
             Token separador = peek();
             if (separador != null && separador.is(TipoToken.VIRGULA)) {

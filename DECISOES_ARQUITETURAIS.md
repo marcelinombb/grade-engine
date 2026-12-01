@@ -406,3 +406,24 @@ Para facilitar a execução local e em ambientes isolados sem exigir instalaçã
    * Sobe `backend` (porta `8080`) e `frontend` (porta `4200`) em rede dedicada, iniciando o frontend apenas após o `healthcheck` do backend estar saudável (`condition: service_healthy`).
 4. **Detecção Inteligente de API no Frontend:**
    * Atualizado `FormulaService` para usar `/api/v1/formulas` (proxy Nginx) quando hospedado em servidor Docker/remoto, `http://localhost:8080/api/v1/formulas` em desenvolvimento local e modo *standalone client-side* no GitHub Pages (`*.github.io`).
+
+---
+
+### ADR 020: Evolução da DSL Acadêmica (Operadores Lógicos `E`/`OU` e Funções `SOMA`, `LIMITAR`, `MEDIA_MAIORES`)
+
+* **Data:** 01/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Regras acadêmicas reais frequentemente combinam múltiplos critérios em uma única decisão (por exemplo, nota mínima **E** frequência mínima de 75%) e utilizam operações pedagógicas recorrentes como soma de atividades, limitação de teto/piso (evitar nota > 10 após bônus) e descarte das menores provas.
+
+#### Decisão
+1. **Operadores Lógicos Compostos (`E`/`AND`/`&` e `OU`/`OR`/`|`):**
+   * Adicionados nós `Expr.LogicoE` e `Expr.LogicoOu` na AST com precedência padrão (`OU` < `E` < comparações).
+   * `FuncaoSe` passa a avaliar recursivamente condições compostas com avaliação *short-circuit*.
+2. **Novas Funções no Catálogo OCP (`com.gradeengine.engine.functions`):**
+   * `FuncaoSoma` (`SOMA`, alias `SUM`): soma aritmética de N argumentos.
+   * `FuncaoLimitar` (`LIMITAR`, alias `CLAMP`): limita valor ao intervalo `[min, max]`.
+   * `FuncaoMediaMaiores` (`MEDIA_MAIORES(n, ...)`): calcula a média das `n` maiores notas fornecidas.
+3. **Paridade Estrita com `validador.js`:**
+   * Todos os operadores lógicos e novas funções foram espelhados no lexer, parser e avaliador client-side em `validador.js`, validados em Java (87 testes) e Node.js.

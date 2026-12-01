@@ -234,4 +234,37 @@ public class GradeEngineTest {
         );
         assertEquals(new java.math.BigDecimal("0.0"), resultado);
     }
+
+    @Test
+    void avaliaOperadoresLogicosEOuEmCondicional() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        String formula = "SE(MEDIA(N1, N2) >= 6 E FREQ >= 75, MEDIA(N1, N2), 0)";
+
+        ContextoDeCalculo aprovado = new ContextoDeCalculo()
+            .adicionar("N1", 7.0).adicionar("N2", 8.0).adicionar("FREQ", 80.0);
+        assertEquals(new java.math.BigDecimal("7.5"), engine.avaliarDecimal(formula, aprovado));
+
+        ContextoDeCalculo reprovadoFalta = new ContextoDeCalculo()
+            .adicionar("N1", 9.0).adicionar("N2", 9.0).adicionar("FREQ", 70.0);
+        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal(formula, reprovadoFalta));
+
+        String formulaOu = "SE(N1 >= 9 OU N2 >= 9, 10, MEDIA(N1, N2))";
+        ContextoDeCalculo destaque = new ContextoDeCalculo().adicionar("N1", 5.0).adicionar("N2", 9.5);
+        assertEquals(new java.math.BigDecimal("10.0"), engine.avaliarDecimal(formulaOu, destaque));
+    }
+
+    @Test
+    void avaliaFuncoesSomaLimitarEMediaMaiores() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        ContextoDeCalculo ctx = new ContextoDeCalculo()
+            .adicionar("P1", 4.0)
+            .adicionar("P2", 8.0)
+            .adicionar("P3", 9.0)
+            .adicionar("BONUS", 3.0);
+
+        assertEquals(new java.math.BigDecimal("21.0"), engine.avaliarDecimal("SOMA(P1, P2, P3)", ctx));
+        assertEquals(new java.math.BigDecimal("10.0"), engine.avaliarDecimal("LIMITAR(P3 + BONUS, 0, 10)", ctx));
+        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal("CLAMP(P1 - 10, 0, 10)", ctx));
+        assertEquals(new java.math.BigDecimal("8.5"), engine.avaliarDecimal("MEDIA_MAIORES(2, P1, P2, P3)", ctx));
+    }
 }

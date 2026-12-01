@@ -46,6 +46,9 @@ public final class CatalogoDeFuncoes {
         registrar(new FuncaoMax());
         registrar(new FuncaoCoalesce());
         registrar(new FuncaoRound());
+        registrar(new FuncaoSoma());
+        registrar(new FuncaoLimitar());
+        registrar(new FuncaoMediaMaiores());
     }
 
     public synchronized void registrar(Funcao funcao) {

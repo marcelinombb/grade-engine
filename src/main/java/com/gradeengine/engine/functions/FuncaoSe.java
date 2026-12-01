@@ -71,6 +71,8 @@ public final class FuncaoSe implements Funcao {
             case Expr.MenorIgual m -> step.avaliar(m.esquerda()).compareTo(step.avaliar(m.direita())) <= 0;
             case Expr.Igual i -> step.avaliar(i.esquerda()).compareTo(step.avaliar(i.direita())) == 0;
             case Expr.Diferente d -> step.avaliar(d.esquerda()).compareTo(step.avaliar(d.direita())) != 0;
+            case Expr.LogicoE e -> avaliarCondicaoDecimal(e.esquerda(), step) && avaliarCondicaoDecimal(e.direita(), step);
+            case Expr.LogicoOu o -> avaliarCondicaoDecimal(o.esquerda(), step) || avaliarCondicaoDecimal(o.direita(), step);
             default -> throw new ErroDeCalculo.FuncaoInvalida();
         };
     }
@@ -83,6 +85,8 @@ public final class FuncaoSe implements Funcao {
             case Expr.MenorIgual m -> step.avaliar(m.esquerda()) <= step.avaliar(m.direita());
             case Expr.Igual i -> step.avaliar(i.esquerda()) == step.avaliar(i.direita());
             case Expr.Diferente d -> step.avaliar(d.esquerda()) != step.avaliar(d.direita());
+            case Expr.LogicoE e -> avaliarCondicaoDouble(e.esquerda(), step) && avaliarCondicaoDouble(e.direita(), step);
+            case Expr.LogicoOu o -> avaliarCondicaoDouble(o.esquerda(), step) || avaliarCondicaoDouble(o.direita(), step);
             default -> throw new ErroDeCalculo.FuncaoInvalida();
         };
     }

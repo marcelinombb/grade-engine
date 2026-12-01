@@ -32,6 +32,8 @@ public sealed interface Expr {
     record Diferente(Expr esquerda, Expr direita) implements Expr {}
     record MaiorIgual(Expr esquerda, Expr direita) implements Expr {}
     record MenorIgual(Expr esquerda, Expr direita) implements Expr {}
+    record LogicoE(Expr esquerda, Expr direita) implements Expr {}
+    record LogicoOu(Expr esquerda, Expr direita) implements Expr {}
     record Funcao(String nome, List<Expr> args) implements Expr {}
 
     static Optional<Funcao> asChamada(Expr expr) {
@@ -61,6 +63,8 @@ public sealed interface Expr {
             case Diferente e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
             case MaiorIgual e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
             case MenorIgual e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
+            case LogicoE e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
+            case LogicoOu e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
             case Funcao f -> f.args().forEach(arg -> coletarVariaveis(arg, acumulador));
         }
     }
@@ -73,6 +77,8 @@ public sealed interface Expr {
             case MenorIgual m -> true;
             case Igual i -> true;
             case Diferente d -> true;
+            case LogicoE e -> isComparacao(e.esquerda()) && isComparacao(e.direita());
+            case LogicoOu o -> isComparacao(o.esquerda()) && isComparacao(o.direita());
             default -> false;
         };
     }
@@ -91,6 +97,8 @@ public sealed interface Expr {
             case MenorIgual m -> descrever(m.esquerda()) + " <= " + descrever(m.direita());
             case Igual i -> descrever(i.esquerda()) + " == " + descrever(i.direita());
             case Diferente d -> descrever(d.esquerda()) + " != " + descrever(d.direita());
+            case LogicoE e -> descrever(e.esquerda()) + " E " + descrever(e.direita());
+            case LogicoOu o -> descrever(o.esquerda()) + " OU " + descrever(o.direita());
             case Funcao f -> {
                 String argsStr = f.args().stream().map(Expr::descrever).collect(Collectors.joining(", "));
                 String fnNome = f.nome().toLowerCase(java.util.Locale.ROOT);

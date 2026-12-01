@@ -43,8 +43,18 @@ public final class Lexer {
                 case '(' -> { return Token.PARENTESE_ESQ; }
                 case ')' -> { return Token.PARENTESE_DIR; }
                 case ',' -> { return Token.VIRGULA; }
-                case '|' -> { return Token.OU; }
-                case '&' -> { return Token.E; }
+                case '|' -> {
+                    if (cursor < input.length() && input.charAt(cursor) == '|') {
+                        cursor++;
+                    }
+                    return Token.OU;
+                }
+                case '&' -> {
+                    if (cursor < input.length() && input.charAt(cursor) == '&') {
+                        cursor++;
+                    }
+                    return Token.E;
+                }
                 case '<' -> {
                     if (cursor < input.length() && input.charAt(cursor) == '=') {
                         cursor++;
@@ -129,6 +139,14 @@ public final class Lexer {
             }
         }
 
-        return Token.identificador(identifier.toString());
+        String texto = identifier.toString();
+        String normalizado = texto.toLowerCase(java.util.Locale.ROOT);
+        if ("e".equals(normalizado) || "and".equals(normalizado)) {
+            return Token.E;
+        }
+        if ("ou".equals(normalizado) || "or".equals(normalizado)) {
+            return Token.OU;
+        }
+        return Token.identificador(texto);
     }
 }

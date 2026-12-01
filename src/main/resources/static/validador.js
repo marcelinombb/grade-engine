@@ -133,8 +133,10 @@
                     case ",":
                         return token(TIPO.COMMA);
                     case "|":
+                        if (this.peek() === "|") this.advance();
                         return token(TIPO.OR);
                     case "&":
+                        if (this.peek() === "&") this.advance();
                         return token(TIPO.AND);
                     default:
                         if (isComparacao(ch)) return this.consumeComparationChars(ch);
@@ -186,6 +188,9 @@
                 }
             }
 
+            const norm = identifier.toLowerCase();
+            if (norm === "e" || norm === "and") return token(TIPO.AND);
+            if (norm === "ou" || norm === "or") return token(TIPO.OR);
             return token(TIPO.IDENT, identifier);
         }
 
@@ -226,6 +231,15 @@
 
     const COMPARACOES = new Set(["Maior", "Menor", "MaiorIgual", "MenorIgual", "Igual", "Diferente"]);
 
+    function isCondicaoValida(node) {
+        if (!node) return false;
+        if (COMPARACOES.has(node.tipo)) return true;
+        if (node.tipo === "LogicoE" || node.tipo === "LogicoOu") {
+            return isCondicaoValida(node.esquerda) && isCondicaoValida(node.direita);
+        }
+        return false;
+    }
+
     class Parser {
         constructor(tokens) {
             this.tokens = tokens;
@@ -249,7 +263,7 @@
         }
 
         parse() {
-            const resultado = this.comparacao();
+            const resultado = this.logicaOu();
             if (this.aindaFaltamTokens()) {
                 throw new ErroDeFormula("Expressão inválida na fórmula");
             }
@@ -290,6 +304,9 @@
                     if (nomeNormalizado === "min" || nomeNormalizado === "max") return this.parseMinMax(nome);
                     if (nomeNormalizado === "coalesce" || nomeNormalizado === "padrao") return this.parseCoalesce(nome);
                     if (nomeNormalizado === "round" || nomeNormalizado === "arred") return this.parseRound(nome);
+                    if (nomeNormalizado === "soma" || nomeNormalizado === "sum") return this.parseChamadaComAridadeMinima(nome, 1);
+                    if (nomeNormalizado === "limitar" || nomeNormalizado === "clamp") return this.parseLimitar(nome);
+                    if (nomeNormalizado === "media_maiores") return this.parseChamadaComAridadeMinima(nome, 2);
                     throw new ErroDeFormula(`A função '${nome}' não existe`);
                 }
 
@@ -298,7 +315,7 @@
 
             if (atual && atual.tipo === TIPO.LEFT_PAREN) {
                 this.advance();
-                const interno = this.comparacao();
+                const interno = this.logicaOu();
                 const fechamento = this.peek();
                 if (fechamento && fechamento.tipo === TIPO.RIGHT_PAREN) {
                     this.advance();
@@ -321,6 +338,38 @@
                 } else if (atual && atual.tipo === TIPO.MINUS) {
                     this.advance();
                     esquerda = expr("Subtracao", { esquerda, direita: this.termo() });
+                } else {
+                    break;
+                }
+            }
+
+            return esquerda;
+        }
+
+        logicaOu() {
+            let esquerda = this.logicaE();
+
+            for (;;) {
+                const atual = this.peek();
+                if (atual && atual.tipo === TIPO.OR) {
+                    this.advance();
+                    esquerda = expr("LogicoOu", { esquerda, direita: this.logicaE() });
+                } else {
+                    break;
+                }
+            }
+
+            return esquerda;
+        }
+
+        logicaE() {
+            let esquerda = this.comparacao();
+
+            for (;;) {
+                const atual = this.peek();
+                if (atual && atual.tipo === TIPO.AND) {
+                    this.advance();
+                    esquerda = expr("LogicoE", { esquerda, direita: this.comparacao() });
                 } else {
                     break;
                 }
@@ -390,7 +439,7 @@
             }
 
             for (;;) {
-                args.push(this.comparacao());
+                args.push(this.logicaOu());
 
                 const separador = this.peek();
                 if (separador && separador.tipo === TIPO.COMMA) {
@@ -422,8 +471,18 @@
 
         parseIf(nome) {
             const chamada = this.parseChamadaComAridadeMinima(nome, 3);
-            if (!COMPARACOES.has(chamada.args[0].tipo)) {
+            if (!isCondicaoValida(chamada.args[0])) {
                 throw new ErroDeFormula("O primeiro argumento deve ser uma comparação");
+            }
+            return chamada;
+        }
+
+        parseLimitar(nome) {
+            const chamada = this.parseChamadaComAridadeMinima(nome, 3);
+            if (chamada.args.length > 3) {
+                throw new ErroDeFormula(
+                    `${chamada.args.length} argumentos encontrados, mas exatamente 3 eram esperados para ${nome}(...).`
+                );
             }
             return chamada;
         }
@@ -472,6 +531,8 @@
         MenorIgual: "<=",
         Igual: "==",
         Diferente: "!=",
+        LogicoE: "E",
+        LogicoOu: "OU",
     };
 
     function descrever(node) {
@@ -608,6 +669,10 @@
                 return Math.abs(avaliarNo(node.esquerda, inputs) - avaliarNo(node.direita, inputs)) < 1e-10;
             case "Diferente":
                 return Math.abs(avaliarNo(node.esquerda, inputs) - avaliarNo(node.direita, inputs)) >= 1e-10;
+            case "LogicoE":
+                return Boolean(avaliarNo(node.esquerda, inputs)) && Boolean(avaliarNo(node.direita, inputs));
+            case "LogicoOu":
+                return Boolean(avaliarNo(node.esquerda, inputs)) || Boolean(avaliarNo(node.direita, inputs));
             case "Funcao": {
                 const fn = node.nome.toLowerCase();
                 if (fn === "if" || fn === "se") {
@@ -617,6 +682,26 @@
                 if (fn === "media") {
                     const soma = node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs), 0);
                     return soma / node.args.length;
+                }
+                if (fn === "soma" || fn === "sum") {
+                    return node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs), 0);
+                }
+                if (fn === "limitar" || fn === "clamp") {
+                    const val = avaliarNo(node.args[0], inputs);
+                    const minVal = avaliarNo(node.args[1], inputs);
+                    const maxVal = avaliarNo(node.args[2], inputs);
+                    return Math.max(minVal, Math.min(maxVal, val));
+                }
+                if (fn === "media_maiores") {
+                    const qtd = Math.round(avaliarNo(node.args[0], inputs));
+                    if (qtd <= 0) {
+                        throw new ErroDeFormula("A quantidade em MEDIA_MAIORES deve ser maior que zero");
+                    }
+                    const valores = node.args.slice(1).map(arg => avaliarNo(arg, inputs));
+                    valores.sort((a, b) => b - a);
+                    const n = Math.min(qtd, valores.length);
+                    const soma = valores.slice(0, n).reduce((acc, v) => acc + v, 0);
+                    return soma / n;
                 }
                 if (fn === "min") {
                     return Math.min(...node.args.map(arg => avaliarNo(arg, inputs)));
