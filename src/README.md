@@ -42,7 +42,10 @@ src/main/java/com/gradeengine/
 ./mvnw package
 ```
 
-Ao iniciar, a aplicação carrega automaticamente duas fórmulas de demonstração (`MEDIA_ANUAL` e `MEDIA_PONDERADA_GRADUACAO`) com schemas e casos de teste prontos para uso.
+Ao iniciar, a aplicação carrega automaticamente duas fórmulas de demonstração (`MEDIA_ANUAL` e `MEDIA_PONDERADA_GRADUACAO`) no banco **H2** (via contratos de repositório Spring Data JPA).
+
+- **Swagger UI (OpenAPI):** `http://localhost:8080/swagger-ui.html`
+- **H2 Console:** `http://localhost:8080/h2-console` (`jdbc:h2:mem:gradeengine`, usuário `sa`, senha vazia)
 
 ---
 

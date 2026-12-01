@@ -378,7 +378,8 @@
                 if (proximo && proximo.tipo === TIPO.LEFT_PAREN) {
                     if (nomeNormalizado === "if" || nomeNormalizado === "se") return this.parseIf(nome);
                     if (nomeNormalizado === "media") return this.parseMedia(nome);
-                    if (nomeNormalizado === "min" || nomeNormalizado === "max") return this.parseMinMax(nome);
+                    if (nomeNormalizado === "min" || nomeNormalizado === "minimo" || nomeNormalizado === "mínimo"
+                        || nomeNormalizado === "max" || nomeNormalizado === "maximo" || nomeNormalizado === "máximo") return this.parseMinMax(nome);
                     if (nomeNormalizado === "se_vazio") return this.parseSeVazio(nome);
                     if (nomeNormalizado === "round" || nomeNormalizado === "arred") return this.parseRound(nome);
                     if (nomeNormalizado === "soma" || nomeNormalizado === "sum") return this.parseChamadaComAridadeMinima(nome, 1);
@@ -849,9 +850,9 @@
                     const n = Math.min(qtd, valores.length);
                     const soma = valores.slice(0, n).reduce((acc, v) => acc + v, 0);
                     res = soma / n;
-                } else if (fn === "min") {
+                } else if (fn === "min" || fn === "minimo" || fn === "mínimo") {
                     res = Math.min(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
-                } else if (fn === "max") {
+                } else if (fn === "max" || fn === "maximo" || fn === "máximo") {
                     res = Math.max(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
                 } else if (fn === "se_vazio") {
                     try {

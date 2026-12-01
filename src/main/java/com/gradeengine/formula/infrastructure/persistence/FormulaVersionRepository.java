@@ -1,65 +1,27 @@
 package com.gradeengine.formula.infrastructure.persistence;
 
-import com.gradeengine.api.*;
-import com.gradeengine.engine.ast.*;
-import com.gradeengine.engine.functions.*;
-import com.gradeengine.engine.interpreter.*;
-import com.gradeengine.engine.io.*;
-import com.gradeengine.engine.lexer.*;
-import com.gradeengine.engine.parser.*;
-import com.gradeengine.engine.validator.*;
-import com.gradeengine.formula.application.*;
-import com.gradeengine.formula.config.*;
-import com.gradeengine.formula.domain.*;
-
-import org.springframework.stereotype.Repository;
+import com.gradeengine.formula.domain.FormulaVersion;
 
 import java.util.Collection;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
-import java.util.concurrent.ConcurrentHashMap;
 
-@Repository
-public class FormulaVersionRepository {
+/**
+ * Contrato de persistência para versões governadas ({@link FormulaVersion}).
+ */
+public interface FormulaVersionRepository {
 
-    private final Map<String, FormulaVersion> porId = new ConcurrentHashMap<>();
+    FormulaVersion salvar(FormulaVersion versao);
 
-    public FormulaVersion salvar(FormulaVersion versao) {
-        porId.put(versao.id(), versao);
-        return versao;
-    }
+    Optional<FormulaVersion> buscarPorId(String id);
 
-    public Optional<FormulaVersion> buscarPorId(String id) {
-        return Optional.ofNullable(porId.get(id));
-    }
+    Optional<FormulaVersion> buscarPorFormulaEVersao(String formulaCode, String version);
 
-    public Optional<FormulaVersion> buscarPorFormulaEVersao(String formulaCode, String version) {
-        return porId.values().stream()
-            .filter(v -> v.formulaCode().equalsIgnoreCase(formulaCode) && v.version().equals(version))
-            .findFirst();
-    }
+    Optional<FormulaVersion> buscarUltimaPublicada(String formulaCode);
 
-    public Optional<FormulaVersion> buscarUltimaPublicada(String formulaCode) {
-        return porId.values().stream()
-            .filter(v -> v.formulaCode().equalsIgnoreCase(formulaCode) && v.status() == StatusVersao.PUBLISHED)
-            .max((v1, v2) -> {
-                if (v1.publishedAt() == null || v2.publishedAt() == null) return 0;
-                return v1.publishedAt().compareTo(v2.publishedAt());
-            });
-    }
+    List<FormulaVersion> listarPorFormula(String formulaCode);
 
-    public List<FormulaVersion> listarPorFormula(String formulaCode) {
-        return porId.values().stream()
-            .filter(v -> v.formulaCode().equalsIgnoreCase(formulaCode))
-            .toList();
-    }
+    Collection<FormulaVersion> listarTodas();
 
-    public Collection<FormulaVersion> listarTodas() {
-        return porId.values();
-    }
-
-    public void limpar() {
-        porId.clear();
-    }
+    void limpar();
 }

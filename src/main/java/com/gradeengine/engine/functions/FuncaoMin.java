@@ -19,14 +19,20 @@ import java.util.List;
 /**
  * Função DSL {@code MIN(n1, n2, ...)} que retorna o menor valor entre os argumentos fornecidos.
  *
+ * <p><b>Aliases:</b> {@code MINIMO}, {@code MÍNIMO}.</p>
  * <p><b>Sintaxe:</b> {@code MIN(valor1, valor2, ...)} (mínimo de 1 argumento).</p>
- * <p><b>Exemplo:</b> {@code MIN(P1, P2, P3)} retorna a menor das três provas.</p>
+ * <p><b>Exemplo:</b> {@code MINIMO(P1, P2, P3)} retorna a menor das três provas.</p>
  */
 public final class FuncaoMin implements Funcao {
 
     @Override
     public String nome() {
         return "min";
+    }
+
+    @Override
+    public List<String> aliases() {
+        return List.of("minimo", "mínimo");
     }
 
     @Override

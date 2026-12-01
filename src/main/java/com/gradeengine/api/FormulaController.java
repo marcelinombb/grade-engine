@@ -13,6 +13,7 @@ import com.gradeengine.formula.domain.*;
 import com.gradeengine.formula.infrastructure.persistence.*;
 
 import com.fasterxml.jackson.databind.JsonNode;
+import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
@@ -24,6 +25,7 @@ import java.util.*;
 @RestController
 @CrossOrigin(origins = "*")
 @RequestMapping("/api/v1/formulas")
+@Tag(name = "Fórmulas Acadêmicas", description = "Gestão de fórmulas, versões, Test Harness, simulação com memorial, análise de meta e execução oficial")
 public class FormulaController {
 
     private final FormulaRepository formulaRepo;
