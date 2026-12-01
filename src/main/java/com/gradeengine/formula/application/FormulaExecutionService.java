@@ -128,6 +128,16 @@ public class FormulaExecutionService {
         Map<String, BigDecimal> inputs,
         PoliticaArredondamento politicaOpcional
     ) {
+        return simularComTrilha(formulaCode, versaoEspecifica, expressaoOpcional, inputs, politicaOpcional).resultado();
+    }
+
+    public ResultadoSimulacao simularComTrilha(
+        String formulaCode,
+        String versaoEspecifica,
+        String expressaoOpcional,
+        Map<String, BigDecimal> inputs,
+        PoliticaArredondamento politicaOpcional
+    ) {
         FormulaVersion versao = versionRepository.buscarPorFormulaEVersao(formulaCode, versaoEspecifica)
             .orElseThrow(() -> new IllegalArgumentException("Versão " + versaoEspecifica + " não encontrada para " + formulaCode));
 
@@ -141,9 +151,84 @@ public class FormulaExecutionService {
 
         ContextoDeCalculo contexto = ContextoDeCalculo.deDecimais(inputs);
         try {
-            return engine.avaliarDecimal(expressao, contexto, politica);
+            return engine.avaliarDecimalComTrilha(expressao, contexto, politica);
         } catch (ErroDoMotor erro) {
             throw new IllegalArgumentException("Erro na simulação: " + erro.getMessage(), erro);
+        }
+    }
+
+    public ResultadoMeta calcularNotaNecessaria(
+        String formulaCode,
+        String versaoEspecifica,
+        String expressaoOpcional,
+        Map<String, BigDecimal> inputsAtuais,
+        String variavelAlvo,
+        BigDecimal meta,
+        BigDecimal minOpcional,
+        BigDecimal maxOpcional,
+        PoliticaArredondamento politicaOpcional
+    ) {
+        if (variavelAlvo == null || variavelAlvo.isBlank()) {
+            throw new IllegalArgumentException("Variável alvo não informada");
+        }
+        if (meta == null) {
+            throw new IllegalArgumentException("Meta de nota não informada");
+        }
+
+        FormulaVersion versao = versionRepository.buscarPorFormulaEVersao(formulaCode, versaoEspecifica)
+            .orElseThrow(() -> new IllegalArgumentException("Versão " + versaoEspecifica + " não encontrada para " + formulaCode));
+
+        String expressao = (expressaoOpcional != null && !expressaoOpcional.isBlank())
+            ? expressaoOpcional
+            : versao.expression();
+
+        PoliticaArredondamento politica = politicaOpcional != null
+            ? politicaOpcional
+            : versao.roundingPolicy();
+
+        DefinicaoInput def = versao.inputsSchema().get(variavelAlvo);
+        BigDecimal min = minOpcional != null ? minOpcional : (def != null && def.min() != null ? def.min() : BigDecimal.ZERO);
+        BigDecimal max = maxOpcional != null ? maxOpcional : (def != null && def.max() != null ? def.max() : BigDecimal.TEN);
+        if (min.compareTo(max) > 0) {
+            throw new IllegalArgumentException("Intervalo inválido: min maior que max");
+        }
+
+        BigDecimal passo = new BigDecimal("0.1");
+        Map<String, BigDecimal> mapa = new java.util.HashMap<>(inputsAtuais != null ? inputsAtuais : Map.of());
+
+        try {
+            mapa.put(variavelAlvo, min);
+            BigDecimal notaMin = engine.avaliarDecimal(expressao, ContextoDeCalculo.deDecimais(mapa), politica);
+
+            mapa.put(variavelAlvo, max);
+            BigDecimal notaMax = engine.avaliarDecimal(expressao, ContextoDeCalculo.deDecimais(mapa), politica);
+
+            if (notaMin.compareTo(meta) >= 0) {
+                return new ResultadoMeta(
+                    true, true, min, notaMin, notaMax,
+                    "Meta " + meta.stripTrailingZeros().toPlainString() + " já atingida mesmo com " + min.stripTrailingZeros().toPlainString() + " em " + variavelAlvo + " (nota final: " + notaMin.toPlainString() + ")."
+                );
+            }
+
+            BigDecimal atual = min;
+            while (atual.compareTo(max) <= 0) {
+                mapa.put(variavelAlvo, atual);
+                BigDecimal res = engine.avaliarDecimal(expressao, ContextoDeCalculo.deDecimais(mapa), politica);
+                if (res.compareTo(meta) >= 0) {
+                    return new ResultadoMeta(
+                        true, false, atual, notaMin, notaMax,
+                        "Precisa tirar pelo menos " + atual.stripTrailingZeros().toPlainString() + " em " + variavelAlvo + " para atingir " + meta.stripTrailingZeros().toPlainString() + "."
+                    );
+                }
+                atual = atual.add(passo);
+            }
+
+            return new ResultadoMeta(
+                false, false, null, notaMin, notaMax,
+                "Meta " + meta.stripTrailingZeros().toPlainString() + " inalcançável: mesmo tirando " + max.stripTrailingZeros().toPlainString() + " em " + variavelAlvo + ", a nota final seria " + notaMax.toPlainString() + "."
+            );
+        } catch (ErroDoMotor erro) {
+            throw new IllegalArgumentException("Erro ao calcular nota necessária: " + erro.getMessage(), erro);
         }
     }
 

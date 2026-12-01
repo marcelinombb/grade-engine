@@ -222,6 +222,29 @@ public class FormulaPlatformIntegrationTest {
         assertEquals("N1 * PESO", jsonPut.get("expression").asText());
         assertFalse(jsonPut.get("inputsSchema").has("N2"), "N2 deve ter sido removido do schema");
         assertTrue(jsonPut.get("inputsSchema").has("PESO"), "PESO deve existir no schema");
+
+        // 4. Verificar Memorial de Calculo (steps) e Analise de Meta (/target)
+        HttpResponse<String> respTrace = post(baseUrl + "/MEDIA_ANUAL/versions/1.0/simulate", """
+            {
+              "inputs": { "N1": 4.0, "N2": 4.0, "REC": 8.0 }
+            }
+            """);
+        assertEquals(200, respTrace.statusCode());
+        JsonNode jsonTrace = mapper.readTree(respTrace.body());
+        assertEquals(6.0, jsonTrace.get("result").asDouble());
+        assertTrue(jsonTrace.has("steps") && jsonTrace.get("steps").size() >= 3);
+
+        HttpResponse<String> respTarget = post(baseUrl + "/MEDIA_ANUAL/versions/1.0/target", """
+            {
+              "inputs": { "N1": 4.0, "N2": 4.0, "REC": 0.0 },
+              "target_variable": "REC",
+              "target_grade": 6.0
+            }
+            """);
+        assertEquals(200, respTarget.statusCode());
+        JsonNode jsonTarget = mapper.readTree(respTarget.body());
+        assertTrue(jsonTarget.get("alcancavel").asBoolean());
+        assertEquals(7.9, jsonTarget.get("notaNecessaria").asDouble());
     }
 
     private HttpResponse<String> post(String uri, String body) throws Exception {

@@ -166,13 +166,18 @@
 
           <!-- Quick insert toolbar -->
           <div class="editor-toolbar">
-            <span>Inserir Função:</span>
-            <button type="button" class="chip" (click)="inserirFuncao('MEDIA()')">MEDIA(a, b)</button>
+            <span>Inserir:</span>
+            <button type="button" class="chip" (click)="inserirFuncao('MEDIA()')">MEDIA()</button>
             <button type="button" class="chip" (click)="inserirFuncao('SE( >= 6, , )')">SE(cond, a, b)</button>
+            <button type="button" class="chip" (click)="inserirFuncao('E')">E</button>
+            <button type="button" class="chip" (click)="inserirFuncao('OU')">OU</button>
+            <button type="button" class="chip" (click)="inserirFuncao('SOMA()')">SOMA()</button>
+            <button type="button" class="chip" (click)="inserirFuncao('LIMITAR(, 0, 10)')">LIMITAR()</button>
+            <button type="button" class="chip" (click)="inserirFuncao('MEDIA_MAIORES(2, , , )')">MEDIA_MAIORES()</button>
             <button type="button" class="chip" (click)="inserirFuncao('MIN()')">MIN()</button>
             <button type="button" class="chip" (click)="inserirFuncao('MAX()')">MAX()</button>
-            <button type="button" class="chip" (click)="inserirFuncao('COALESCE(, 0)')">COALESCE(val, 0)</button>
-            <button type="button" class="chip" (click)="inserirFuncao('ARRED(, 1)')">ARRED(val, casas)</button>
+            <button type="button" class="chip" (click)="inserirFuncao('COALESCE(, 0)')">COALESCE()</button>
+            <button type="button" class="chip" (click)="inserirFuncao('ARRED(, 1)')">ARRED()</button>
           </div>
 
           <textarea
@@ -254,6 +259,58 @@
               </div>
             </div>
           </div>
+
+          <!-- Memorial de Cálculo (Execution Trace) -->
+          @if (simSteps().length > 0) {
+            <div class="trace-box">
+              <div style="font-size: 11.5px; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px;">
+                Memorial de Cálculo (Passo a Passo)
+              </div>
+              <div class="trace-list">
+                @for (step of simSteps(); track $index; let idx = $index) {
+                  <div class="trace-step">
+                    <span class="trace-index">{{ idx + 1 }}</span>
+                    <span class="trace-expr">{{ step.expressao }}</span>
+                    <span class="trace-arrow">&rarr;</span>
+                    <span class="trace-result" [class.trace-cond]="step.tipo === 'CONDICAO'" [class.trace-round]="step.tipo === 'ARREDONDAMENTO'">
+                      {{ step.resultado }}
+                    </span>
+                  </div>
+                }
+              </div>
+            </div>
+          }
+
+          <!-- Simulador de Meta: "Quanto falta para passar?" -->
+          @if (schemaKeys().length > 0) {
+            <div class="target-box">
+              <div style="font-size: 11.5px; font-weight: 700; color: var(--accent); text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 10px;">
+                Simulador "Quanto falta para passar?" (Análise de Meta)
+              </div>
+              <div class="target-controls">
+                <div class="form-group" style="min-width: 140px;">
+                  <label>Nota Pendente</label>
+                  <select [ngModel]="targetVariable()" (ngModelChange)="targetVariable.set($event)">
+                    @for (k of schemaKeys(); track k) {
+                      <option [value]="k">{{ getInputNome(k) }}</option>
+                    }
+                  </select>
+                </div>
+                <div class="form-group" style="width: 120px;">
+                  <label>Nota Meta (&gt;=)</label>
+                  <input type="number" step="0.1" [ngModel]="targetGrade()" (ngModelChange)="targetGrade.set($event)">
+                </div>
+                <button type="button" class="btn-secondary" style="align-self: flex-end;" (click)="calcularMeta()">
+                  Calcular Nota Necessária
+                </button>
+              </div>
+              @if (targetResult()) {
+                <div class="target-feedback" [class.ok]="targetResult()!.alcancavel" [class.fail]="!targetResult()!.alcancavel">
+                  {{ targetResult()!.mensagem }}
+                </div>
+              }
+            </div>
+          }
         </div>
 
         <!-- Descrição / Contexto Pedagógico -->
@@ -408,6 +465,12 @@
               Utilizados no primeiro argumento da função <code>SE(...)</code>. <code>=</code> representa igualdade e <code>!</code> representa diferença.
             </div>
           </div>
+          <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Lógicos: E &nbsp; OU &nbsp; (&amp; / |)</div>
+            <div style="font-size: 13px; color: var(--text-muted);">
+              Combinam múltiplas condições dentro de <code>SE(...)</code>, como nota mínima e frequência mínima: <code>MEDIA(N1, N2) &gt;= 6 E FREQ &gt;= 75</code>.
+            </div>
+          </div>
         </div>
       </div>
 
@@ -473,6 +536,39 @@
             </div>
           </div>
 
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">SOMA(termo1, termo2, ...)</span>
+              <span class="badge-tag">Alias: SUM(...)</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Soma aritmética de todos os argumentos, ideal para atividades acumulativas.</div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+              Exemplo: <code>SOMA(ATIV1, ATIV2, ATIV3)</code>
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">LIMITAR(valor, min, max)</span>
+              <span class="badge-tag">Alias: CLAMP(...)</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Garante que o resultado nunca fique abaixo do piso ou acima do teto (ex: evitar nota &gt; 10 após bônus).</div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+              Exemplo: <code>LIMITAR(MEDIA(P1, P2) + COALESCE(BONUS, 0), 0, 10)</code>
+            </div>
+          </div>
+
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MEDIA_MAIORES(n, nota1, nota2, ...)</span>
+              <span class="badge-tag">Mínimo 2 argumentos</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Descarta automaticamente as menores notas e calcula a média das <code>n</code> maiores avaliações.</div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+              Exemplo: <code>MEDIA_MAIORES(2, P1, P2, P3)</code>
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -523,6 +619,28 @@
               A nota P2 é substituída por SUB apenas se SUB for superior a P2.
             </div>
             <code>MEDIA(P1, MAX(P2, COALESCE(SUB, 0)))</code>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>5. Aprovação Combinada por Nota e Frequência (Operador E)</strong>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('SE(MEDIA(N1, N2) >= 6 E FREQ >= 75, MEDIA(N1, N2), 0)')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              Exige média &gt;= 6.0 e frequência mínima de 75%; caso contrário a nota final é zerada.
+            </div>
+            <code>SE(MEDIA(N1, N2) &gt;= 6 E FREQ &gt;= 75, MEDIA(N1, N2), 0)</code>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>6. Média das 2 Maiores Notas + Bônus Limitado a 10</strong>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('LIMITAR(MEDIA_MAIORES(2, P1, P2, P3) + COALESCE(BONUS, 0), 0, 10)')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              Descarta a menor entre 3 provas, soma pontos extras opcionais e limita o teto em 10.0.
+            </div>
+            <code>LIMITAR(MEDIA_MAIORES(2, P1, P2, P3) + COALESCE(BONUS, 0), 0, 10)</code>
           </div>
 
         </div>

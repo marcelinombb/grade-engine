@@ -427,3 +427,23 @@ Regras acadêmicas reais frequentemente combinam múltiplos critérios em uma ú
    * `FuncaoMediaMaiores` (`MEDIA_MAIORES(n, ...)`): calcula a média das `n` maiores notas fornecidas.
 3. **Paridade Estrita com `validador.js`:**
    * Todos os operadores lógicos e novas funções foram espelhados no lexer, parser e avaliador client-side em `validador.js`, validados em Java (87 testes) e Node.js.
+
+---
+
+### ADR 021: Explicabilidade Pedagógica — Memorial de Cálculo (Execution Trace) e Análise de Meta ("Quanto Falta?")
+
+* **Data:** 01/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Em ambientes escolares e universitários, retornar apenas o número final da nota não basta para transparência pedagógica: coordenação, docentes e estudantes precisam compreender exatamente *como* a nota foi composta (especialmente em regras condicionais com recuperação/frequência) e simular *quanto falta tirar* em uma avaliação pendente para atingir a média de aprovação.
+
+#### Decisão
+1. **Memorial de Cálculo (Execution Trace):**
+   * Criados os records `PassoDeCalculo` e `ResultadoSimulacao` em `com.gradeengine.engine.interpreter` e o método `AvaliadorDecimal.avaliarComTrilha(...)` / `GradeEngine.avaliarDecimalComTrilha(...)` (preservando retrocompatibilidade dos métodos existentes).
+   * `POST /api/v1/formulas/{code}/versions/{version}/simulate` passa a retornar `{ "result": ..., "steps": [...] }` detalhando cada função, decisão condicional (`VERDADEIRO`/`FALSO`), operação aritmética e arredondamento final.
+2. **Análise de Meta ("Quanto Falta para Passar?"):**
+   * Criado `ResultadoMeta` e o endpoint `POST /api/v1/formulas/{code}/versions/{version}/target`, que avalia deterministicamente o intervalo `[min, max]` do schema com precisão `0.1` usando o próprio `GradeEngine` e a política de arredondamento ativa, informando se a meta já foi atingida, qual a nota mínima necessária ou se é inalcançável.
+3. **Paridade Client-Side e Interface Angular 20:**
+   * Espelhados `passos` em `avaliarFormula(...)` e `calcularNotaNecessaria(...)` no `validador.js` para funcionamento completo no GitHub Pages.
+   * Integrados no card do Simulador Interativo do Angular 20 Signals First, além da atualização do Guia de Fórmulas & Funções com os novos operadores lógicos e receitas práticas.

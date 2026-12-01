@@ -461,3 +461,88 @@ th {
   white-space: pre-wrap;
   line-height: 1.6;
 }
+
+/* Memorial de Cálculo (Execution Trace) */
+.trace-box {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 14px;
+}
+.trace-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.trace-step {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 12.5px;
+  font-family: var(--font-mono);
+  padding: 6px 10px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  flex-wrap: wrap;
+}
+.trace-index {
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--accent-tint);
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+.trace-expr {
+  color: var(--text);
+}
+.trace-arrow {
+  color: var(--text-dim);
+}
+.trace-result {
+  color: var(--accent);
+  font-weight: 700;
+}
+.trace-result.trace-cond {
+  color: var(--warning);
+}
+.trace-result.trace-round {
+  color: var(--success);
+}
+
+/* Simulador de Meta ("Quanto falta?") */
+.target-box {
+  background: var(--surface-sunken);
+  border: 1px solid var(--accent-border);
+  border-radius: 8px;
+  padding: 14px;
+}
+.target-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-end;
+}
+.target-feedback {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+.target-feedback.ok {
+  background: var(--success-tint);
+  color: var(--success);
+  border: 1px solid rgba(16, 185, 129, 0.35);
+}
+.target-feedback.fail {
+  background: var(--error-tint);
+  color: var(--error);
+  border: 1px solid rgba(239, 68, 68, 0.35);
+}

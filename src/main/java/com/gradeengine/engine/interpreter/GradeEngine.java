@@ -69,6 +69,19 @@ public final class GradeEngine {
     }
 
     /**
+     * Avalia a fórmula com aritmética decimal exata e retorna também o Memorial
+     * de Cálculo (trilha passo a passo de decisões e operações).
+     */
+    public ResultadoSimulacao avaliarDecimalComTrilha(String formula, ContextoDeCalculo contexto, PoliticaArredondamento politica) throws ErroDoMotor {
+        Expr expressao = obterOuParsear(formula);
+        try {
+            return AvaliadorDecimal.avaliarComTrilha(expressao, contexto, politica, catalogo);
+        } catch (ErroDeCalculo erro) {
+            throw ErroDoMotor.calculo(erro);
+        }
+    }
+
+    /**
      * Avalia a fórmula com aritmética decimal exata utilizando a política de
      * arredondamento padrão escolar (1 casa decimal, HALF_UP).
      */

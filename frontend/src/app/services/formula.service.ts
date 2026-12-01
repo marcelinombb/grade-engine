@@ -66,6 +66,26 @@ export interface RelatorioTestes {
   tempoExecucaoMs: number;
 }
 
+export interface PassoDeCalculo {
+  expressao: string;
+  resultado: string;
+  tipo: string;
+}
+
+export interface SimulacaoResponse {
+  result: number;
+  steps?: PassoDeCalculo[];
+}
+
+export interface ResultadoMeta {
+  alcancavel: boolean;
+  jaAtingida: boolean;
+  notaNecessaria: number | null;
+  notaComMinimo: number | null;
+  notaComMaximo: number | null;
+  mensagem: string;
+}
+
 @Injectable({
   providedIn: 'root'
 })
@@ -180,10 +200,33 @@ export class FormulaService {
     inputs: Record<string, number>,
     expression?: string,
     roundingPolicy?: RoundingPolicy
-  ): Observable<{ result: number }> {
+  ): Observable<SimulacaoResponse> {
     const payload: any = { inputs };
     if (expression) payload.expression = expression;
     if (roundingPolicy) payload.rounding_policy = roundingPolicy;
-    return this.http.post<{ result: number }>(`${this.apiUrl}/${code}/versions/${version}/simulate`, payload);
+    return this.http.post<SimulacaoResponse>(`${this.apiUrl}/${code}/versions/${version}/simulate`, payload);
+  }
+
+  calculateTarget(
+    code: string,
+    version: string,
+    inputs: Record<string, number>,
+    targetVariable: string,
+    targetGrade: number,
+    min?: number,
+    max?: number,
+    expression?: string,
+    roundingPolicy?: RoundingPolicy
+  ): Observable<ResultadoMeta> {
+    const payload: any = {
+      inputs,
+      target_variable: targetVariable,
+      target_grade: targetGrade
+    };
+    if (min !== undefined) payload.min = min;
+    if (max !== undefined) payload.max = max;
+    if (expression) payload.expression = expression;
+    if (roundingPolicy) payload.rounding_policy = roundingPolicy;
+    return this.http.post<ResultadoMeta>(`${this.apiUrl}/${code}/versions/${version}/target`, payload);
   }
 }

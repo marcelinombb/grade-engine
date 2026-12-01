@@ -224,8 +224,32 @@ public class FormulaController {
         JsonNode rpNode = body != null ? (body.has("rounding_policy") ? body.get("rounding_policy") : body.get("roundingPolicy")) : null;
         PoliticaArredondamento politica = rpNode != null ? parseRoundingPolicy(rpNode) : null;
 
-        BigDecimal resultado = executionService.simular(code, version, expressao, inputs, politica);
-        return ResponseEntity.ok(Map.of("result", resultado));
+        ResultadoSimulacao sim = executionService.simularComTrilha(code, version, expressao, inputs, politica);
+        return ResponseEntity.ok(Map.of(
+            "result", sim.resultado(),
+            "steps", sim.passos()
+        ));
+    }
+
+    @PostMapping("/{code}/versions/{version}/target")
+    public ResponseEntity<ResultadoMeta> calcularNotaNecessaria(
+        @PathVariable("code") String code,
+        @PathVariable("version") String version,
+        @RequestBody JsonNode body
+    ) {
+        Map<String, BigDecimal> inputs = parseInputs(body != null ? body.get("inputs") : null);
+        String expressao = body != null && body.has("expression") ? body.get("expression").asText() : null;
+        String targetVar = body != null && body.has("target_variable") ? body.get("target_variable").asText() : null;
+        BigDecimal targetGrade = body != null && body.has("target_grade") ? new BigDecimal(body.get("target_grade").asText()) : null;
+        BigDecimal min = body != null && body.has("min") && !body.get("min").isNull() ? new BigDecimal(body.get("min").asText()) : null;
+        BigDecimal max = body != null && body.has("max") && !body.get("max").isNull() ? new BigDecimal(body.get("max").asText()) : null;
+        JsonNode rpNode = body != null ? (body.has("rounding_policy") ? body.get("rounding_policy") : body.get("roundingPolicy")) : null;
+        PoliticaArredondamento politica = rpNode != null ? parseRoundingPolicy(rpNode) : null;
+
+        ResultadoMeta meta = executionService.calcularNotaNecessaria(
+            code, version, expressao, inputs, targetVar, targetGrade, min, max, politica
+        );
+        return ResponseEntity.ok(meta);
     }
 
     // 3. Execução em Produção

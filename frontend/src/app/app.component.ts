@@ -8,7 +8,9 @@ import {
   DefinicaoInput,
   FormulaTestCase,
   RelatorioTestes,
-  RoundingPolicy
+  RoundingPolicy,
+  PassoDeCalculo,
+  ResultadoMeta
 } from './services/formula.service';
 
 declare global {
@@ -26,8 +28,18 @@ declare global {
     ) => {
       ok: boolean;
       resultado?: number;
+      passos?: PassoDeCalculo[];
       erro?: string;
     };
+    calcularNotaNecessaria?: (
+      formula: string,
+      inputs: Record<string, number>,
+      targetVar: string,
+      targetGrade: number,
+      minVal?: number,
+      maxVal?: number,
+      roundingPolicy?: { precision?: number; mode?: string }
+    ) => ResultadoMeta;
   }
 }
 
@@ -77,10 +89,14 @@ export class AppComponent implements OnInit {
   readonly testCases = signal<FormulaTestCase[]>([]);
   readonly testReport = signal<RelatorioTestes | null>(null);
 
-  // Simulador
+  // Simulador & Explicabilidade (Memorial de Cálculo + Meta)
   readonly simInputs = signal<Record<string, number>>({});
   readonly simResult = signal<number | null>(null);
   readonly simResultMeta = signal<string>('Aguardando simulação');
+  readonly simSteps = signal<PassoDeCalculo[]>([]);
+  readonly targetVariable = signal<string>('');
+  readonly targetGrade = signal<number>(6.0);
+  readonly targetResult = signal<ResultadoMeta | null>(null);
 
   // Navegação
   readonly activeTab = signal<'studio' | 'testes' | 'simulador' | 'historico' | 'guia'>('studio');
@@ -433,15 +449,19 @@ ${inputsLines}
 
     const inputs: Record<string, number> = {};
     const schema = v.inputsSchema || {};
-    for (const k of Object.keys(schema)) {
+    const keys = Object.keys(schema);
+    for (const k of keys) {
       inputs[k] = 7.0;
     }
     this.simInputs.set(inputs);
     this.simResult.set(null);
+    this.simSteps.set([]);
     this.simResultMeta.set('Aguardando simulação');
+    this.targetVariable.set(keys.length > 0 ? keys[keys.length - 1] : '');
+    this.targetResult.set(null);
 
     this.carregarTestes();
-    if (Object.keys(schema).length > 0) {
+    if (keys.length > 0) {
       this.simularCalculo();
     }
   }
@@ -843,10 +863,12 @@ ${inputsLines}
       this.formulaService.simulate(f.code, v.version, this.simInputs(), expr, rp).subscribe({
         next: (res) => {
           this.simResult.set(res.result);
+          this.simSteps.set(res.steps || []);
           this.simResultMeta.set(`Versão v${v.version} | Motor Spring Boot (BigDecimal) | Precisão ${this.roundPrecision()}`);
         },
         error: (err) => {
           this.simResult.set(null);
+          this.simSteps.set([]);
           this.simResultMeta.set('Erro na simulação: ' + (err.error?.error || err.message));
         }
       });
@@ -856,15 +878,53 @@ ${inputsLines}
         const res = avaliador(expr, this.simInputs(), rp);
         if (res.ok && res.resultado !== undefined) {
           this.simResult.set(res.resultado);
+          this.simSteps.set(res.passos || []);
           this.simResultMeta.set(`Versão v${v.version} | Motor Client-Side (Modo Standalone) | Precisão ${this.roundPrecision()} (${this.roundMode()})`);
         } else {
           this.simResult.set(null);
+          this.simSteps.set([]);
           this.simResultMeta.set('Erro na simulação: ' + (res.erro || 'Verifique os valores de entrada'));
         }
       } else {
         this.simResult.set(null);
+        this.simSteps.set([]);
         this.simResultMeta.set('Avaliador client-side carregando...');
       }
+    }
+  }
+
+  calcularMeta(): void {
+    const f = this.currentFormula();
+    const v = this.currentVersion();
+    const targetVar = this.targetVariable() || (this.schemaKeys()[0] || '');
+    const expr = (this.expression() || '').trim();
+    if (!f || !v || !targetVar || !expr) return;
+
+    const min = this.getInputMin(targetVar);
+    const max = this.getInputMax(targetVar);
+    const meta = Number(this.targetGrade());
+    const rp: RoundingPolicy = {
+      precision: Number(this.roundPrecision()),
+      mode: this.roundMode()
+    };
+
+    if (this.apiOnline()) {
+      this.formulaService.calculateTarget(
+        f.code, v.version, this.simInputs(), targetVar, meta, min, max, expr, rp
+      ).subscribe({
+        next: (res) => this.targetResult.set(res),
+        error: (err) => this.targetResult.set({
+          alcancavel: false,
+          jaAtingida: false,
+          notaNecessaria: null,
+          notaComMinimo: null,
+          notaComMaximo: null,
+          mensagem: 'Erro ao calcular meta: ' + (err.error?.error || err.message)
+        })
+      });
+    } else if (typeof window.calcularNotaNecessaria === 'function') {
+      const res = window.calcularNotaNecessaria(expr, this.simInputs(), targetVar, meta, min, max, rp);
+      this.targetResult.set(res);
     }
   }
 

@@ -27,6 +27,7 @@
         const api = factory();
         root.validarFormula = api.validarFormula;
         root.avaliarFormula = api.avaliarFormula;
+        root.calcularNotaNecessaria = api.calcularNotaNecessaria;
     }
 })(typeof self !== "undefined" ? self : this, function () {
     "use strict";
@@ -133,8 +134,10 @@
                     case ",":
                         return token(TIPO.COMMA);
                     case "|":
+                        if (this.peek() === "|") this.advance();
                         return token(TIPO.OR);
                     case "&":
+                        if (this.peek() === "&") this.advance();
                         return token(TIPO.AND);
                     default:
                         if (isComparacao(ch)) return this.consumeComparationChars(ch);
@@ -186,6 +189,9 @@
                 }
             }
 
+            const norm = identifier.toLowerCase();
+            if (norm === "e" || norm === "and") return token(TIPO.AND);
+            if (norm === "ou" || norm === "or") return token(TIPO.OR);
             return token(TIPO.IDENT, identifier);
         }
 
@@ -226,6 +232,15 @@
 
     const COMPARACOES = new Set(["Maior", "Menor", "MaiorIgual", "MenorIgual", "Igual", "Diferente"]);
 
+    function isCondicaoValida(node) {
+        if (!node) return false;
+        if (COMPARACOES.has(node.tipo)) return true;
+        if (node.tipo === "LogicoE" || node.tipo === "LogicoOu") {
+            return isCondicaoValida(node.esquerda) && isCondicaoValida(node.direita);
+        }
+        return false;
+    }
+
     class Parser {
         constructor(tokens) {
             this.tokens = tokens;
@@ -249,7 +264,7 @@
         }
 
         parse() {
-            const resultado = this.comparacao();
+            const resultado = this.logicaOu();
             if (this.aindaFaltamTokens()) {
                 throw new ErroDeFormula("Expressão inválida na fórmula");
             }
@@ -290,6 +305,9 @@
                     if (nomeNormalizado === "min" || nomeNormalizado === "max") return this.parseMinMax(nome);
                     if (nomeNormalizado === "coalesce" || nomeNormalizado === "padrao") return this.parseCoalesce(nome);
                     if (nomeNormalizado === "round" || nomeNormalizado === "arred") return this.parseRound(nome);
+                    if (nomeNormalizado === "soma" || nomeNormalizado === "sum") return this.parseChamadaComAridadeMinima(nome, 1);
+                    if (nomeNormalizado === "limitar" || nomeNormalizado === "clamp") return this.parseLimitar(nome);
+                    if (nomeNormalizado === "media_maiores") return this.parseChamadaComAridadeMinima(nome, 2);
                     throw new ErroDeFormula(`A função '${nome}' não existe`);
                 }
 
@@ -298,7 +316,7 @@
 
             if (atual && atual.tipo === TIPO.LEFT_PAREN) {
                 this.advance();
-                const interno = this.comparacao();
+                const interno = this.logicaOu();
                 const fechamento = this.peek();
                 if (fechamento && fechamento.tipo === TIPO.RIGHT_PAREN) {
                     this.advance();
@@ -321,6 +339,38 @@
                 } else if (atual && atual.tipo === TIPO.MINUS) {
                     this.advance();
                     esquerda = expr("Subtracao", { esquerda, direita: this.termo() });
+                } else {
+                    break;
+                }
+            }
+
+            return esquerda;
+        }
+
+        logicaOu() {
+            let esquerda = this.logicaE();
+
+            for (;;) {
+                const atual = this.peek();
+                if (atual && atual.tipo === TIPO.OR) {
+                    this.advance();
+                    esquerda = expr("LogicoOu", { esquerda, direita: this.logicaE() });
+                } else {
+                    break;
+                }
+            }
+
+            return esquerda;
+        }
+
+        logicaE() {
+            let esquerda = this.comparacao();
+
+            for (;;) {
+                const atual = this.peek();
+                if (atual && atual.tipo === TIPO.AND) {
+                    this.advance();
+                    esquerda = expr("LogicoE", { esquerda, direita: this.comparacao() });
                 } else {
                     break;
                 }
@@ -390,7 +440,7 @@
             }
 
             for (;;) {
-                args.push(this.comparacao());
+                args.push(this.logicaOu());
 
                 const separador = this.peek();
                 if (separador && separador.tipo === TIPO.COMMA) {
@@ -422,8 +472,18 @@
 
         parseIf(nome) {
             const chamada = this.parseChamadaComAridadeMinima(nome, 3);
-            if (!COMPARACOES.has(chamada.args[0].tipo)) {
+            if (!isCondicaoValida(chamada.args[0])) {
                 throw new ErroDeFormula("O primeiro argumento deve ser uma comparação");
+            }
+            return chamada;
+        }
+
+        parseLimitar(nome) {
+            const chamada = this.parseChamadaComAridadeMinima(nome, 3);
+            if (chamada.args.length > 3) {
+                throw new ErroDeFormula(
+                    `${chamada.args.length} argumentos encontrados, mas exatamente 3 eram esperados para ${nome}(...).`
+                );
             }
             return chamada;
         }
@@ -472,6 +532,8 @@
         MenorIgual: "<=",
         Igual: "==",
         Diferente: "!=",
+        LogicoE: "E",
+        LogicoOu: "OU",
     };
 
     function descrever(node) {
@@ -577,70 +639,130 @@
         throw new ErroDeFormula(`Variável não informada: '${nome}'`);
     }
 
-    function avaliarNo(node, inputs) {
+    function formatarExprLimpa(node) {
+        switch (node.tipo) {
+            case "Numero":
+                return String(node.valor);
+            case "Variavel":
+                return node.nome;
+            case "Funcao":
+                return `${node.nome.toUpperCase()}(${node.args.map(formatarExprLimpa).join(", ")})`;
+            default:
+                return `${formatarExprLimpa(node.esquerda)} ${OPERADORES[node.tipo] || node.tipo} ${formatarExprLimpa(node.direita)}`;
+        }
+    }
+
+    function formatarNumPasso(n) {
+        return String(Number(n.toFixed(6)));
+    }
+
+    function avaliarNo(node, inputs, passos) {
         switch (node.tipo) {
             case "Numero":
                 return node.valor;
             case "Variavel":
                 return resolverVariavel(node.nome, inputs);
-            case "Soma":
-                return avaliarNo(node.esquerda, inputs) + avaliarNo(node.direita, inputs);
-            case "Subtracao":
-                return avaliarNo(node.esquerda, inputs) - avaliarNo(node.direita, inputs);
-            case "Multiplicacao":
-                return avaliarNo(node.esquerda, inputs) * avaliarNo(node.direita, inputs);
+            case "Soma": {
+                const res = avaliarNo(node.esquerda, inputs, passos) + avaliarNo(node.direita, inputs, passos);
+                if (passos) passos.push({ expressao: formatarExprLimpa(node), resultado: formatarNumPasso(res), tipo: "OPERACAO" });
+                return res;
+            }
+            case "Subtracao": {
+                const res = avaliarNo(node.esquerda, inputs, passos) - avaliarNo(node.direita, inputs, passos);
+                if (passos) passos.push({ expressao: formatarExprLimpa(node), resultado: formatarNumPasso(res), tipo: "OPERACAO" });
+                return res;
+            }
+            case "Multiplicacao": {
+                const res = avaliarNo(node.esquerda, inputs, passos) * avaliarNo(node.direita, inputs, passos);
+                if (passos) passos.push({ expressao: formatarExprLimpa(node), resultado: formatarNumPasso(res), tipo: "OPERACAO" });
+                return res;
+            }
             case "Divisao": {
-                const divisor = avaliarNo(node.direita, inputs);
+                const esq = avaliarNo(node.esquerda, inputs, passos);
+                const divisor = avaliarNo(node.direita, inputs, passos);
                 if (divisor === 0) {
                     throw new ErroDeFormula("Divisão por zero na fórmula");
                 }
-                return avaliarNo(node.esquerda, inputs) / divisor;
+                const res = esq / divisor;
+                if (passos) passos.push({ expressao: formatarExprLimpa(node), resultado: formatarNumPasso(res), tipo: "OPERACAO" });
+                return res;
             }
             case "Maior":
-                return avaliarNo(node.esquerda, inputs) > avaliarNo(node.direita, inputs);
+                return avaliarNo(node.esquerda, inputs, passos) > avaliarNo(node.direita, inputs, passos);
             case "Menor":
-                return avaliarNo(node.esquerda, inputs) < avaliarNo(node.direita, inputs);
+                return avaliarNo(node.esquerda, inputs, passos) < avaliarNo(node.direita, inputs, passos);
             case "MaiorIgual":
-                return avaliarNo(node.esquerda, inputs) >= avaliarNo(node.direita, inputs);
+                return avaliarNo(node.esquerda, inputs, passos) >= avaliarNo(node.direita, inputs, passos);
             case "MenorIgual":
-                return avaliarNo(node.esquerda, inputs) <= avaliarNo(node.direita, inputs);
+                return avaliarNo(node.esquerda, inputs, passos) <= avaliarNo(node.direita, inputs, passos);
             case "Igual":
-                return Math.abs(avaliarNo(node.esquerda, inputs) - avaliarNo(node.direita, inputs)) < 1e-10;
+                return Math.abs(avaliarNo(node.esquerda, inputs, passos) - avaliarNo(node.direita, inputs, passos)) < 1e-10;
             case "Diferente":
-                return Math.abs(avaliarNo(node.esquerda, inputs) - avaliarNo(node.direita, inputs)) >= 1e-10;
+                return Math.abs(avaliarNo(node.esquerda, inputs, passos) - avaliarNo(node.direita, inputs, passos)) >= 1e-10;
+            case "LogicoE":
+                return Boolean(avaliarNo(node.esquerda, inputs, passos)) && Boolean(avaliarNo(node.direita, inputs, passos));
+            case "LogicoOu":
+                return Boolean(avaliarNo(node.esquerda, inputs, passos)) || Boolean(avaliarNo(node.direita, inputs, passos));
             case "Funcao": {
                 const fn = node.nome.toLowerCase();
                 if (fn === "if" || fn === "se") {
-                    const cond = avaliarNo(node.args[0], inputs);
-                    return cond ? avaliarNo(node.args[1], inputs) : avaliarNo(node.args[2], inputs);
-                }
-                if (fn === "media") {
-                    const soma = node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs), 0);
-                    return soma / node.args.length;
-                }
-                if (fn === "min") {
-                    return Math.min(...node.args.map(arg => avaliarNo(arg, inputs)));
-                }
-                if (fn === "max") {
-                    return Math.max(...node.args.map(arg => avaliarNo(arg, inputs)));
-                }
-                if (fn === "coalesce" || fn === "padrao") {
-                    try {
-                        const val = avaliarNo(node.args[0], inputs);
-                        if (val === null || val === undefined || Number.isNaN(val)) {
-                            return avaliarNo(node.args[1], inputs);
-                        }
-                        return val;
-                    } catch (_e) {
-                        return avaliarNo(node.args[1], inputs);
+                    const cond = Boolean(avaliarNo(node.args[0], inputs, passos));
+                    if (passos) {
+                        passos.push({
+                            expressao: `Condição: ${formatarExprLimpa(node.args[0])}`,
+                            resultado: cond ? "VERDADEIRO → ramo verdadeiro" : "FALSO → ramo falso",
+                            tipo: "CONDICAO"
+                        });
                     }
+                    return cond ? avaliarNo(node.args[1], inputs, passos) : avaliarNo(node.args[2], inputs, passos);
                 }
-                if (fn === "round" || fn === "arred") {
-                    const val = avaliarNo(node.args[0], inputs);
-                    const casas = node.args.length > 1 ? Math.round(avaliarNo(node.args[1], inputs)) : 0;
-                    return arredondar(val, casas, "HALF_UP");
+                let res;
+                if (fn === "media") {
+                    const soma = node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs, passos), 0);
+                    res = soma / node.args.length;
+                } else if (fn === "soma" || fn === "sum") {
+                    res = node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs, passos), 0);
+                } else if (fn === "limitar" || fn === "clamp") {
+                    const val = avaliarNo(node.args[0], inputs, passos);
+                    const minVal = avaliarNo(node.args[1], inputs, passos);
+                    const maxVal = avaliarNo(node.args[2], inputs, passos);
+                    res = Math.max(minVal, Math.min(maxVal, val));
+                } else if (fn === "media_maiores") {
+                    const qtd = Math.round(avaliarNo(node.args[0], inputs, passos));
+                    if (qtd <= 0) {
+                        throw new ErroDeFormula("A quantidade em MEDIA_MAIORES deve ser maior que zero");
+                    }
+                    const valores = node.args.slice(1).map(arg => avaliarNo(arg, inputs, passos));
+                    valores.sort((a, b) => b - a);
+                    const n = Math.min(qtd, valores.length);
+                    const soma = valores.slice(0, n).reduce((acc, v) => acc + v, 0);
+                    res = soma / n;
+                } else if (fn === "min") {
+                    res = Math.min(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
+                } else if (fn === "max") {
+                    res = Math.max(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
+                } else if (fn === "coalesce" || fn === "padrao") {
+                    try {
+                        const val = avaliarNo(node.args[0], inputs, passos);
+                        if (val === null || val === undefined || Number.isNaN(val)) {
+                            res = avaliarNo(node.args[1], inputs, passos);
+                        } else {
+                            res = val;
+                        }
+                    } catch (_e) {
+                        res = avaliarNo(node.args[1], inputs, passos);
+                    }
+                } else if (fn === "round" || fn === "arred") {
+                    const val = avaliarNo(node.args[0], inputs, passos);
+                    const casas = node.args.length > 1 ? Math.round(avaliarNo(node.args[1], inputs, passos)) : 0;
+                    res = arredondar(val, casas, "HALF_UP");
+                } else {
+                    throw new ErroDeFormula(`A função '${node.nome}' não existe`);
                 }
-                throw new ErroDeFormula(`A função '${node.nome}' não existe`);
+                if (passos) {
+                    passos.push({ expressao: formatarExprLimpa(node), resultado: formatarNumPasso(res), tipo: "FUNCAO" });
+                }
+                return res;
             }
             default:
                 throw new ErroDeFormula(`Nó AST desconhecido: ${node.tipo}`);
@@ -674,15 +796,25 @@
         try {
             const tokens = new Lexer(formula).tokens();
             const ast = new Parser(tokens).parse();
-            const bruto = avaliarNo(ast, inputs || {});
+            const passos = [];
+            const bruto = avaliarNo(ast, inputs || {}, passos);
             if (typeof bruto !== "number" || !Number.isFinite(bruto)) {
                 throw new ErroDeFormula("A expressão não resultou em um valor numérico válido");
             }
             const precisao = roundingPolicy && roundingPolicy.precision !== undefined ? Number(roundingPolicy.precision) : 1;
             const modo = roundingPolicy && roundingPolicy.mode ? roundingPolicy.mode : "HALF_UP";
+            const finalVal = arredondar(bruto, precisao, modo);
+            if (Math.abs(bruto - finalVal) > 1e-9 || passos.length === 0) {
+                passos.push({
+                    expressao: `Arredondamento (${precisao} casa(s), ${modo})`,
+                    resultado: `${formatarNumPasso(bruto)} → ${finalVal}`,
+                    tipo: "ARREDONDAMENTO"
+                });
+            }
             return {
                 ok: true,
-                resultado: arredondar(bruto, precisao, modo)
+                resultado: finalVal,
+                passos
             };
         } catch (erro) {
             if (erro instanceof ErroDeFormula) {
@@ -692,5 +824,69 @@
         }
     }
 
-    return { validarFormula, avaliarFormula };
+    function calcularNotaNecessaria(formula, inputs, targetVar, targetGrade, minVal, maxVal, roundingPolicy) {
+        try {
+            const tokens = new Lexer(formula).tokens();
+            const ast = new Parser(tokens).parse();
+            const min = minVal !== undefined && minVal !== null ? Number(minVal) : 0;
+            const max = maxVal !== undefined && maxVal !== null ? Number(maxVal) : 10;
+            const meta = Number(targetGrade);
+            const precisao = roundingPolicy && roundingPolicy.precision !== undefined ? Number(roundingPolicy.precision) : 1;
+            const modo = roundingPolicy && roundingPolicy.mode ? roundingPolicy.mode : "HALF_UP";
+
+            const avaliarCom = (val) => {
+                const ctx = Object.assign({}, inputs || {}, { [targetVar]: val });
+                const bruto = avaliarNo(ast, ctx, null);
+                return arredondar(bruto, precisao, modo);
+            };
+
+            const notaComMinimo = avaliarCom(min);
+            const notaComMaximo = avaliarCom(max);
+
+            if (notaComMinimo >= meta) {
+                return {
+                    alcancavel: true,
+                    jaAtingida: true,
+                    notaNecessaria: min,
+                    notaComMinimo,
+                    notaComMaximo,
+                    mensagem: `Meta ${meta} já atingida mesmo com ${min} em ${targetVar} (nota final: ${notaComMinimo}).`
+                };
+            }
+
+            for (let x = Math.round(min * 10); x <= Math.round(max * 10); x++) {
+                const candidato = x / 10;
+                if (avaliarCom(candidato) >= meta) {
+                    return {
+                        alcancavel: true,
+                        jaAtingida: false,
+                        notaNecessaria: candidato,
+                        notaComMinimo,
+                        notaComMaximo,
+                        mensagem: `Precisa tirar pelo menos ${candidato} em ${targetVar} para atingir ${meta}.`
+                    };
+                }
+            }
+
+            return {
+                alcancavel: false,
+                jaAtingida: false,
+                notaNecessaria: null,
+                notaComMinimo,
+                notaComMaximo,
+                mensagem: `Meta ${meta} inalcançável: mesmo tirando ${max} em ${targetVar}, a nota final seria ${notaComMaximo}.`
+            };
+        } catch (erro) {
+            return {
+                alcancavel: false,
+                jaAtingida: false,
+                notaNecessaria: null,
+                notaComMinimo: null,
+                notaComMaximo: null,
+                mensagem: `Erro ao calcular meta: ${erro.message}`
+            };
+        }
+    }
+
+    return { validarFormula, avaliarFormula, calcularNotaNecessaria };
 });
