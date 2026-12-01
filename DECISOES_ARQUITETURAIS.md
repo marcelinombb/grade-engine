@@ -548,3 +548,18 @@ Em regras acadêmicas multirramos com `DEFINIR` e `SE ... ENTAO ... SENAO SE ...
    * `FuncaoMax` passa a aceitar `"maior"` e `FuncaoMin` passa a aceitar `"menor"` (com JavaDocs atualizados e paridade estrita no `validador.js`).
 3. **Formula Studio & GitHub Pages (`docs/`):**
    * Adicionado atalho `RETORNAR` na barra do Editor DSL, documentação na seção Portugol e a Receita #9 completa de fechamento semestral no Guia de Fórmulas.
+
+---
+
+### ADR 027: Ciclo de Higiene Arquitetural, Unificação do Avaliador, DTOs REST e Modularização Frontend
+
+* **Data:** 01/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Após a consolidação das capacidades da DSL e da plataforma de governança, uma auditoria do codebase identificou oportunidades de limpeza e redução de acoplamento/duplicação sem alterar contratos externos.
+
+#### Decisão
+1. **Isolamento Estrito de Pacotes e Eliminação de Wildcards (`src/test` e `src/main`):**
+   * Removidas mais de 600 importações wildcard (`import com.gradeengine.*.*;`) herdadas da separação inicial de pacotes.
+   * Garantido que `com.gradeengine.engine` possua **zero** dependências para `com.gradeengine.api` ou `com.gradeengine.formula`.

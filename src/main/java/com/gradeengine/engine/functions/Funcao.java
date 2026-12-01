@@ -1,17 +1,9 @@
 package com.gradeengine.engine.functions;
 
-import com.gradeengine.api.*;
-import com.gradeengine.engine.ast.*;
-import com.gradeengine.engine.interpreter.*;
-import com.gradeengine.engine.io.*;
-import com.gradeengine.engine.lexer.*;
-import com.gradeengine.engine.parser.*;
-import com.gradeengine.engine.validator.*;
-import com.gradeengine.formula.application.*;
-import com.gradeengine.formula.config.*;
-import com.gradeengine.formula.domain.*;
-import com.gradeengine.formula.infrastructure.persistence.*;
-
+import com.gradeengine.engine.ast.Expr;
+import com.gradeengine.engine.interpreter.ContextoDeCalculo;
+import com.gradeengine.engine.interpreter.ErroDeCalculo;
+import com.gradeengine.engine.parser.ErroDeParse;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -22,12 +14,12 @@ import java.util.List;
 public interface Funcao {
 
     /**
-     * Nome canônico em minúsculas (ex: "media", "se", "min", "max", "coalesce", "round").
+     * Nome canônico em minúsculas (ex: "media", "se", "min", "max", "se_vazio", "arred").
      */
     String nome();
 
     /**
-     * Nomes alternativos ou aliases aceitos (ex: "if" para "se", "padrao" para "coalesce").
+     * Nomes alternativos ou aliases aceitos (ex: "if" para "se", "maior" para "max").
      */
     default List<String> aliases() {
         return List.of();

@@ -1,19 +1,9 @@
 package com.gradeengine.engine.ast;
 
-import com.gradeengine.api.*;
-import com.gradeengine.engine.functions.*;
-import com.gradeengine.engine.interpreter.*;
-import com.gradeengine.engine.io.*;
-import com.gradeengine.engine.lexer.*;
-import com.gradeengine.engine.parser.*;
-import com.gradeengine.engine.validator.*;
-import com.gradeengine.formula.application.*;
-import com.gradeengine.formula.config.*;
-import com.gradeengine.formula.domain.*;
-import com.gradeengine.formula.infrastructure.persistence.*;
-
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -48,19 +38,19 @@ public sealed interface Expr {
 
     static Set<String> variaveisReferenciadas(Expr expr) {
         Set<String> nomes = new LinkedHashSet<>();
-        coletarVariaveis(expr, nomes, new java.util.HashSet<>());
+        coletarVariaveis(expr, nomes, new HashSet<>());
         return nomes;
     }
 
     static void coletarVariaveis(Expr expr, Set<String> acumulador) {
-        coletarVariaveis(expr, acumulador, new java.util.HashSet<>());
+        coletarVariaveis(expr, acumulador, new HashSet<>());
     }
 
     static void coletarVariaveis(Expr expr, Set<String> acumulador, Set<String> locais) {
         switch (expr) {
             case Numero n -> {}
             case Variavel v -> {
-                if (!locais.contains(v.nome().toLowerCase(java.util.Locale.ROOT))) {
+                if (!locais.contains(v.nome().toLowerCase(Locale.ROOT))) {
                     acumulador.add(v.nome());
                 }
             }
@@ -78,10 +68,10 @@ public sealed interface Expr {
             case LogicoOu e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
             case LogicoNao n -> coletarVariaveis(n.expr(), acumulador, locais);
             case Bloco b -> {
-                Set<String> locaisBloco = new java.util.HashSet<>(locais);
+                Set<String> locaisBloco = new HashSet<>(locais);
                 for (Atribuicao attr : b.declaracoes()) {
                     coletarVariaveis(attr.valor(), acumulador, locaisBloco);
-                    locaisBloco.add(attr.nome().toLowerCase(java.util.Locale.ROOT));
+                    locaisBloco.add(attr.nome().toLowerCase(Locale.ROOT));
                 }
                 coletarVariaveis(b.resultado(), acumulador, locaisBloco);
             }
@@ -129,7 +119,7 @@ public sealed interface Expr {
             }
             case Funcao f -> {
                 String argsStr = f.args().stream().map(Expr::descrever).collect(Collectors.joining(", "));
-                String fnNome = f.nome().toLowerCase(java.util.Locale.ROOT);
+                String fnNome = f.nome().toLowerCase(Locale.ROOT);
                 yield switch (fnNome) {
                     case "if", "se" -> f.nome() + "(" + descrever(f.args().get(0)) + ", " + descrever(f.args().get(1)) + ", " + descrever(f.args().get(2)) + ")";
                     default -> f.nome() + "(" + argsStr + ")";

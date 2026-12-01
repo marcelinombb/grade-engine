@@ -1,16 +1,8 @@
 package com.gradeengine.engine.parser;
 
-import com.gradeengine.api.*;
-import com.gradeengine.engine.ast.*;
-import com.gradeengine.engine.functions.*;
-import com.gradeengine.engine.interpreter.*;
-import com.gradeengine.engine.io.*;
-import com.gradeengine.engine.lexer.*;
-import com.gradeengine.engine.validator.*;
-import com.gradeengine.formula.application.*;
-import com.gradeengine.formula.config.*;
-import com.gradeengine.formula.domain.*;
-import com.gradeengine.formula.infrastructure.persistence.*;
+import com.gradeengine.engine.ast.Expr;
+import com.gradeengine.engine.interpreter.ErroDoMotor;
+import com.gradeengine.engine.interpreter.GradeEngine;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
