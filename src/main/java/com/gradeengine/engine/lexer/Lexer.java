@@ -33,7 +33,7 @@ public final class Lexer {
             char chr = input.charAt(cursor++);
 
             switch (chr) {
-                case ' ', '\n', '\t', '\r' -> {
+                case ' ', '\n', '\t', '\r', ';' -> {
                     continue;
                 }
                 case '+' -> { return Token.MAIS; }
@@ -141,12 +141,14 @@ public final class Lexer {
 
         String texto = identifier.toString();
         String normalizado = texto.toLowerCase(java.util.Locale.ROOT);
-        if ("e".equals(normalizado) || "and".equals(normalizado)) {
-            return Token.E;
-        }
-        if ("ou".equals(normalizado) || "or".equals(normalizado)) {
-            return Token.OU;
-        }
-        return Token.identificador(texto);
+        return switch (normalizado) {
+            case "e", "and" -> Token.E;
+            case "ou", "or" -> Token.OU;
+            case "definir" -> Token.DEFINIR;
+            case "entao", "então" -> Token.ENTAO;
+            case "senao", "senão" -> Token.SENAO;
+            case "fim", "fim_se" -> Token.FIM;
+            default -> Token.identificador(texto);
+        };
     }
 }

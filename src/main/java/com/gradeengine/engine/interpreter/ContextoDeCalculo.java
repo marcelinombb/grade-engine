@@ -88,4 +88,8 @@ public final class ContextoDeCalculo {
     public Map<String, BigDecimal> notasDecimais() {
         return Collections.unmodifiableMap(notas);
     }
+
+    public ContextoDeCalculo copia() {
+        return ContextoDeCalculo.deDecimais(this.notas);
+    }
 }

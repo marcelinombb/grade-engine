@@ -267,4 +267,34 @@ public class GradeEngineTest {
         assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal("CLAMP(P1 - 10, 0, 10)", ctx));
         assertEquals(new java.math.BigDecimal("8.5"), engine.avaliarDecimal("MEDIA_MAIORES(2, P1, P2, P3)", ctx));
     }
+
+    @Test
+    void avaliaSintaxePortugolComDefinirESenaoSe() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        String formula = """
+            DEFINIR media_parcial = MEDIA(N1, N2)
+            SE media_parcial >= 7 ENTAO
+                media_parcial
+            SENAO SE media_parcial >= 4 ENTAO
+                MEDIA(media_parcial, SE_VAZIO(REC, 0))
+            SENAO
+                0
+            FIM
+            """;
+
+        // Variável local media_parcial NÃO deve aparecer como entrada externa obrigatória
+        assertEquals(java.util.Set.of("N1", "N2", "REC"), engine.extrairVariaveis(formula));
+
+        ContextoDeCalculo aprovado = new ContextoDeCalculo().adicionar("N1", 8.0).adicionar("N2", 7.0);
+        assertEquals(new java.math.BigDecimal("7.5"), engine.avaliarDecimal(formula, aprovado));
+
+        ContextoDeCalculo recuperacao = new ContextoDeCalculo()
+            .adicionar("N1", 4.0).adicionar("N2", 6.0).adicionar("REC", 7.0);
+        ResultadoSimulacao sim = engine.avaliarDecimalComTrilha(formula, recuperacao, PoliticaArredondamento.padrao());
+        assertEquals(new java.math.BigDecimal("6.0"), sim.resultado());
+        assertTrue(sim.passos().stream().anyMatch(p -> "VARIAVEL".equals(p.tipo()) && p.expressao().contains("DEFINIR media_parcial")));
+
+        ContextoDeCalculo reprovadoDireto = new ContextoDeCalculo().adicionar("N1", 2.0).adicionar("N2", 3.0);
+        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal(formula, reprovadoDireto));
+    }
 }

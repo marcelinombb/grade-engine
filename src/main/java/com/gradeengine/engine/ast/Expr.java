@@ -34,6 +34,8 @@ public sealed interface Expr {
     record MenorIgual(Expr esquerda, Expr direita) implements Expr {}
     record LogicoE(Expr esquerda, Expr direita) implements Expr {}
     record LogicoOu(Expr esquerda, Expr direita) implements Expr {}
+    record Atribuicao(String nome, Expr valor) {}
+    record Bloco(List<Atribuicao> declaracoes, Expr resultado) implements Expr {}
     record Funcao(String nome, List<Expr> args) implements Expr {}
 
     static Optional<Funcao> asChamada(Expr expr) {
@@ -45,27 +47,43 @@ public sealed interface Expr {
 
     static Set<String> variaveisReferenciadas(Expr expr) {
         Set<String> nomes = new LinkedHashSet<>();
-        coletarVariaveis(expr, nomes);
+        coletarVariaveis(expr, nomes, new java.util.HashSet<>());
         return nomes;
     }
 
     static void coletarVariaveis(Expr expr, Set<String> acumulador) {
+        coletarVariaveis(expr, acumulador, new java.util.HashSet<>());
+    }
+
+    static void coletarVariaveis(Expr expr, Set<String> acumulador, Set<String> locais) {
         switch (expr) {
             case Numero n -> {}
-            case Variavel v -> acumulador.add(v.nome());
-            case Soma e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case Subtracao e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case Multiplicacao e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case Divisao e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case Maior e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case Menor e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case Igual e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case Diferente e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case MaiorIgual e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case MenorIgual e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case LogicoE e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case LogicoOu e -> { coletarVariaveis(e.esquerda(), acumulador); coletarVariaveis(e.direita(), acumulador); }
-            case Funcao f -> f.args().forEach(arg -> coletarVariaveis(arg, acumulador));
+            case Variavel v -> {
+                if (!locais.contains(v.nome().toLowerCase(java.util.Locale.ROOT))) {
+                    acumulador.add(v.nome());
+                }
+            }
+            case Soma e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case Subtracao e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case Multiplicacao e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case Divisao e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case Maior e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case Menor e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case Igual e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case Diferente e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case MaiorIgual e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case MenorIgual e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case LogicoE e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case LogicoOu e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case Bloco b -> {
+                Set<String> locaisBloco = new java.util.HashSet<>(locais);
+                for (Atribuicao attr : b.declaracoes()) {
+                    coletarVariaveis(attr.valor(), acumulador, locaisBloco);
+                    locaisBloco.add(attr.nome().toLowerCase(java.util.Locale.ROOT));
+                }
+                coletarVariaveis(b.resultado(), acumulador, locaisBloco);
+            }
+            case Funcao f -> f.args().forEach(arg -> coletarVariaveis(arg, acumulador, locais));
         }
     }
 
@@ -99,6 +117,12 @@ public sealed interface Expr {
             case Diferente d -> descrever(d.esquerda()) + " != " + descrever(d.direita());
             case LogicoE e -> descrever(e.esquerda()) + " E " + descrever(e.direita());
             case LogicoOu o -> descrever(o.esquerda()) + " OU " + descrever(o.direita());
+            case Bloco b -> {
+                String decls = b.declaracoes().stream()
+                    .map(a -> "DEFINIR " + a.nome() + " = " + descrever(a.valor()))
+                    .collect(Collectors.joining("; "));
+                yield decls + "; " + descrever(b.resultado());
+            }
             case Funcao f -> {
                 String argsStr = f.args().stream().map(Expr::descrever).collect(Collectors.joining(", "));
                 String fnNome = f.nome().toLowerCase(java.util.Locale.ROOT);

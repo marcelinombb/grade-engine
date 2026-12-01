@@ -62,6 +62,10 @@
         NOT_EQUAL: "NOT_EQUAL",
         AND: "AND",
         OR: "OR",
+        DEFINIR: "DEFINIR",
+        ENTAO: "ENTAO",
+        SENAO: "SENAO",
+        FIM: "FIM",
     });
 
     function token(tipo, valor) {
@@ -118,6 +122,7 @@
                     case "\n":
                     case "\t":
                     case "\r":
+                    case ";":
                         continue;
                     case "+":
                         return token(TIPO.PLUS);
@@ -192,13 +197,17 @@
             const norm = identifier.toLowerCase();
             if (norm === "e" || norm === "and") return token(TIPO.AND);
             if (norm === "ou" || norm === "or") return token(TIPO.OR);
+            if (norm === "definir") return token(TIPO.DEFINIR);
+            if (norm === "entao" || norm === "então") return token(TIPO.ENTAO);
+            if (norm === "senao" || norm === "senão") return token(TIPO.SENAO);
+            if (norm === "fim" || norm === "fim_se") return token(TIPO.FIM);
             return token(TIPO.IDENT, identifier);
         }
 
         consumeComparationChars(ch) {
             switch (ch) {
                 case "=":
-                    this.advance();
+                    if (this.peek() === "=") this.advance();
                     return token(TIPO.EQUAL);
                 case "<":
                     if (this.peek() === "=") {
@@ -213,7 +222,7 @@
                     }
                     return token(TIPO.GREATER);
                 case "!":
-                    this.advance();
+                    if (this.peek() === "=") this.advance();
                     return token(TIPO.NOT_EQUAL);
                 default:
                     throw new ErroDeFormula(`caractere inválido: ${ch}`);
@@ -264,11 +273,78 @@
         }
 
         parse() {
-            const resultado = this.logicaOu();
+            const resultado = this.bloco();
             if (this.aindaFaltamTokens()) {
                 throw new ErroDeFormula("Expressão inválida na fórmula");
             }
             return resultado;
+        }
+
+        bloco() {
+            const declaracoes = [];
+            while (this.peek() && this.peek().tipo === TIPO.DEFINIR) {
+                this.advance(); // consome DEFINIR
+                const idTok = this.peek();
+                if (!idTok || idTok.tipo !== TIPO.IDENT) {
+                    throw new ErroDeFormula("Esperado nome de variável após DEFINIR");
+                }
+                const nomeVar = idTok.valor;
+                this.advance();
+
+                const igualTok = this.peek();
+                if (!igualTok || igualTok.tipo !== TIPO.EQUAL) {
+                    throw new ErroDeFormula(`Esperado '=' após 'DEFINIR ${nomeVar}'`);
+                }
+                this.advance(); // consome '='
+
+                const valor = this.logicaOu();
+                declaracoes.push({ nome: nomeVar, valor });
+            }
+
+            const resultado = this.logicaOu();
+            if (declaracoes.length === 0) {
+                return resultado;
+            }
+            return expr("Bloco", { declaracoes, resultado });
+        }
+
+        parseBlocoSe(consumirFim) {
+            const condicao = this.logicaOu();
+            if (!isCondicaoValida(condicao)) {
+                throw new ErroDeFormula("A condição após SE deve ser uma comparação");
+            }
+
+            const entaoTok = this.peek();
+            if (!entaoTok || entaoTok.tipo !== TIPO.ENTAO) {
+                throw new ErroDeFormula("Esperado ENTAO após a condição do SE");
+            }
+            this.advance(); // consome ENTAO
+
+            const ramoVerdadeiro = this.bloco();
+
+            const senaoTok = this.peek();
+            if (!senaoTok || senaoTok.tipo !== TIPO.SENAO) {
+                throw new ErroDeFormula("Esperado SENAO no bloco SE ... ENTAO");
+            }
+            this.advance(); // consome SENAO
+
+            let ramoFalso;
+            const prox = this.peek();
+            const proxDepois = this.cursor + 1 < this.tokens.length ? this.tokens[this.cursor + 1] : null;
+            if (prox && prox.tipo === TIPO.IDENT
+                && (prox.valor.toLowerCase() === "se" || prox.valor.toLowerCase() === "if")
+                && !(proxDepois && proxDepois.tipo === TIPO.LEFT_PAREN)) {
+                this.advance(); // consome SE de SENAO SE
+                ramoFalso = this.parseBlocoSe(false);
+            } else {
+                ramoFalso = this.bloco();
+            }
+
+            if (consumirFim && this.peek() && this.peek().tipo === TIPO.FIM) {
+                this.advance(); // consome FIM opcional
+            }
+
+            return expr("Funcao", { nome: "se", args: [condicao, ramoVerdadeiro, ramoFalso] });
         }
 
         fator() {
@@ -296,19 +372,23 @@
             if (atual && atual.tipo === TIPO.IDENT) {
                 this.advance();
                 const nome = atual.valor;
+                const nomeNormalizado = nome.toLowerCase();
                 const proximo = this.peek();
 
                 if (proximo && proximo.tipo === TIPO.LEFT_PAREN) {
-                    const nomeNormalizado = nome.toLowerCase();
                     if (nomeNormalizado === "if" || nomeNormalizado === "se") return this.parseIf(nome);
                     if (nomeNormalizado === "media") return this.parseMedia(nome);
                     if (nomeNormalizado === "min" || nomeNormalizado === "max") return this.parseMinMax(nome);
-                    if (nomeNormalizado === "coalesce" || nomeNormalizado === "padrao") return this.parseCoalesce(nome);
+                    if (nomeNormalizado === "coalesce" || nomeNormalizado === "padrao" || nomeNormalizado === "se_vazio") return this.parseCoalesce(nome);
                     if (nomeNormalizado === "round" || nomeNormalizado === "arred") return this.parseRound(nome);
                     if (nomeNormalizado === "soma" || nomeNormalizado === "sum") return this.parseChamadaComAridadeMinima(nome, 1);
                     if (nomeNormalizado === "limitar" || nomeNormalizado === "clamp") return this.parseLimitar(nome);
                     if (nomeNormalizado === "media_maiores") return this.parseChamadaComAridadeMinima(nome, 2);
                     throw new ErroDeFormula(`A função '${nome}' não existe`);
+                }
+
+                if (nomeNormalizado === "se" || nomeNormalizado === "if") {
+                    return this.parseBlocoSe(true);
                 }
 
                 return expr("Variavel", { nome });
@@ -542,6 +622,10 @@
                 return `Número: ${node.valor}`;
             case "Variavel":
                 return `Variável: ${node.nome}`;
+            case "Bloco": {
+                const decls = node.declaracoes.map(a => `DEFINIR ${a.nome} = ${descrever(a.valor)}`).join("; ");
+                return `${decls}; ${descrever(node.resultado)}`;
+            }
             case "Funcao": {
                 const args = node.args.map(descrever);
                 const nomeFn = node.nome.toLowerCase();
@@ -555,20 +639,31 @@
         }
     }
 
-    function coletarVariaveis(node, acumulador) {
+    function coletarVariaveis(node, acumulador, locais = new Set()) {
         if (!node) return;
         switch (node.tipo) {
             case "Numero":
                 break;
             case "Variavel":
-                acumulador.add(node.nome);
+                if (!locais.has(node.nome.toLowerCase())) {
+                    acumulador.add(node.nome);
+                }
                 break;
+            case "Bloco": {
+                const locaisBloco = new Set(locais);
+                for (const attr of node.declaracoes) {
+                    coletarVariaveis(attr.valor, acumulador, locaisBloco);
+                    locaisBloco.add(attr.nome.toLowerCase());
+                }
+                coletarVariaveis(node.resultado, acumulador, locaisBloco);
+                break;
+            }
             case "Funcao":
-                node.args.forEach(arg => coletarVariaveis(arg, acumulador));
+                node.args.forEach(arg => coletarVariaveis(arg, acumulador, locais));
                 break;
             default:
-                if (node.esquerda) coletarVariaveis(node.esquerda, acumulador);
-                if (node.direita) coletarVariaveis(node.direita, acumulador);
+                if (node.esquerda) coletarVariaveis(node.esquerda, acumulador, locais);
+                if (node.direita) coletarVariaveis(node.direita, acumulador, locais);
                 break;
         }
     }
@@ -645,6 +740,8 @@
                 return String(node.valor);
             case "Variavel":
                 return node.nome;
+            case "Bloco":
+                return node.declaracoes.map(a => `DEFINIR ${a.nome} = ${formatarExprLimpa(a.valor)}`).join("; ") + "; " + formatarExprLimpa(node.resultado);
             case "Funcao":
                 return `${node.nome.toUpperCase()}(${node.args.map(formatarExprLimpa).join(", ")})`;
             default:
@@ -703,6 +800,21 @@
                 return Boolean(avaliarNo(node.esquerda, inputs, passos)) && Boolean(avaliarNo(node.direita, inputs, passos));
             case "LogicoOu":
                 return Boolean(avaliarNo(node.esquerda, inputs, passos)) || Boolean(avaliarNo(node.direita, inputs, passos));
+            case "Bloco": {
+                const ctxLocal = Object.assign({}, inputs || {});
+                for (const attr of node.declaracoes) {
+                    const val = avaliarNo(attr.valor, ctxLocal, passos);
+                    ctxLocal[attr.nome] = val;
+                    if (passos) {
+                        passos.push({
+                            expressao: `DEFINIR ${attr.nome} = ${formatarExprLimpa(attr.valor)}`,
+                            resultado: formatarNumPasso(val),
+                            tipo: "VARIAVEL"
+                        });
+                    }
+                }
+                return avaliarNo(node.resultado, ctxLocal, passos);
+            }
             case "Funcao": {
                 const fn = node.nome.toLowerCase();
                 if (fn === "if" || fn === "se") {
@@ -741,7 +853,7 @@
                     res = Math.min(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
                 } else if (fn === "max") {
                     res = Math.max(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
-                } else if (fn === "coalesce" || fn === "padrao") {
+                } else if (fn === "coalesce" || fn === "padrao" || fn === "se_vazio") {
                     try {
                         const val = avaliarNo(node.args[0], inputs, passos);
                         if (val === null || val === undefined || Number.isNaN(val)) {

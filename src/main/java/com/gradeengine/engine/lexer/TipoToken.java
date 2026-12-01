@@ -29,5 +29,9 @@ public enum TipoToken {
     IGUAL,
     DIFERENTE,
     E,
-    OU
+    OU,
+    DEFINIR,
+    ENTAO,
+    SENAO,
+    FIM
 }

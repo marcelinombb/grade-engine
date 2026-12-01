@@ -29,6 +29,10 @@ public record Token(TipoToken tipo, String texto, double valorNumero) {
     public static final Token DIFERENTE = new Token(TipoToken.DIFERENTE, "!", 0.0);
     public static final Token E = new Token(TipoToken.E, "&", 0.0);
     public static final Token OU = new Token(TipoToken.OU, "|", 0.0);
+    public static final Token DEFINIR = new Token(TipoToken.DEFINIR, "DEFINIR", 0.0);
+    public static final Token ENTAO = new Token(TipoToken.ENTAO, "ENTAO", 0.0);
+    public static final Token SENAO = new Token(TipoToken.SENAO, "SENAO", 0.0);
+    public static final Token FIM = new Token(TipoToken.FIM, "FIM", 0.0);
 
     // Aliases para compatibilidade / ergonomia
     public static final Token PLUS = MAIS;

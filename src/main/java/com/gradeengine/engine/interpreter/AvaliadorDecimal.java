@@ -84,6 +84,19 @@ public final class AvaliadorDecimal {
                 passos.add(new PassoDeCalculo(formatarExpr(d), formatarNumero(res), "OPERACAO"));
                 yield res;
             }
+            case Expr.Bloco b -> {
+                ContextoDeCalculo ctxLocal = contexto.copia();
+                for (Expr.Atribuicao attr : b.declaracoes()) {
+                    BigDecimal val = avaliarRastreado(attr.valor(), ctxLocal, catalogo, passos);
+                    ctxLocal.adicionar(attr.nome(), val);
+                    passos.add(new PassoDeCalculo(
+                        "DEFINIR " + attr.nome() + " = " + formatarExpr(attr.valor()),
+                        formatarNumero(val),
+                        "VARIAVEL"
+                    ));
+                }
+                yield avaliarRastreado(b.resultado(), ctxLocal, catalogo, passos);
+            }
             case Expr.Funcao f -> {
                 String fn = f.nome().toLowerCase(Locale.ROOT);
                 if ("se".equals(fn) || "if".equals(fn)) {
@@ -144,6 +157,9 @@ public final class AvaliadorDecimal {
             case Expr.Diferente d -> formatarExpr(d.esquerda()) + " != " + formatarExpr(d.direita());
             case Expr.LogicoE e -> formatarExpr(e.esquerda()) + " E " + formatarExpr(e.direita());
             case Expr.LogicoOu o -> formatarExpr(o.esquerda()) + " OU " + formatarExpr(o.direita());
+            case Expr.Bloco b -> b.declaracoes().stream()
+                .map(a -> "DEFINIR " + a.nome() + " = " + formatarExpr(a.valor()))
+                .collect(Collectors.joining("; ")) + "; " + formatarExpr(b.resultado());
             case Expr.Funcao f -> f.nome().toUpperCase(Locale.ROOT) + "("
                 + f.args().stream().map(AvaliadorDecimal::formatarExpr).collect(Collectors.joining(", "))
                 + ")";
@@ -172,6 +188,14 @@ public final class AvaliadorDecimal {
                     throw new ErroDeCalculo.DivisaoPorZero();
                 }
                 yield avaliar(d.esquerda(), contexto, catalogo).divide(divisor, MathContext.DECIMAL64);
+            }
+            case Expr.Bloco b -> {
+                ContextoDeCalculo ctxLocal = contexto.copia();
+                for (Expr.Atribuicao attr : b.declaracoes()) {
+                    BigDecimal val = avaliar(attr.valor(), ctxLocal, catalogo);
+                    ctxLocal.adicionar(attr.nome(), val);
+                }
+                yield avaliar(b.resultado(), ctxLocal, catalogo);
             }
             case Expr.Funcao f -> {
                 Funcao funcao = catalogo.buscar(f.nome())

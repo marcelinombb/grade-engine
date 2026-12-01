@@ -36,7 +36,7 @@ public final class FuncaoCoalesce implements Funcao {
 
     @Override
     public List<String> aliases() {
-        return List.of("padrao");
+        return List.of("padrao", "se_vazio");
     }
 
     @Override

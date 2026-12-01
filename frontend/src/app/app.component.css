@@ -515,6 +515,9 @@ th {
 .trace-result.trace-round {
   color: var(--success);
 }
+.trace-result.trace-var {
+  color: #a78bfa;
+}
 
 /* Simulador de Meta ("Quanto falta?") */
 .target-box {

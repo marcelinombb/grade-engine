@@ -33,11 +33,77 @@ public final class Parser {
     }
 
     public Expr parse() throws ErroDeParse {
-        Expr expr = logicaOu();
+        Expr expr = bloco();
         if (aindaFaltamTokens()) {
             throw new ErroDeParse.ExpressaoInvalida();
         }
         return expr;
+    }
+
+    private Expr bloco() throws ErroDeParse {
+        List<Expr.Atribuicao> declaracoes = new ArrayList<>();
+        while (peek() != null && peek().is(TipoToken.DEFINIR)) {
+            advance(); // consome DEFINIR
+            Token idTok = peek();
+            if (idTok == null || !idTok.is(TipoToken.IDENTIFICADOR)) {
+                throw new ErroDeParse.ArgumentoInvalido("Esperado nome de variável após DEFINIR");
+            }
+            String nomeVar = idTok.texto();
+            advance();
+
+            Token igualTok = peek();
+            if (igualTok == null || !igualTok.is(TipoToken.IGUAL)) {
+                throw new ErroDeParse.ArgumentoInvalido("Esperado '=' após 'DEFINIR " + nomeVar + "'");
+            }
+            advance(); // consome '='
+
+            Expr valor = logicaOu();
+            declaracoes.add(new Expr.Atribuicao(nomeVar, valor));
+        }
+
+        Expr resultado = logicaOu();
+        if (declaracoes.isEmpty()) {
+            return resultado;
+        }
+        return new Expr.Bloco(List.copyOf(declaracoes), resultado);
+    }
+
+    private Expr parseBlocoSe(boolean consumirFim) throws ErroDeParse {
+        Expr condicao = logicaOu();
+        if (!Expr.isComparacao(condicao)) {
+            throw new ErroDeParse.ArgumentoInvalido("A condição após SE deve ser uma comparação");
+        }
+
+        Token entaoTok = peek();
+        if (entaoTok == null || !entaoTok.is(TipoToken.ENTAO)) {
+            throw new ErroDeParse.ArgumentoInvalido("Esperado ENTAO após a condição do SE");
+        }
+        advance(); // consome ENTAO
+
+        Expr ramoVerdadeiro = bloco();
+
+        Token senaoTok = peek();
+        if (senaoTok == null || !senaoTok.is(TipoToken.SENAO)) {
+            throw new ErroDeParse.ArgumentoInvalido("Esperado SENAO no bloco SE ... ENTAO");
+        }
+        advance(); // consome SENAO
+
+        Expr ramoFalso;
+        Token prox = peek();
+        if (prox != null && prox.is(TipoToken.IDENTIFICADOR)
+            && ("se".equalsIgnoreCase(prox.texto()) || "if".equalsIgnoreCase(prox.texto()))
+            && !(cursor + 1 < tokens.size() && tokens.get(cursor + 1).is(TipoToken.PARENTESE_ESQ))) {
+            advance(); // consome SE de SENAO SE
+            ramoFalso = parseBlocoSe(false);
+        } else {
+            ramoFalso = bloco();
+        }
+
+        if (consumirFim && peek() != null && peek().is(TipoToken.FIM)) {
+            advance(); // consome FIM opcional
+        }
+
+        return new Expr.Funcao("se", List.of(condicao, ramoVerdadeiro, ramoFalso));
     }
 
     private Expr fator() throws ErroDeParse {
@@ -66,16 +132,20 @@ public final class Parser {
         if (atual.is(TipoToken.IDENTIFICADOR)) {
             advance();
             String nome = atual.texto();
+            String nomeNormalizado = nome.toLowerCase(java.util.Locale.ROOT);
             Token proximo = peek();
 
             if (proximo != null && proximo.is(TipoToken.PARENTESE_ESQ)) {
-                String nomeNormalizado = nome.toLowerCase(java.util.Locale.ROOT);
                 Funcao funcao = catalogo.buscar(nomeNormalizado)
                     .orElseThrow(() -> new ErroDeParse.FuncaoInvalida(nome));
 
                 Expr.Funcao chamada = consumeFunction(nomeNormalizado);
                 funcao.validarParse(chamada.args());
                 return chamada;
+            }
+
+            if ("se".equals(nomeNormalizado) || "if".equals(nomeNormalizado)) {
+                return parseBlocoSe(true);
             }
 
             return new Expr.Variavel(nome);

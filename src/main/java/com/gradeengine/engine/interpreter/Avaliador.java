@@ -37,6 +37,14 @@ public final class Avaliador {
                 }
                 yield avaliar(d.esquerda(), contexto, catalogo) / divisor;
             }
+            case Expr.Bloco b -> {
+                ContextoDeCalculo ctxLocal = contexto.copia();
+                for (Expr.Atribuicao attr : b.declaracoes()) {
+                    double val = avaliar(attr.valor(), ctxLocal, catalogo);
+                    ctxLocal.adicionar(attr.nome(), val);
+                }
+                yield avaliar(b.resultado(), ctxLocal, catalogo);
+            }
             case Expr.Funcao f -> {
                 Funcao funcao = catalogo.buscar(f.nome())
                     .orElseThrow(ErroDeCalculo.FuncaoInvalida::new);

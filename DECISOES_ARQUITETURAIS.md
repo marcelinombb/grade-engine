@@ -447,3 +447,25 @@ Em ambientes escolares e universitários, retornar apenas o número final da not
 3. **Paridade Client-Side e Interface Angular 20:**
    * Espelhados `passos` em `avaliarFormula(...)` e `calcularNotaNecessaria(...)` no `validador.js` para funcionamento completo no GitHub Pages.
    * Integrados no card do Simulador Interativo do Angular 20 Signals First, além da atualização do Guia de Fórmulas & Funções com os novos operadores lógicos e receitas práticas.
+
+---
+
+### ADR 022: Sintaxe Amigável Estilo Portugol (`SE ... ENTAO ... SENAO ... FIM`) e Variáveis Intermediárias (`DEFINIR`)
+
+* **Data:** 01/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Os operadores finais da plataforma (coordenação pedagógica e secretaria escolar) geralmente não têm formação em programação. Expressões com múltiplos parênteses aninhados e subexpressões repetidas (`SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), ...)`) aumentam a chance de erro humano e dificultam a leitura.
+
+#### Decisão
+1. **Variáveis Intermediárias Puras (`DEFINIR nome = expressao`):**
+   * Adicionado o nó `Expr.Bloco(List<Atribuicao> declaracoes, Expr resultado)` na AST, avaliado sobre uma cópia isolada do `ContextoDeCalculo` (preservando pureza e determinismo absoluto).
+   * `Expr.variaveisReferenciadas(...)` desconsidera variáveis locais declaradas com `DEFINIR`, evitando falsos alertas de variáveis ausentes no Schema.
+   * No Memorial de Cálculo, cada declaração `DEFINIR` é registrada como passo explícito do tipo `VARIAVEL`.
+2. **Bloco Condicional Estilo Portugol (`SE ... ENTAO ... SENAO ... [FIM]`):**
+   * Suporte a `ENTAO`/`ENTÃO`, `SENAO`/`SENÃO`, `FIM`/`FIM_SE` (opcional em expressões simples) e encadeamento `SENAO SE`.
+   * Traduzido no `Parser` diretamente para o mesmo nó `Expr.Funcao("se", ...)`, mantendo 100% de retrocompatibilidade com `SE(cond, v, f)` e `IF(...)`.
+   * Adicionado alias `SE_VAZIO(...)` em `FuncaoCoalesce` para maior naturalidade em português.
+3. **Paridade Total com `validador.js` e Formula Studio:**
+   * Espelhado integralmente no `validador.js` (corrigindo também o avanço de cursor em `=`/`!`) e documentado no Guia de Fórmulas e chips do editor Angular 20.
