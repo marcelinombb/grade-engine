@@ -13,6 +13,7 @@ import org.springframework.stereotype.Service;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 @Service
@@ -30,6 +31,35 @@ public class FormulaTestingService {
         this.testCaseRepository = Objects.requireNonNull(testCaseRepository);
         this.versionRepository = Objects.requireNonNull(versionRepository);
         this.engine = engine != null ? engine : new GradeEngine();
+    }
+
+    public List<FormulaTestCase> listarPorFormulaEVersao(String formulaCode, String version) {
+        FormulaVersion versao = obterVersao(formulaCode, version);
+        return testCaseRepository.listarPorVersao(versao.id());
+    }
+
+    public FormulaTestCase adicionarCasoDeTeste(
+        String formulaCode,
+        String version,
+        String description,
+        Map<String, BigDecimal> inputs,
+        BigDecimal expectedOutput
+    ) {
+        FormulaVersion versao = obterVersao(formulaCode, version);
+        return testCaseRepository.salvar(FormulaTestCase.criar(versao.id(), description, inputs, expectedOutput));
+    }
+
+    public void removerCasoDeTeste(String testId) {
+        testCaseRepository.deletar(testId);
+    }
+
+    public RelatorioTestes executarTestesPorFormulaEVersao(String formulaCode, String version) {
+        return executarTestesDaVersao(obterVersao(formulaCode, version).id());
+    }
+
+    private FormulaVersion obterVersao(String formulaCode, String version) {
+        return versionRepository.buscarPorFormulaEVersao(formulaCode, version)
+            .orElseThrow(() -> new IllegalArgumentException("Versão não encontrada: " + version));
     }
 
     public RelatorioTestes executarTestesDaVersao(String versionId) {

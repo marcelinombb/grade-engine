@@ -566,3 +566,6 @@ Após a consolidação das capacidades da DSL e da plataforma de governança, um
 2. **Unificação de `AvaliadorDecimal` e Polimorfismo de Rastreamento (OCP):**
    * Unificados os fluxos `avaliar` e `avaliarRastreado` em `AvaliadorDecimal.avaliarInterno(...)` (com coletor `List<PassoDeCalculo>` opcional), eliminando código duplicado e garantindo semântica idêntica entre produção e simulação.
    * Extraído o método default `Funcao.avaliarDecimalComTrilha(...)` (sobrescrito em `FuncaoSe`), removendo o `if ("se".equals(fn))` embutido em `AvaliadorDecimal`.
+3. **Contratos REST Tipados (`FormulaDtos`) e `ApiExceptionHandler`:**
+   * Substituído o parsing manual de `JsonNode` em `FormulaController` por `records` imutáveis em `FormulaDtos` com `@JsonAlias` (mantendo compatibilidade total com `snake_case` e `camelCase` e enriquecendo automaticamente o schema OpenAPI/Swagger).
+   * Centralizado o tratamento HTTP 400/422 em `ApiExceptionHandler` (`@RestControllerAdvice`) e removida a injeção direta de repositórios no controller em favor dos Application Services.

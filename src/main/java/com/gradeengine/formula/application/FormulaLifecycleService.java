@@ -9,6 +9,8 @@ import com.gradeengine.formula.infrastructure.persistence.FormulaVersionReposito
 
 import org.springframework.stereotype.Service;
 
+import java.util.Collection;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
@@ -31,6 +33,31 @@ public class FormulaLifecycleService {
         this.versionRepository = Objects.requireNonNull(versionRepository);
         this.validatorService = Objects.requireNonNull(validatorService);
         this.testingService = Objects.requireNonNull(testingService);
+    }
+
+    public Collection<Formula> listarFormulas() {
+        return formulaRepository.listarTodas();
+    }
+
+    public Optional<Formula> buscarFormula(String code) {
+        return formulaRepository.buscarPorCodigo(code);
+    }
+
+    public List<FormulaVersion> listarVersoes(String formulaCode) {
+        return versionRepository.listarPorFormula(formulaCode);
+    }
+
+    public Optional<FormulaVersion> buscarVersao(String formulaCode, String version) {
+        return versionRepository.buscarPorFormulaEVersao(formulaCode, version);
+    }
+
+    public FormulaVersion obterVersao(String formulaCode, String version) {
+        return versionRepository.buscarPorFormulaEVersao(formulaCode, version)
+            .orElseThrow(() -> new IllegalArgumentException("Versão não encontrada: " + version));
+    }
+
+    public ResultadoValidacaoContrato validarVersao(String formulaCode, String version) {
+        return validatorService.validar(obterVersao(formulaCode, version));
     }
 
     public Formula criarFormula(String code, String name, String description, String category) {
