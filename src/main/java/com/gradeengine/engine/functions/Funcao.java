@@ -1,8 +1,10 @@
 package com.gradeengine.engine.functions;
 
 import com.gradeengine.engine.ast.Expr;
+import com.gradeengine.engine.interpreter.AvaliadorDecimal;
 import com.gradeengine.engine.interpreter.ContextoDeCalculo;
 import com.gradeengine.engine.interpreter.ErroDeCalculo;
+import com.gradeengine.engine.interpreter.PassoDeCalculo;
 import com.gradeengine.engine.parser.ErroDeParse;
 
 import java.math.BigDecimal;
@@ -76,6 +78,26 @@ public interface Funcao {
      * Execução com aritmética decimal exata (BigDecimal).
      */
     BigDecimal avaliarDecimal(List<Expr> args, ContextoDeCalculo contexto, StepDecimal step) throws ErroDeCalculo;
+
+    /**
+     * Execução decimal com registro polimórfico opcional no Memorial de Cálculo (OCP).
+     */
+    default BigDecimal avaliarDecimalComTrilha(
+        Expr.Funcao chamada,
+        ContextoDeCalculo contexto,
+        StepDecimal step,
+        List<PassoDeCalculo> passos
+    ) throws ErroDeCalculo {
+        BigDecimal resultado = avaliarDecimal(chamada.args(), contexto, step);
+        if (passos != null) {
+            passos.add(new PassoDeCalculo(
+                AvaliadorDecimal.formatarExpr(chamada),
+                AvaliadorDecimal.formatarNumero(resultado),
+                "FUNCAO"
+            ));
+        }
+        return resultado;
+    }
 
     /**
      * Execução com tipo primitivo double (mantido para retrocompatibilidade).

@@ -1,8 +1,10 @@
 package com.gradeengine.engine.functions;
 
 import com.gradeengine.engine.ast.Expr;
+import com.gradeengine.engine.interpreter.AvaliadorDecimal;
 import com.gradeengine.engine.interpreter.ContextoDeCalculo;
 import com.gradeengine.engine.interpreter.ErroDeCalculo;
+import com.gradeengine.engine.interpreter.PassoDeCalculo;
 import com.gradeengine.engine.parser.ErroDeParse;
 
 import java.math.BigDecimal;
@@ -58,6 +60,25 @@ public final class FuncaoSe implements Funcao {
     @Override
     public BigDecimal avaliarDecimal(List<Expr> args, ContextoDeCalculo contexto, StepDecimal step) throws ErroDeCalculo {
         boolean condicao = avaliarCondicaoDecimal(args.get(0), step);
+        return condicao ? step.avaliar(args.get(1)) : step.avaliar(args.get(2));
+    }
+
+    @Override
+    public BigDecimal avaliarDecimalComTrilha(
+        Expr.Funcao chamada,
+        ContextoDeCalculo contexto,
+        StepDecimal step,
+        List<PassoDeCalculo> passos
+    ) throws ErroDeCalculo {
+        List<Expr> args = chamada.args();
+        boolean condicao = avaliarCondicaoDecimal(args.get(0), step);
+        if (passos != null) {
+            passos.add(new PassoDeCalculo(
+                "Condição: " + AvaliadorDecimal.formatarExpr(args.get(0)),
+                condicao ? "VERDADEIRO → ramo verdadeiro" : "FALSO → ramo falso",
+                "CONDICAO"
+            ));
+        }
         return condicao ? step.avaliar(args.get(1)) : step.avaliar(args.get(2));
     }
 

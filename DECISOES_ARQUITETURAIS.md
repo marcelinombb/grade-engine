@@ -563,3 +563,6 @@ Após a consolidação das capacidades da DSL e da plataforma de governança, um
 1. **Isolamento Estrito de Pacotes e Eliminação de Wildcards (`src/test` e `src/main`):**
    * Removidas mais de 600 importações wildcard (`import com.gradeengine.*.*;`) herdadas da separação inicial de pacotes.
    * Garantido que `com.gradeengine.engine` possua **zero** dependências para `com.gradeengine.api` ou `com.gradeengine.formula`.
+2. **Unificação de `AvaliadorDecimal` e Polimorfismo de Rastreamento (OCP):**
+   * Unificados os fluxos `avaliar` e `avaliarRastreado` em `AvaliadorDecimal.avaliarInterno(...)` (com coletor `List<PassoDeCalculo>` opcional), eliminando código duplicado e garantindo semântica idêntica entre produção e simulação.
+   * Extraído o método default `Funcao.avaliarDecimalComTrilha(...)` (sobrescrito em `FuncaoSe`), removendo o `if ("se".equals(fn))` embutido em `AvaliadorDecimal`.

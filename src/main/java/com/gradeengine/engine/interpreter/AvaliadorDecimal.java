@@ -27,7 +27,7 @@ public final class AvaliadorDecimal {
 
     public static ResultadoSimulacao avaliarComTrilha(Expr expr, ContextoDeCalculo contexto, PoliticaArredondamento politica, CatalogoDeFuncoes catalogo) throws ErroDeCalculo {
         List<PassoDeCalculo> passos = new ArrayList<>();
-        BigDecimal bruto = avaliarRastreado(expr, contexto, catalogo, passos);
+        BigDecimal bruto = avaliarInterno(expr, contexto, catalogo, passos);
         BigDecimal arredondado = bruto.setScale(politica.precisao(), politica.modo());
         if (bruto.compareTo(arredondado) != 0 || passos.isEmpty()) {
             passos.add(new PassoDeCalculo(
@@ -39,101 +39,79 @@ public final class AvaliadorDecimal {
         return new ResultadoSimulacao(arredondado, List.copyOf(passos));
     }
 
-    private static BigDecimal avaliarRastreado(Expr expr, ContextoDeCalculo contexto, CatalogoDeFuncoes catalogo, List<PassoDeCalculo> passos) throws ErroDeCalculo {
+    static BigDecimal avaliar(Expr expr, ContextoDeCalculo contexto, CatalogoDeFuncoes catalogo) throws ErroDeCalculo {
+        return avaliarInterno(expr, contexto, catalogo, null);
+    }
+
+    private static BigDecimal avaliarInterno(Expr expr, ContextoDeCalculo contexto, CatalogoDeFuncoes catalogo, List<PassoDeCalculo> passos) throws ErroDeCalculo {
         return switch (expr) {
             case Expr.Numero n -> BigDecimal.valueOf(n.valor());
             case Expr.Variavel v -> contexto.buscarDecimal(v.nome())
                 .orElseThrow(() -> new ErroDeCalculo.VariavelInexistente(v.nome()));
             case Expr.Soma s -> {
-                BigDecimal esq = avaliarRastreado(s.esquerda(), contexto, catalogo, passos);
-                BigDecimal dir = avaliarRastreado(s.direita(), contexto, catalogo, passos);
+                BigDecimal esq = avaliarInterno(s.esquerda(), contexto, catalogo, passos);
+                BigDecimal dir = avaliarInterno(s.direita(), contexto, catalogo, passos);
                 BigDecimal res = esq.add(dir);
-                passos.add(new PassoDeCalculo(formatarExpr(s), formatarNumero(res), "OPERACAO"));
+                if (passos != null) {
+                    passos.add(new PassoDeCalculo(formatarExpr(s), formatarNumero(res), "OPERACAO"));
+                }
                 yield res;
             }
             case Expr.Subtracao s -> {
-                BigDecimal esq = avaliarRastreado(s.esquerda(), contexto, catalogo, passos);
-                BigDecimal dir = avaliarRastreado(s.direita(), contexto, catalogo, passos);
+                BigDecimal esq = avaliarInterno(s.esquerda(), contexto, catalogo, passos);
+                BigDecimal dir = avaliarInterno(s.direita(), contexto, catalogo, passos);
                 BigDecimal res = esq.subtract(dir);
-                passos.add(new PassoDeCalculo(formatarExpr(s), formatarNumero(res), "OPERACAO"));
+                if (passos != null) {
+                    passos.add(new PassoDeCalculo(formatarExpr(s), formatarNumero(res), "OPERACAO"));
+                }
                 yield res;
             }
             case Expr.Multiplicacao m -> {
-                BigDecimal esq = avaliarRastreado(m.esquerda(), contexto, catalogo, passos);
-                BigDecimal dir = avaliarRastreado(m.direita(), contexto, catalogo, passos);
+                BigDecimal esq = avaliarInterno(m.esquerda(), contexto, catalogo, passos);
+                BigDecimal dir = avaliarInterno(m.direita(), contexto, catalogo, passos);
                 BigDecimal res = esq.multiply(dir);
-                passos.add(new PassoDeCalculo(formatarExpr(m), formatarNumero(res), "OPERACAO"));
+                if (passos != null) {
+                    passos.add(new PassoDeCalculo(formatarExpr(m), formatarNumero(res), "OPERACAO"));
+                }
                 yield res;
             }
             case Expr.Divisao d -> {
-                BigDecimal esq = avaliarRastreado(d.esquerda(), contexto, catalogo, passos);
-                BigDecimal divisor = avaliarRastreado(d.direita(), contexto, catalogo, passos);
+                BigDecimal esq = avaliarInterno(d.esquerda(), contexto, catalogo, passos);
+                BigDecimal divisor = avaliarInterno(d.direita(), contexto, catalogo, passos);
                 if (divisor.compareTo(BigDecimal.ZERO) == 0) {
                     throw new ErroDeCalculo.DivisaoPorZero();
                 }
                 BigDecimal res = esq.divide(divisor, MathContext.DECIMAL64);
-                passos.add(new PassoDeCalculo(formatarExpr(d), formatarNumero(res), "OPERACAO"));
+                if (passos != null) {
+                    passos.add(new PassoDeCalculo(formatarExpr(d), formatarNumero(res), "OPERACAO"));
+                }
                 yield res;
             }
             case Expr.Bloco b -> {
                 ContextoDeCalculo ctxLocal = contexto.copia();
                 for (Expr.Atribuicao attr : b.declaracoes()) {
-                    BigDecimal val = avaliarRastreado(attr.valor(), ctxLocal, catalogo, passos);
+                    BigDecimal val = avaliarInterno(attr.valor(), ctxLocal, catalogo, passos);
                     ctxLocal.adicionar(attr.nome(), val);
-                    passos.add(new PassoDeCalculo(
-                        "DEFINIR " + attr.nome() + " = " + formatarExpr(attr.valor()),
-                        formatarNumero(val),
-                        "VARIAVEL"
-                    ));
+                    if (passos != null) {
+                        passos.add(new PassoDeCalculo(
+                            "DEFINIR " + attr.nome() + " = " + formatarExpr(attr.valor()),
+                            formatarNumero(val),
+                            "VARIAVEL"
+                        ));
+                    }
                 }
-                yield avaliarRastreado(b.resultado(), ctxLocal, catalogo, passos);
+                yield avaliarInterno(b.resultado(), ctxLocal, catalogo, passos);
             }
             case Expr.Funcao f -> {
-                String fn = f.nome().toLowerCase(Locale.ROOT);
-                if ("se".equals(fn) || "if".equals(fn)) {
-                    boolean cond = avaliarCondicaoRastreada(f.args().get(0), contexto, catalogo, passos);
-                    passos.add(new PassoDeCalculo(
-                        "Condição: " + formatarExpr(f.args().get(0)),
-                        cond ? "VERDADEIRO → ramo verdadeiro" : "FALSO → ramo falso",
-                        "CONDICAO"
-                    ));
-                    Expr ramo = cond ? f.args().get(1) : f.args().get(2);
-                    yield avaliarRastreado(ramo, contexto, catalogo, passos);
-                }
                 Funcao funcao = catalogo.buscar(f.nome())
                     .orElseThrow(ErroDeCalculo.FuncaoInvalida::new);
-                BigDecimal res = funcao.avaliarDecimal(f.args(), contexto, e -> avaliarRastreado(e, contexto, catalogo, passos));
-                passos.add(new PassoDeCalculo(formatarExpr(f), formatarNumero(res), "FUNCAO"));
-                yield res;
+                yield funcao.avaliarDecimalComTrilha(f, contexto, e -> avaliarInterno(e, contexto, catalogo, passos), passos);
             }
             default -> throw new ErroDeCalculo.ImpossivelAvaliar();
         };
     }
 
-    private static boolean avaliarCondicaoRastreada(Expr condExpr, ContextoDeCalculo contexto, CatalogoDeFuncoes catalogo, List<PassoDeCalculo> passos) throws ErroDeCalculo {
-        return switch (condExpr) {
-            case Expr.Maior m -> avaliarRastreado(m.esquerda(), contexto, catalogo, passos)
-                .compareTo(avaliarRastreado(m.direita(), contexto, catalogo, passos)) > 0;
-            case Expr.MaiorIgual m -> avaliarRastreado(m.esquerda(), contexto, catalogo, passos)
-                .compareTo(avaliarRastreado(m.direita(), contexto, catalogo, passos)) >= 0;
-            case Expr.Menor m -> avaliarRastreado(m.esquerda(), contexto, catalogo, passos)
-                .compareTo(avaliarRastreado(m.direita(), contexto, catalogo, passos)) < 0;
-            case Expr.MenorIgual m -> avaliarRastreado(m.esquerda(), contexto, catalogo, passos)
-                .compareTo(avaliarRastreado(m.direita(), contexto, catalogo, passos)) <= 0;
-            case Expr.Igual i -> avaliarRastreado(i.esquerda(), contexto, catalogo, passos)
-                .compareTo(avaliarRastreado(i.direita(), contexto, catalogo, passos)) == 0;
-            case Expr.Diferente d -> avaliarRastreado(d.esquerda(), contexto, catalogo, passos)
-                .compareTo(avaliarRastreado(d.direita(), contexto, catalogo, passos)) != 0;
-            case Expr.LogicoE e -> avaliarCondicaoRastreada(e.esquerda(), contexto, catalogo, passos)
-                && avaliarCondicaoRastreada(e.direita(), contexto, catalogo, passos);
-            case Expr.LogicoOu o -> avaliarCondicaoRastreada(o.esquerda(), contexto, catalogo, passos)
-                || avaliarCondicaoRastreada(o.direita(), contexto, catalogo, passos);
-            case Expr.LogicoNao n -> !avaliarCondicaoRastreada(n.expr(), contexto, catalogo, passos);
-            default -> throw new ErroDeCalculo.FuncaoInvalida();
-        };
-    }
-
-    private static String formatarExpr(Expr expr) {
+    public static String formatarExpr(Expr expr) {
         return switch (expr) {
             case Expr.Numero n -> formatarNumero(BigDecimal.valueOf(n.valor()));
             case Expr.Variavel v -> v.nome();
@@ -159,43 +137,11 @@ public final class AvaliadorDecimal {
         };
     }
 
-    private static String formatarNumero(BigDecimal num) {
+    public static String formatarNumero(BigDecimal num) {
         BigDecimal stripped = num.stripTrailingZeros();
         if (stripped.scale() < 0) {
             return stripped.setScale(0).toPlainString();
         }
         return stripped.toPlainString();
-    }
-
-    static BigDecimal avaliar(Expr expr, ContextoDeCalculo contexto, CatalogoDeFuncoes catalogo) throws ErroDeCalculo {
-        return switch (expr) {
-            case Expr.Numero n -> BigDecimal.valueOf(n.valor());
-            case Expr.Variavel v -> contexto.buscarDecimal(v.nome())
-                .orElseThrow(() -> new ErroDeCalculo.VariavelInexistente(v.nome()));
-            case Expr.Soma s -> avaliar(s.esquerda(), contexto, catalogo).add(avaliar(s.direita(), contexto, catalogo));
-            case Expr.Subtracao s -> avaliar(s.esquerda(), contexto, catalogo).subtract(avaliar(s.direita(), contexto, catalogo));
-            case Expr.Multiplicacao m -> avaliar(m.esquerda(), contexto, catalogo).multiply(avaliar(m.direita(), contexto, catalogo));
-            case Expr.Divisao d -> {
-                BigDecimal divisor = avaliar(d.direita(), contexto, catalogo);
-                if (divisor.compareTo(BigDecimal.ZERO) == 0) {
-                    throw new ErroDeCalculo.DivisaoPorZero();
-                }
-                yield avaliar(d.esquerda(), contexto, catalogo).divide(divisor, MathContext.DECIMAL64);
-            }
-            case Expr.Bloco b -> {
-                ContextoDeCalculo ctxLocal = contexto.copia();
-                for (Expr.Atribuicao attr : b.declaracoes()) {
-                    BigDecimal val = avaliar(attr.valor(), ctxLocal, catalogo);
-                    ctxLocal.adicionar(attr.nome(), val);
-                }
-                yield avaliar(b.resultado(), ctxLocal, catalogo);
-            }
-            case Expr.Funcao f -> {
-                Funcao funcao = catalogo.buscar(f.nome())
-                    .orElseThrow(ErroDeCalculo.FuncaoInvalida::new);
-                yield funcao.avaliarDecimal(f.args(), contexto, e -> avaliar(e, contexto, catalogo));
-            }
-            default -> throw new ErroDeCalculo.ImpossivelAvaliar();
-        };
     }
 }
