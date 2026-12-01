@@ -16,6 +16,12 @@ import com.gradeengine.formula.infrastructure.persistence.*;
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Função DSL {@code MAX(n1, n2, ...)} que retorna o maior valor entre os argumentos fornecidos.
+ *
+ * <p><b>Sintaxe:</b> {@code MAX(valor1, valor2, ...)} (mínimo de 1 argumento).</p>
+ * <p><b>Exemplo:</b> {@code MAX(PROVA, COALESCE(SUB, 0))} substitui a prova apenas se a substitutiva for maior.</p>
+ */
 public final class FuncaoMax implements Funcao {
 
     @Override

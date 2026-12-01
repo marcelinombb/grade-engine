@@ -17,6 +17,16 @@ import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+/**
+ * Função DSL {@code COALESCE(valor, valor_padrao)} para tratamento seguro de notas ausentes.
+ *
+ * <p><b>Aliases:</b> {@code PADRAO}.</p>
+ * <p><b>Sintaxe:</b> exige exatamente 2 argumentos: a expressão/variável principal e o valor alternativo.</p>
+ * <p><b>Comportamento:</b> tenta avaliar o primeiro argumento; caso a variável não tenha sido informada
+ * no {@link ContextoDeCalculo}, retorna o segundo argumento sem interromper o cálculo.</p>
+ *
+ * <p><b>Exemplo:</b> {@code COALESCE(REC, 0)} assume {@code 0} quando o aluno não realizou recuperação.</p>
+ */
 public final class FuncaoCoalesce implements Funcao {
 
     @Override

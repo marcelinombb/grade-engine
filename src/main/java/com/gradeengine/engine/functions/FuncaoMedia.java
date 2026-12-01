@@ -17,6 +17,15 @@ import java.math.BigDecimal;
 import java.math.MathContext;
 import java.util.List;
 
+/**
+ * Função DSL {@code MEDIA(n1, n2, ...)} para cálculo de média aritmética simples.
+ *
+ * <p><b>Sintaxe:</b> {@code MEDIA(valor1, valor2, ...)} (mínimo de 1 argumento).</p>
+ * <p><b>Comportamento:</b> soma todos os argumentos avaliados e divide pela quantidade
+ * de argumentos utilizando precisão decimal ({@link MathContext#DECIMAL64}).</p>
+ *
+ * <p><b>Exemplo:</b> {@code MEDIA(P1, P2, P3)} equivale a {@code (P1 + P2 + P3) / 3}.</p>
+ */
 public final class FuncaoMedia implements Funcao {
 
     @Override

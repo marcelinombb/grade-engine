@@ -66,7 +66,8 @@ Exemplos:
 
 ### 6.3. Princípio Aberto/Fechado (OCP) para Funções
 * Nenhuma função nova deve ser embutida diretamente como `switch-case` dentro do parser ou dos avaliadores.
-* Toda nova função deve ser criada como uma classe independente no pacote `com.gradeengine.funcoes`, implementando a interface `Funcao` e sendo registrada no `CatalogoDeFuncoes`.
+* Toda nova função deve ser criada como uma classe independente no pacote `com.gradeengine.engine.functions`, implementando a interface `Funcao` e sendo registrada no `CatalogoDeFuncoes`.
+* **Documentação Obrigatória (JavaDoc):** Toda classe de função (`Funcao*`) deve possuir **JavaDoc completo** descrevendo finalidade, sintaxe na DSL, aliases, aridade, comportamento em casos de borda e ao menos um exemplo de uso.
 
 ### 6.4. Proteção contra DoS e Expressões Maliciosas
 * O motor deve sempre manter proteções ativas contra travamento de thread e estouro de pilha (`PROFUNDIDADE_MAXIMA = 200` para aninhamento de parênteses/árvore).

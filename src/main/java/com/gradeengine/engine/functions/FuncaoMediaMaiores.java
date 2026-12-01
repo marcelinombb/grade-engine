@@ -10,6 +10,28 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
+/**
+ * Função DSL {@code MEDIA_MAIORES(quantidade, nota1, nota2, ...)} para calcular a média
+ * aritmética das {@code N} maiores notas, descartando automaticamente as menores.
+ *
+ * <p><b>Sintaxe:</b> mínimo de 2 argumentos, onde:</p>
+ * <ul>
+ *   <li>{@code args[0]} ({@code quantidade}): número inteiro positivo de maiores notas a considerar;</li>
+ *   <li>{@code args[1..k]}: conjunto de notas avaliadas.</li>
+ * </ul>
+ *
+ * <p><b>Comportamento e casos de borda:</b></p>
+ * <ul>
+ *   <li>Lança {@link ErroDeCalculo.FuncaoInvalida} se {@code quantidade <= 0}.</li>
+ *   <li>Se {@code quantidade} exceder o total de notas fornecidas, limita automaticamente ao
+ *       total disponível ({@code Math.min(quantidade, totalNotas)}), evitando erro de índice.</li>
+ *   <li>Ordena as notas em ordem decrescente, soma as {@code N} maiores e divide por {@code N}
+ *       com {@link MathContext#DECIMAL64}.</li>
+ * </ul>
+ *
+ * <p><b>Exemplo:</b> {@code MEDIA_MAIORES(2, P1, P2, P3)} descarta a menor das 3 provas e faz
+ * a média das 2 melhores.</p>
+ */
 public final class FuncaoMediaMaiores implements Funcao {
 
     @Override

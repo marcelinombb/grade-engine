@@ -7,6 +7,16 @@ import com.gradeengine.engine.interpreter.ErroDeCalculo;
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Função DSL {@code SOMA(n1, n2, ...)} para soma aritmética de múltiplos termos.
+ *
+ * <p><b>Aliases:</b> {@code SUM}.</p>
+ * <p><b>Sintaxe:</b> {@code SOMA(valor1, valor2, ...)} (mínimo de 1 argumento).</p>
+ * <p><b>Comportamento:</b> acumula todos os argumentos avaliados em precisão decimal exata
+ * ({@link BigDecimal}), ideal para atividades acumulativas e pontuação por critérios.</p>
+ *
+ * <p><b>Exemplo:</b> {@code SOMA(ATIV1, ATIV2, ATIV3)}.</p>
+ */
 public final class FuncaoSoma implements Funcao {
 
     @Override

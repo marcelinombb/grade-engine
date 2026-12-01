@@ -17,6 +17,16 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.List;
 
+/**
+ * Função DSL {@code ROUND(valor[, casas])} para arredondamento decimal explícito dentro de expressões.
+ *
+ * <p><b>Aliases:</b> {@code ARRED}.</p>
+ * <p><b>Sintaxe:</b> aceita 1 ou 2 argumentos: o valor numérico a arredondar e, opcionalmente,
+ * o número de casas decimais (padrão {@code 0}).</p>
+ * <p><b>Comportamento:</b> aplica arredondamento {@link RoundingMode#HALF_UP} sobre o valor avaliado.</p>
+ *
+ * <p><b>Exemplo:</b> {@code ARRED((P1 * 2 + P2 * 3 + TRAB) / 6, 2)}.</p>
+ */
 public final class FuncaoRound implements Funcao {
 
     @Override

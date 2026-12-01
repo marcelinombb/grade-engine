@@ -16,6 +16,18 @@ import com.gradeengine.formula.infrastructure.persistence.*;
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Função DSL condicional {@code SE(condicao, valor_se_verdadeiro, valor_se_falso)}.
+ *
+ * <p><b>Aliases:</b> {@code IF}.</p>
+ * <p><b>Sintaxe:</b> exige exatamente 3 argumentos, sendo o primeiro obrigatoriamente uma
+ * expressão de comparação ({@code >}, {@code <}, {@code >=}, {@code <=}, {@code =}, {@code !})
+ * ou lógica composta ({@code E}/{@code AND}, {@code OU}/{@code OR}).</p>
+ * <p><b>Comportamento:</b> avalia a condição com <i>short-circuit</i> e executa apenas o ramo
+ * selecionado (avaliação preguiçosa), permitindo aninhamento arbitrário.</p>
+ *
+ * <p><b>Exemplo:</b> {@code SE(MEDIA(N1, N2) >= 6 E FREQ >= 75, MEDIA(N1, N2), 0)}.</p>
+ */
 public final class FuncaoSe implements Funcao {
 
     @Override

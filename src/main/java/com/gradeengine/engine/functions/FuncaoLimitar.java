@@ -7,6 +7,17 @@ import com.gradeengine.engine.interpreter.ErroDeCalculo;
 import java.math.BigDecimal;
 import java.util.List;
 
+/**
+ * Função DSL {@code LIMITAR(valor, min, max)} para restringir um resultado a um intervalo fechado.
+ *
+ * <p><b>Aliases:</b> {@code CLAMP}.</p>
+ * <p><b>Sintaxe:</b> exige exatamente 3 argumentos: {@code valor}, limite inferior ({@code min})
+ * e limite superior ({@code max}).</p>
+ * <p><b>Comportamento:</b> retorna {@code min} se {@code valor < min}, {@code max} se
+ * {@code valor > max}, ou o próprio {@code valor} caso esteja dentro da faixa {@code [min, max]}.</p>
+ *
+ * <p><b>Exemplo:</b> {@code LIMITAR(MEDIA(P1, P2) + COALESCE(BONUS, 0), 0, 10)} garante teto 10.</p>
+ */
 public final class FuncaoLimitar implements Funcao {
 
     @Override
