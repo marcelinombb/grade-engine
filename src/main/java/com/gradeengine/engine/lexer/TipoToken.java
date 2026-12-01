@@ -32,6 +32,7 @@ public enum TipoToken {
     OU,
     NAO,
     DEFINIR,
+    RETORNAR,
     ENTAO,
     SENAO,
     FIM

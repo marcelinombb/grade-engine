@@ -67,6 +67,7 @@
         ENTAO: "ENTAO",
         SENAO: "SENAO",
         FIM: "FIM",
+        RETORNAR: "RETORNAR",
     });
 
     function token(tipo, valor) {
@@ -214,6 +215,7 @@
             if (norm === "entao" || norm === "então") return token(TIPO.ENTAO);
             if (norm === "senao" || norm === "senão") return token(TIPO.SENAO);
             if (norm === "fim" || norm === "fim_se") return token(TIPO.FIM);
+            if (norm === "retornar") return token(TIPO.RETORNAR);
             return token(TIPO.IDENT, identifier);
         }
 
@@ -317,6 +319,14 @@
                 declaracoes.push({ nome: nomeVar, valor });
             }
 
+            if (this.peek() && this.peek().tipo === TIPO.RETORNAR) {
+                this.advance(); // consome RETORNAR opcional
+                const apos = this.peek();
+                if (!apos || apos.tipo === TIPO.SENAO || apos.tipo === TIPO.FIM) {
+                    throw new ErroDeFormula("Esperada expressão após RETORNAR");
+                }
+            }
+
             const resultado = this.logicaOu();
             if (declaracoes.length === 0) {
                 return resultado;
@@ -394,8 +404,8 @@
                 if (proximo && proximo.tipo === TIPO.LEFT_PAREN) {
                     if (nomeNormalizado === "if" || nomeNormalizado === "se") return this.parseIf(nome);
                     if (nomeNormalizado === "media") return this.parseMedia(nome);
-                    if (nomeNormalizado === "min" || nomeNormalizado === "minimo" || nomeNormalizado === "mínimo"
-                        || nomeNormalizado === "max" || nomeNormalizado === "maximo" || nomeNormalizado === "máximo") return this.parseMinMax(nome);
+                    if (nomeNormalizado === "min" || nomeNormalizado === "minimo" || nomeNormalizado === "mínimo" || nomeNormalizado === "menor"
+                        || nomeNormalizado === "max" || nomeNormalizado === "maximo" || nomeNormalizado === "máximo" || nomeNormalizado === "maior") return this.parseMinMax(nome);
                     if (nomeNormalizado === "se_vazio") return this.parseSeVazio(nome);
                     if (nomeNormalizado === "round" || nomeNormalizado === "arred") return this.parseRound(nome);
                     if (nomeNormalizado === "soma" || nomeNormalizado === "sum") return this.parseChamadaComAridadeMinima(nome, 1);
@@ -912,9 +922,9 @@
                         throw new ErroDeFormula("Divisão por zero na soma de pesos de MEDIA_PONDERADA");
                     }
                     res = somaPonderada / somaPesos;
-                } else if (fn === "min" || fn === "minimo" || fn === "mínimo") {
+                } else if (fn === "min" || fn === "minimo" || fn === "mínimo" || fn === "menor") {
                     res = Math.min(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
-                } else if (fn === "max" || fn === "maximo" || fn === "máximo") {
+                } else if (fn === "max" || fn === "maximo" || fn === "máximo" || fn === "maior") {
                     res = Math.max(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
                 } else if (fn === "se_vazio") {
                     try {

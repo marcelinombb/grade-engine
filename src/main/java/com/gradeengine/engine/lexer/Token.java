@@ -31,6 +31,7 @@ public record Token(TipoToken tipo, String texto, double valorNumero) {
     public static final Token OU = new Token(TipoToken.OU, "|", 0.0);
     public static final Token NAO = new Token(TipoToken.NAO, "NAO", 0.0);
     public static final Token DEFINIR = new Token(TipoToken.DEFINIR, "DEFINIR", 0.0);
+    public static final Token RETORNAR = new Token(TipoToken.RETORNAR, "RETORNAR", 0.0);
     public static final Token ENTAO = new Token(TipoToken.ENTAO, "ENTAO", 0.0);
     public static final Token SENAO = new Token(TipoToken.SENAO, "SENAO", 0.0);
     public static final Token FIM = new Token(TipoToken.FIM, "FIM", 0.0);

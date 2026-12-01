@@ -323,4 +323,43 @@ public class GradeEngineTest {
         // MEDIA_PONDERADA
         assertEquals(new java.math.BigDecimal("8.0"), engine.avaliarDecimal("MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)", ctx));
     }
+
+    @Test
+    void avaliaPalavraChaveRetornarEmBlocosERamosCondicionais() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        String formula = """
+            // 1. Calcula a nota regular somando o bônus (teto 10)
+            DEFINIR media_provas = MEDIA_PONDERADA(P1, 2, P2, 3)
+            DEFINIR nota_regular = LIMITAR(media_provas + SE_VAZIO(BONUS, 0), 0, 10)
+
+            // 2. Reprova por falta se presença for menor que 75%
+            SE FREQ < 75 ENTAO
+              RETORNAR 0
+            SENAO SE nota_regular >= 7 ENTAO
+              RETORNAR nota_regular
+            SENAO SE nota_regular >= 4 ENTAO
+              DEFINIR media_pos_exame = MEDIA(nota_regular, SE_VAZIO(EXAME, 0))
+              RETORNAR MAIOR(nota_regular, media_pos_exame)
+            SENAO
+              RETORNAR nota_regular
+            FIM
+            """;
+
+        assertEquals(java.util.Set.of("P1", "P2", "BONUS", "FREQ", "EXAME"), engine.extrairVariaveis(formula));
+
+        // Caso 1: Reprovado por falta
+        ContextoDeCalculo falta = new ContextoDeCalculo()
+            .adicionar("P1", 8.0).adicionar("P2", 8.0).adicionar("FREQ", 60.0);
+        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal(formula, falta));
+
+        // Caso 2: Aprovado direto com bônus limitado a 10
+        ContextoDeCalculo direto = new ContextoDeCalculo()
+            .adicionar("P1", 9.0).adicionar("P2", 9.0).adicionar("BONUS", 2.0).adicionar("FREQ", 90.0);
+        assertEquals(new java.math.BigDecimal("10.0"), engine.avaliarDecimal(formula, direto));
+
+        // Caso 3: Exame final melhora a nota (nota_regular = 5.0, EXAME = 7.0 -> 6.0)
+        ContextoDeCalculo exame = new ContextoDeCalculo()
+            .adicionar("P1", 5.0).adicionar("P2", 5.0).adicionar("FREQ", 80.0).adicionar("EXAME", 7.0);
+        assertEquals(new java.math.BigDecimal("6.0"), engine.avaliarDecimal(formula, exame));
+    }
 }

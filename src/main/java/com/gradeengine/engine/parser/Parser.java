@@ -61,6 +61,14 @@ public final class Parser {
             declaracoes.add(new Expr.Atribuicao(nomeVar, valor));
         }
 
+        if (peek() != null && peek().is(TipoToken.RETORNAR)) {
+            advance(); // consome RETORNAR opcional
+            Token aposRetornar = peek();
+            if (aposRetornar == null || aposRetornar.is(TipoToken.SENAO) || aposRetornar.is(TipoToken.FIM)) {
+                throw new ErroDeParse.ArgumentoInvalido("Esperada expressão após RETORNAR");
+            }
+        }
+
         Expr resultado = logicaOu();
         if (declaracoes.isEmpty()) {
             return resultado;

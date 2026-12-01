@@ -171,6 +171,7 @@
             <span>Inserir:</span>
             <button type="button" class="chip" (click)="inserirFuncao('DEFINIR media_parcial = MEDIA(N1, N2)\n')">DEFINIR</button>
             <button type="button" class="chip" (click)="inserirFuncao('SE  >= 6 ENTAO\n  \nSENAO\n  \nFIM')">SE ... ENTAO ... SENAO</button>
+            <button type="button" class="chip" (click)="inserirFuncao('RETORNAR ')">RETORNAR</button>
             <button type="button" class="chip" (click)="inserirFuncao('MEDIA()')">MEDIA()</button>
             <button type="button" class="chip" (click)="inserirFuncao('MEDIA_PONDERADA(P1, 2, P2, 3)')">MEDIA_PONDERADA()</button>
             <button type="button" class="chip" (click)="inserirFuncao('E')">E</button>
@@ -568,6 +569,13 @@
             </div>
             <code style="font-size: 12px;">SE media_parcial &gt;= 6 ENTAO media_parcial SENAO SE_VAZIO(REC, 0) FIM</code>
           </div>
+          <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">RETORNAR expressao (Opcional)</div>
+            <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">
+              Torna explícito qual é o resultado devolvido ao final de blocos <code>DEFINIR</code> ou dentro de cada ramo de um <code>SE ... ENTAO ... SENAO</code>.
+            </div>
+            <code style="font-size: 12px;">SE FREQ &lt; 75 ENTAO RETORNAR 0 SENAO RETORNAR media_parcial FIM</code>
+          </div>
         </div>
       </div>
 
@@ -634,11 +642,11 @@
           <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
               <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MIN(...) &nbsp;|&nbsp; MAX(...)</span>
-              <span class="badge-tag">Mínimo 1 argumento</span>
+              <span class="badge-tag">Aliases: MENOR(...) | MAIOR(...)</span>
             </div>
-            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Retorna respectivamente o menor ou o maior valor entre os termos.</div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Retorna respectivamente o menor ou o maior valor entre os termos (também aceita <code>MINIMO</code>/<code>MAXIMO</code>).</div>
             <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
-              Exemplo: <code>MAX(PROVA_REGULAR, SE_VAZIO(SUBSTITUTIVA, 0))</code>
+              Exemplo: <code>MAIOR(PROVA_REGULAR, SE_VAZIO(SUBSTITUTIVA, 0))</code>
             </div>
           </div>
 
@@ -810,6 +818,30 @@ FIM</pre>
             </div>
             <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// Regra de fechamento com pesos automáticos
 MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)</pre>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>9. Fechamento Completo com DEFINIR, Frequência, Exame e RETORNAR</strong>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('// Regra completa de fechamento semestral\nDEFINIR media_provas = MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)\nDEFINIR media_com_bonus = LIMITAR(media_provas + SE_VAZIO(BONUS, 0), 0, 10)\n\nSE FREQ < 75 ENTAO\n  RETORNAR 0\nSENAO SE media_com_bonus >= 7 ENTAO\n  RETORNAR media_com_bonus\nSENAO SE media_com_bonus >= 4 ENTAO\n  DEFINIR nota_pos_exame = MEDIA(media_com_bonus, SE_VAZIO(EXAME, 0))\n  RETORNAR MAIOR(media_com_bonus, nota_pos_exame)\nSENAO\n  RETORNAR media_com_bonus\nFIM')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              Combina variáveis intermediárias locais e globais, validação de frequência, exame que nunca reduz a nota (<code>MAIOR</code>) e saídas explícitas com <code>RETORNAR</code>.
+            </div>
+            <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// Regra completa de fechamento semestral
+DEFINIR media_provas = MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)
+DEFINIR media_com_bonus = LIMITAR(media_provas + SE_VAZIO(BONUS, 0), 0, 10)
+
+SE FREQ &lt; 75 ENTAO
+  RETORNAR 0
+SENAO SE media_com_bonus &gt;= 7 ENTAO
+  RETORNAR media_com_bonus
+SENAO SE media_com_bonus &gt;= 4 ENTAO
+  DEFINIR nota_pos_exame = MEDIA(media_com_bonus, SE_VAZIO(EXAME, 0))
+  RETORNAR MAIOR(media_com_bonus, nota_pos_exame)
+SENAO
+  RETORNAR media_com_bonus
+FIM</pre>
           </div>
 
         </div>

@@ -528,3 +528,23 @@ Regras reais de instituições brasileiras frequentemente utilizam pesos percent
 2. **Nova Função OCP com JavaDoc Obrigatório (`com.gradeengine.engine.functions`):**
    * `FuncaoMediaPonderada` (`MEDIA_PONDERADA(n1, p1, n2, p2, ...)`): calcula média ponderada somando os pesos automaticamente no denominador.
 3. **Paridade Estrita:** todas as facilidades e `MEDIA_PONDERADA` foram espelhadas no `validador.js`, no Editor DSL e no Guia de Fórmulas do Angular 20 (`docs/`).
+
+---
+
+### ADR 026: Palavra-chave Opcional `RETORNAR` no Portugol e Aliases `MAIOR` / `MENOR`
+
+* **Data:** 01/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Em regras acadêmicas multirramos com `DEFINIR` e `SE ... ENTAO ... SENAO SE ... FIM`, coordenadores pedagógicos se beneficiam de uma marcação explícita indicando qual expressão encerra cada ramo ou bloco de cálculo. Além disso, o vocabulário natural em português utiliza frequentemente `MAIOR(...)` e `MENOR(...)` para comparações como prova substitutiva ou exame final.
+
+#### Decisão
+1. **Palavra-chave Opcional `RETORNAR` (Zero Overhead na AST):**
+   * Adicionado `TipoToken.RETORNAR` (`RETORNAR` / `retornar`) no `Lexer` Java e no `validador.js`.
+   * Consumido opcionalmente em `Parser.bloco()` imediatamente antes da expressão resultante, exigindo que haja uma expressão válida em seguida (rejeitando `RETORNAR` vazio antes de `SENAO`, `FIM` ou fim da fórmula).
+   * Como `bloco()` é compartilhado pelo nível raiz e pelos ramos `ENTAO` e `SENAO`, `RETORNAR` funciona de forma uniforme tanto após `DEFINIR` quanto dentro de cada ramo condicional, mantendo total retrocompatibilidade com fórmulas sem `RETORNAR`.
+2. **Aliases `MAIOR` e `MENOR`:**
+   * `FuncaoMax` passa a aceitar `"maior"` e `FuncaoMin` passa a aceitar `"menor"` (com JavaDocs atualizados e paridade estrita no `validador.js`).
+3. **Formula Studio & GitHub Pages (`docs/`):**
+   * Adicionado atalho `RETORNAR` na barra do Editor DSL, documentação na seção Portugol e a Receita #9 completa de fechamento semestral no Guia de Fórmulas.
