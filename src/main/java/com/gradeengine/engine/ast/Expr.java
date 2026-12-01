@@ -34,6 +34,7 @@ public sealed interface Expr {
     record MenorIgual(Expr esquerda, Expr direita) implements Expr {}
     record LogicoE(Expr esquerda, Expr direita) implements Expr {}
     record LogicoOu(Expr esquerda, Expr direita) implements Expr {}
+    record LogicoNao(Expr expr) implements Expr {}
     record Atribuicao(String nome, Expr valor) {}
     record Bloco(List<Atribuicao> declaracoes, Expr resultado) implements Expr {}
     record Funcao(String nome, List<Expr> args) implements Expr {}
@@ -75,6 +76,7 @@ public sealed interface Expr {
             case MenorIgual e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
             case LogicoE e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
             case LogicoOu e -> { coletarVariaveis(e.esquerda(), acumulador, locais); coletarVariaveis(e.direita(), acumulador, locais); }
+            case LogicoNao n -> coletarVariaveis(n.expr(), acumulador, locais);
             case Bloco b -> {
                 Set<String> locaisBloco = new java.util.HashSet<>(locais);
                 for (Atribuicao attr : b.declaracoes()) {
@@ -97,6 +99,7 @@ public sealed interface Expr {
             case Diferente d -> true;
             case LogicoE e -> isComparacao(e.esquerda()) && isComparacao(e.direita());
             case LogicoOu o -> isComparacao(o.esquerda()) && isComparacao(o.direita());
+            case LogicoNao n -> isComparacao(n.expr());
             default -> false;
         };
     }
@@ -117,6 +120,7 @@ public sealed interface Expr {
             case Diferente d -> descrever(d.esquerda()) + " != " + descrever(d.direita());
             case LogicoE e -> descrever(e.esquerda()) + " E " + descrever(e.direita());
             case LogicoOu o -> descrever(o.esquerda()) + " OU " + descrever(o.direita());
+            case LogicoNao n -> "NAO (" + descrever(n.expr()) + ")";
             case Bloco b -> {
                 String decls = b.declaracoes().stream()
                     .map(a -> "DEFINIR " + a.nome() + " = " + descrever(a.valor()))

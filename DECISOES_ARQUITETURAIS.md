@@ -509,3 +509,22 @@ Para aproximar a plataforma de uso real por equipes acadêmicas e integrações 
    * Implementado sistema de Toasts com Signals, clique-para-inserir nas variáveis do Schema e exportação de Ata de Governança em Markdown (`.md`) e JSON (`.json`).
 4. **Shadow Run Pedagógico:**
    * Adicionado comparador de impacto entre Versão Base e Versão Candidata (ou expressão do editor) sobre turma sintética de 10 perfis, exibindo KPIs de alunos que subiram, caíram ou mudaram de situação (Aprovado/Reprovado).
+
+---
+
+### ADR 025: Facilidades de Linguagem (`//`, `%`, `NAO`) e Função `MEDIA_PONDERADA`
+
+* **Data:** 01/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Regras reais de instituições brasileiras frequentemente utilizam pesos percentuais, comentários de resolução normativa, negação lógica e médias ponderadas sem necessidade de somar manualmente o denominador.
+
+#### Decisão
+1. **Facilidades de Linguagem (Lexer/Parser Java e JS):**
+   * **Comentários de linha (`// ...`):** ignorados até quebra de linha para documentação direta de portarias/resoluções na fórmula.
+   * **Porcentagem literal (`30%` = `0.30`):** convertida diretamente no Lexer (`P1 * 30% + P2 * 70%`).
+   * **Operador lógico `NAO`/`NÃO`/`NOT`:** novo nó `Expr.LogicoNao` na AST, suportado em `FuncaoSe` e no Memorial de Cálculo.
+2. **Nova Função OCP com JavaDoc Obrigatório (`com.gradeengine.engine.functions`):**
+   * `FuncaoMediaPonderada` (`MEDIA_PONDERADA(n1, p1, n2, p2, ...)`): calcula média ponderada somando os pesos automaticamente no denominador.
+3. **Paridade Estrita:** todas as facilidades e `MEDIA_PONDERADA` foram espelhadas no `validador.js`, no Editor DSL e no Guia de Fórmulas do Angular 20 (`docs/`).

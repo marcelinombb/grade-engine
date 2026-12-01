@@ -30,6 +30,7 @@ public enum TipoToken {
     DIFERENTE,
     E,
     OU,
+    NAO,
     DEFINIR,
     ENTAO,
     SENAO,

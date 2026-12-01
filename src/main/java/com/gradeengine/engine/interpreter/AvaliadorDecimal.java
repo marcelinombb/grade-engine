@@ -137,6 +137,7 @@ public final class AvaliadorDecimal {
                 && avaliarCondicaoRastreada(e.direita(), contexto, catalogo, passos);
             case Expr.LogicoOu o -> avaliarCondicaoRastreada(o.esquerda(), contexto, catalogo, passos)
                 || avaliarCondicaoRastreada(o.direita(), contexto, catalogo, passos);
+            case Expr.LogicoNao n -> !avaliarCondicaoRastreada(n.expr(), contexto, catalogo, passos);
             default -> throw new ErroDeCalculo.FuncaoInvalida();
         };
     }
@@ -157,6 +158,7 @@ public final class AvaliadorDecimal {
             case Expr.Diferente d -> formatarExpr(d.esquerda()) + " != " + formatarExpr(d.direita());
             case Expr.LogicoE e -> formatarExpr(e.esquerda()) + " E " + formatarExpr(e.direita());
             case Expr.LogicoOu o -> formatarExpr(o.esquerda()) + " OU " + formatarExpr(o.direita());
+            case Expr.LogicoNao n -> "NAO (" + formatarExpr(n.expr()) + ")";
             case Expr.Bloco b -> b.declaracoes().stream()
                 .map(a -> "DEFINIR " + a.nome() + " = " + formatarExpr(a.valor()))
                 .collect(Collectors.joining("; ")) + "; " + formatarExpr(b.resultado());

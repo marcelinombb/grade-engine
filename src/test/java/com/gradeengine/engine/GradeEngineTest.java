@@ -297,4 +297,30 @@ public class GradeEngineTest {
         ContextoDeCalculo reprovadoDireto = new ContextoDeCalculo().adicionar("N1", 2.0).adicionar("N2", 3.0);
         assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal(formula, reprovadoDireto));
     }
+
+    @Test
+    void avaliaPacoteFacilidadesAcademicas() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        ContextoDeCalculo ctx = new ContextoDeCalculo()
+            .adicionar("P1", 7.0)
+            .adicionar("P2", 8.0)
+            .adicionar("TRAB", 10.0)
+            .adicionar("FREQ", 60.0);
+
+        // Comentários // + Porcentagem literal % + Operador NAO
+        String formulaPct = """
+            // Resolução Consuni 2026
+            SE NAO (FREQ >= 75) ENTAO
+                0
+            SENAO
+                P1 * 30% + P2 * 50% + TRAB * 20%
+            FIM
+            """;
+        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal(formulaPct, ctx));
+        ctx.adicionar("FREQ", 85.0);
+        assertEquals(new java.math.BigDecimal("8.1"), engine.avaliarDecimal(formulaPct, ctx));
+
+        // MEDIA_PONDERADA
+        assertEquals(new java.math.BigDecimal("8.0"), engine.avaliarDecimal("MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)", ctx));
+    }
 }

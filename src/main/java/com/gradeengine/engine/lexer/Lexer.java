@@ -39,7 +39,16 @@ public final class Lexer {
                 case '+' -> { return Token.MAIS; }
                 case '-' -> { return Token.MENOS; }
                 case '*' -> { return Token.ASTERISCO; }
-                case '/' -> { return Token.BARRA; }
+                case '/' -> {
+                    if (cursor < input.length() && input.charAt(cursor) == '/') {
+                        cursor++;
+                        while (cursor < input.length() && input.charAt(cursor) != '\n') {
+                            cursor++;
+                        }
+                        continue;
+                    }
+                    return Token.BARRA;
+                }
                 case '(' -> { return Token.PARENTESE_ESQ; }
                 case ')' -> { return Token.PARENTESE_DIR; }
                 case ',' -> { return Token.VIRGULA; }
@@ -120,6 +129,10 @@ public final class Lexer {
 
         try {
             double valor = Double.parseDouble(numero.toString());
+            if (cursor < input.length() && input.charAt(cursor) == '%') {
+                cursor++;
+                valor = valor / 100.0;
+            }
             return Token.numero(valor);
         } catch (NumberFormatException e) {
             throw new ErroLexico.NumeroInvalido(e.getMessage());
@@ -144,6 +157,7 @@ public final class Lexer {
         return switch (normalizado) {
             case "e", "and" -> Token.E;
             case "ou", "or" -> Token.OU;
+            case "nao", "não", "not" -> Token.NAO;
             case "definir" -> Token.DEFINIR;
             case "entao", "então" -> Token.ENTAO;
             case "senao", "senão" -> Token.SENAO;

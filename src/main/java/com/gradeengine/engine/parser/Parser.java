@@ -203,19 +203,28 @@ public final class Parser {
     }
 
     private Expr logicaE() throws ErroDeParse {
-        Expr esquerda = comparacao();
+        Expr esquerda = logicaNao();
 
         while (true) {
             Token atual = peek();
             if (atual != null && atual.is(TipoToken.E)) {
                 advance();
-                esquerda = new Expr.LogicoE(esquerda, comparacao());
+                esquerda = new Expr.LogicoE(esquerda, logicaNao());
             } else {
                 break;
             }
         }
 
         return esquerda;
+    }
+
+    private Expr logicaNao() throws ErroDeParse {
+        Token atual = peek();
+        if (atual != null && atual.is(TipoToken.NAO)) {
+            advance();
+            return new Expr.LogicoNao(logicaNao());
+        }
+        return comparacao();
     }
 
     private Expr comparacao() throws ErroDeParse {

@@ -172,8 +172,10 @@
             <button type="button" class="chip" (click)="inserirFuncao('DEFINIR media_parcial = MEDIA(N1, N2)\n')">DEFINIR</button>
             <button type="button" class="chip" (click)="inserirFuncao('SE  >= 6 ENTAO\n  \nSENAO\n  \nFIM')">SE ... ENTAO ... SENAO</button>
             <button type="button" class="chip" (click)="inserirFuncao('MEDIA()')">MEDIA()</button>
+            <button type="button" class="chip" (click)="inserirFuncao('MEDIA_PONDERADA(P1, 2, P2, 3)')">MEDIA_PONDERADA()</button>
             <button type="button" class="chip" (click)="inserirFuncao('E')">E</button>
             <button type="button" class="chip" (click)="inserirFuncao('OU')">OU</button>
+            <button type="button" class="chip" (click)="inserirFuncao('NAO ()')">NAO</button>
             <button type="button" class="chip" (click)="inserirFuncao('SOMA()')">SOMA()</button>
             <button type="button" class="chip" (click)="inserirFuncao('LIMITAR(, 0, 10)')">LIMITAR()</button>
             <button type="button" class="chip" (click)="inserirFuncao('MEDIA_MAIORES(2, , , )')">MEDIA_MAIORES()</button>
@@ -586,9 +588,15 @@
             </div>
           </div>
           <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
-            <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Lógicos: E &nbsp; OU &nbsp; (&amp; / |)</div>
+            <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Lógicos: E &nbsp; OU &nbsp; NAO</div>
             <div style="font-size: 13px; color: var(--text-muted);">
-              Combinam múltiplas condições dentro de <code>SE(...)</code>, como nota mínima e frequência mínima: <code>MEDIA(N1, N2) &gt;= 6 E FREQ &gt;= 75</code>.
+              Combinam ou negam condições: <code>MEDIA(N1, N2) &gt;= 6 E FREQ &gt;= 75</code> ou <code>SE NAO (FREQ &gt;= 75) ENTAO 0</code>.
+            </div>
+          </div>
+          <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Porcentagem (%) e Comentários (//)</div>
+            <div style="font-size: 13px; color: var(--text-muted);">
+              Use percentuais diretos (<code>P1 * 30% + P2 * 70%</code>) e documente portarias dentro da regra com <code>// Resolução 14/2026</code>.
             </div>
           </div>
         </div>
@@ -689,6 +697,17 @@
             </div>
           </div>
 
+          <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MEDIA_PONDERADA(n1, p1, n2, p2, ...)</span>
+              <span class="badge-tag">Pares (nota, peso)</span>
+            </div>
+            <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Calcula a média ponderada somando os pesos automaticamente no denominador.</div>
+            <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+              Exemplo: <code>MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)</code>
+            </div>
+          </div>
+
         </div>
       </div>
 
@@ -779,6 +798,18 @@ SENAO SE media_parcial &gt;= 4 ENTAO
 SENAO
   0
 FIM</pre>
+          </div>
+
+          <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+            <div style="display: flex; justify-content: space-between; align-items: center;">
+              <strong>8. Média Ponderada com Comentário e Porcentagem</strong>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('// Regra de fechamento com pesos automáticos\nMEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)')">Carregar no Editor</button>
+            </div>
+            <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+              Usa <code>MEDIA_PONDERADA</code> sem precisar somar manualmente o denominador dos pesos.
+            </div>
+            <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// Regra de fechamento com pesos automáticos
+MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)</pre>
           </div>
 
         </div>

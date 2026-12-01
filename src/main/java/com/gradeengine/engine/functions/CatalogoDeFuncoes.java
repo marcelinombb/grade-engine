@@ -49,6 +49,7 @@ public final class CatalogoDeFuncoes {
         registrar(new FuncaoSoma());
         registrar(new FuncaoLimitar());
         registrar(new FuncaoMediaMaiores());
+        registrar(new FuncaoMediaPonderada());
     }
 
     public synchronized void registrar(Funcao funcao) {

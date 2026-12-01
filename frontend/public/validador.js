@@ -62,6 +62,7 @@
         NOT_EQUAL: "NOT_EQUAL",
         AND: "AND",
         OR: "OR",
+        NAO: "NAO",
         DEFINIR: "DEFINIR",
         ENTAO: "ENTAO",
         SENAO: "SENAO",
@@ -131,6 +132,13 @@
                     case "*":
                         return token(TIPO.STAR);
                     case "/":
+                        if (this.peek() === "/") {
+                            this.advance();
+                            while (this.peek() !== null && this.peek() !== "\n") {
+                                this.advance();
+                            }
+                            continue;
+                        }
                         return token(TIPO.SLASH);
                     case "(":
                         return token(TIPO.LEFT_PAREN);
@@ -173,9 +181,13 @@
                 }
             }
 
-            const valor = Number(numero);
+            let valor = Number(numero);
             if (Number.isNaN(valor)) {
                 throw new ErroDeFormula(`Número inválido na fórmula: ${numero}`);
+            }
+            if (this.peek() === "%") {
+                this.advance();
+                valor = valor / 100;
             }
             return token(TIPO.NUMBER, valor);
         }
@@ -197,6 +209,7 @@
             const norm = identifier.toLowerCase();
             if (norm === "e" || norm === "and") return token(TIPO.AND);
             if (norm === "ou" || norm === "or") return token(TIPO.OR);
+            if (norm === "nao" || norm === "não" || norm === "not") return token(TIPO.NAO);
             if (norm === "definir") return token(TIPO.DEFINIR);
             if (norm === "entao" || norm === "então") return token(TIPO.ENTAO);
             if (norm === "senao" || norm === "senão") return token(TIPO.SENAO);
@@ -246,6 +259,9 @@
         if (COMPARACOES.has(node.tipo)) return true;
         if (node.tipo === "LogicoE" || node.tipo === "LogicoOu") {
             return isCondicaoValida(node.esquerda) && isCondicaoValida(node.direita);
+        }
+        if (node.tipo === "LogicoNao") {
+            return isCondicaoValida(node.expr);
         }
         return false;
     }
@@ -385,6 +401,7 @@
                     if (nomeNormalizado === "soma" || nomeNormalizado === "sum") return this.parseChamadaComAridadeMinima(nome, 1);
                     if (nomeNormalizado === "limitar" || nomeNormalizado === "clamp") return this.parseLimitar(nome);
                     if (nomeNormalizado === "media_maiores") return this.parseChamadaComAridadeMinima(nome, 2);
+                    if (nomeNormalizado === "media_ponderada") return this.parseMediaPonderada(nome);
                     throw new ErroDeFormula(`A função '${nome}' não existe`);
                 }
 
@@ -445,19 +462,28 @@
         }
 
         logicaE() {
-            let esquerda = this.comparacao();
+            let esquerda = this.logicaNao();
 
             for (;;) {
                 const atual = this.peek();
                 if (atual && atual.tipo === TIPO.AND) {
                     this.advance();
-                    esquerda = expr("LogicoE", { esquerda, direita: this.comparacao() });
+                    esquerda = expr("LogicoE", { esquerda, direita: this.logicaNao() });
                 } else {
                     break;
                 }
             }
 
             return esquerda;
+        }
+
+        logicaNao() {
+            const atual = this.peek();
+            if (atual && atual.tipo === TIPO.NAO) {
+                this.advance();
+                return expr("LogicoNao", { expr: this.logicaNao() });
+            }
+            return this.comparacao();
         }
 
         comparacao() {
@@ -560,10 +586,24 @@
         }
 
         parseLimitar(nome) {
-            const chamada = this.parseChamadaComAridadeMinima(nome, 3);
-            if (chamada.args.length > 3) {
+            return this.parseAridadeExata(nome, 3);
+        }
+
+        parseAridadeExata(nome, exato) {
+            const chamada = this.parseChamadaComAridadeMinima(nome, exato);
+            if (chamada.args.length > exato) {
                 throw new ErroDeFormula(
-                    `${chamada.args.length} argumentos encontrados, mas exatamente 3 eram esperados para ${nome}(...).`
+                    `${chamada.args.length} argumentos encontrados, mas exatamente ${exato} eram esperados para ${nome}(...).`
+                );
+            }
+            return chamada;
+        }
+
+        parseMediaPonderada(nome) {
+            const chamada = this.parseChamadaComAridadeMinima(nome, 2);
+            if (chamada.args.length % 2 !== 0) {
+                throw new ErroDeFormula(
+                    `MEDIA_PONDERADA exige pares (nota, peso), mas recebeu ${chamada.args.length} argumento(s).`
                 );
             }
             return chamada;
@@ -627,6 +667,8 @@
                 const decls = node.declaracoes.map(a => `DEFINIR ${a.nome} = ${descrever(a.valor)}`).join("; ");
                 return `${decls}; ${descrever(node.resultado)}`;
             }
+            case "LogicoNao":
+                return `NAO (${descrever(node.expr)})`;
             case "Funcao": {
                 const args = node.args.map(descrever);
                 const nomeFn = node.nome.toLowerCase();
@@ -659,6 +701,9 @@
                 coletarVariaveis(node.resultado, acumulador, locaisBloco);
                 break;
             }
+            case "LogicoNao":
+                coletarVariaveis(node.expr, acumulador, locais);
+                break;
             case "Funcao":
                 node.args.forEach(arg => coletarVariaveis(arg, acumulador, locais));
                 break;
@@ -743,6 +788,8 @@
                 return node.nome;
             case "Bloco":
                 return node.declaracoes.map(a => `DEFINIR ${a.nome} = ${formatarExprLimpa(a.valor)}`).join("; ") + "; " + formatarExprLimpa(node.resultado);
+            case "LogicoNao":
+                return `NAO (${formatarExprLimpa(node.expr)})`;
             case "Funcao":
                 return `${node.nome.toUpperCase()}(${node.args.map(formatarExprLimpa).join(", ")})`;
             default:
@@ -801,6 +848,8 @@
                 return Boolean(avaliarNo(node.esquerda, inputs, passos)) && Boolean(avaliarNo(node.direita, inputs, passos));
             case "LogicoOu":
                 return Boolean(avaliarNo(node.esquerda, inputs, passos)) || Boolean(avaliarNo(node.direita, inputs, passos));
+            case "LogicoNao":
+                return !Boolean(avaliarNo(node.expr, inputs, passos));
             case "Bloco": {
                 const ctxLocal = Object.assign({}, inputs || {});
                 for (const attr of node.declaracoes) {
@@ -850,6 +899,19 @@
                     const n = Math.min(qtd, valores.length);
                     const soma = valores.slice(0, n).reduce((acc, v) => acc + v, 0);
                     res = soma / n;
+                } else if (fn === "media_ponderada") {
+                    let somaPonderada = 0;
+                    let somaPesos = 0;
+                    for (let i = 0; i < node.args.length; i += 2) {
+                        const val = avaliarNo(node.args[i], inputs, passos);
+                        const peso = avaliarNo(node.args[i + 1], inputs, passos);
+                        somaPonderada += val * peso;
+                        somaPesos += peso;
+                    }
+                    if (somaPesos === 0) {
+                        throw new ErroDeFormula("Divisão por zero na soma de pesos de MEDIA_PONDERADA");
+                    }
+                    res = somaPonderada / somaPesos;
                 } else if (fn === "min" || fn === "minimo" || fn === "mínimo") {
                     res = Math.min(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
                 } else if (fn === "max" || fn === "maximo" || fn === "máximo") {
