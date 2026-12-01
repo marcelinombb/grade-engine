@@ -1,23 +1,27 @@
 package com.gradeengine.engine;
 
-import com.gradeengine.api.*;
-import com.gradeengine.engine.ast.*;
-import com.gradeengine.engine.functions.*;
-import com.gradeengine.engine.interpreter.*;
-import com.gradeengine.engine.io.*;
-import com.gradeengine.engine.lexer.*;
-import com.gradeengine.engine.parser.*;
-import com.gradeengine.engine.validator.*;
-import com.gradeengine.formula.application.*;
-import com.gradeengine.formula.config.*;
-import com.gradeengine.formula.domain.*;
-import com.gradeengine.formula.infrastructure.persistence.*;
-
+import com.gradeengine.engine.interpreter.ContextoDeCalculo;
+import com.gradeengine.engine.interpreter.ErroDeCalculo;
+import com.gradeengine.engine.interpreter.ErroDoMotor;
+import com.gradeengine.engine.interpreter.GradeEngine;
+import com.gradeengine.engine.interpreter.PoliticaArredondamento;
+import com.gradeengine.engine.interpreter.ResultadoSimulacao;
+import com.gradeengine.engine.lexer.ErroLexico;
+import com.gradeengine.engine.parser.ErroDeParse;
+import com.gradeengine.engine.validator.ResultadoValidacao;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.util.Map;
+import java.util.Set;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertDoesNotThrow;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class GradeEngineTest {
 
@@ -177,7 +181,7 @@ public class GradeEngineTest {
     void extrairVariaveisRetornaConjuntoCorreto() throws ErroDoMotor {
         GradeEngine engine = new GradeEngine();
         var vars = engine.extrairVariaveis("SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), SE_VAZIO(REC, 0))");
-        assertEquals(java.util.Set.of("N1", "N2", "REC"), vars);
+        assertEquals(Set.of("N1", "N2", "REC"), vars);
     }
 
     @Test
@@ -187,37 +191,37 @@ public class GradeEngineTest {
         assertTrue(resultado.valida());
         assertInstanceOf(ResultadoValidacao.Valida.class, resultado);
         ResultadoValidacao.Valida valida = (ResultadoValidacao.Valida) resultado;
-        assertEquals(java.util.Set.of("P1", "P2"), valida.variaveis());
+        assertEquals(Set.of("P1", "P2"), valida.variaveis());
     }
 
     @Test
     void avaliaDecimalComArredondamentoHalfUp() throws ErroDoMotor {
         GradeEngine engine = new GradeEngine();
         ContextoDeCalculo contexto = new ContextoDeCalculo();
-        contexto.adicionar("N1", new java.math.BigDecimal("6.1"));
-        contexto.adicionar("N2", new java.math.BigDecimal("7.2"));
+        contexto.adicionar("N1", new BigDecimal("6.1"));
+        contexto.adicionar("N2", new BigDecimal("7.2"));
 
-        java.math.BigDecimal resultado = engine.avaliarDecimal(
+        BigDecimal resultado = engine.avaliarDecimal(
             "MEDIA(N1, N2)",
             contexto,
-            new PoliticaArredondamento(1, java.math.RoundingMode.HALF_UP)
+            new PoliticaArredondamento(1, RoundingMode.HALF_UP)
         );
-        assertEquals(new java.math.BigDecimal("6.7"), resultado);
+        assertEquals(new BigDecimal("6.7"), resultado);
     }
 
     @Test
     void avaliaDecimalComTruncamento() throws ErroDoMotor {
         GradeEngine engine = new GradeEngine();
         ContextoDeCalculo contexto = new ContextoDeCalculo();
-        contexto.adicionar("N1", new java.math.BigDecimal("6.1"));
-        contexto.adicionar("N2", new java.math.BigDecimal("7.2"));
+        contexto.adicionar("N1", new BigDecimal("6.1"));
+        contexto.adicionar("N2", new BigDecimal("7.2"));
 
-        java.math.BigDecimal resultado = engine.avaliarDecimal(
+        BigDecimal resultado = engine.avaliarDecimal(
             "MEDIA(N1, N2)",
             contexto,
             PoliticaArredondamento.truncamento()
         );
-        assertEquals(new java.math.BigDecimal("6.6"), resultado);
+        assertEquals(new BigDecimal("6.6"), resultado);
     }
 
     @Test
@@ -228,11 +232,11 @@ public class GradeEngineTest {
         contexto.adicionar("N2", 4.0);
         // REC não fornecida
 
-        java.math.BigDecimal resultado = engine.avaliarDecimal(
+        BigDecimal resultado = engine.avaliarDecimal(
             "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), SE_VAZIO(REC, 0))",
             contexto
         );
-        assertEquals(new java.math.BigDecimal("0.0"), resultado);
+        assertEquals(new BigDecimal("0.0"), resultado);
     }
 
     @Test
@@ -242,15 +246,15 @@ public class GradeEngineTest {
 
         ContextoDeCalculo aprovado = new ContextoDeCalculo()
             .adicionar("N1", 7.0).adicionar("N2", 8.0).adicionar("FREQ", 80.0);
-        assertEquals(new java.math.BigDecimal("7.5"), engine.avaliarDecimal(formula, aprovado));
+        assertEquals(new BigDecimal("7.5"), engine.avaliarDecimal(formula, aprovado));
 
         ContextoDeCalculo reprovadoFalta = new ContextoDeCalculo()
             .adicionar("N1", 9.0).adicionar("N2", 9.0).adicionar("FREQ", 70.0);
-        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal(formula, reprovadoFalta));
+        assertEquals(new BigDecimal("0.0"), engine.avaliarDecimal(formula, reprovadoFalta));
 
         String formulaOu = "SE(N1 >= 9 OU N2 >= 9, 10, MEDIA(N1, N2))";
         ContextoDeCalculo destaque = new ContextoDeCalculo().adicionar("N1", 5.0).adicionar("N2", 9.5);
-        assertEquals(new java.math.BigDecimal("10.0"), engine.avaliarDecimal(formulaOu, destaque));
+        assertEquals(new BigDecimal("10.0"), engine.avaliarDecimal(formulaOu, destaque));
     }
 
     @Test
@@ -262,10 +266,10 @@ public class GradeEngineTest {
             .adicionar("P3", 9.0)
             .adicionar("BONUS", 3.0);
 
-        assertEquals(new java.math.BigDecimal("21.0"), engine.avaliarDecimal("SOMA(P1, P2, P3)", ctx));
-        assertEquals(new java.math.BigDecimal("10.0"), engine.avaliarDecimal("LIMITAR(P3 + BONUS, 0, 10)", ctx));
-        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal("CLAMP(P1 - 10, 0, 10)", ctx));
-        assertEquals(new java.math.BigDecimal("8.5"), engine.avaliarDecimal("MEDIA_MAIORES(2, P1, P2, P3)", ctx));
+        assertEquals(new BigDecimal("21.0"), engine.avaliarDecimal("SOMA(P1, P2, P3)", ctx));
+        assertEquals(new BigDecimal("10.0"), engine.avaliarDecimal("LIMITAR(P3 + BONUS, 0, 10)", ctx));
+        assertEquals(new BigDecimal("0.0"), engine.avaliarDecimal("CLAMP(P1 - 10, 0, 10)", ctx));
+        assertEquals(new BigDecimal("8.5"), engine.avaliarDecimal("MEDIA_MAIORES(2, P1, P2, P3)", ctx));
     }
 
     @Test
@@ -283,19 +287,19 @@ public class GradeEngineTest {
             """;
 
         // Variável local media_parcial NÃO deve aparecer como entrada externa obrigatória
-        assertEquals(java.util.Set.of("N1", "N2", "REC"), engine.extrairVariaveis(formula));
+        assertEquals(Set.of("N1", "N2", "REC"), engine.extrairVariaveis(formula));
 
         ContextoDeCalculo aprovado = new ContextoDeCalculo().adicionar("N1", 8.0).adicionar("N2", 7.0);
-        assertEquals(new java.math.BigDecimal("7.5"), engine.avaliarDecimal(formula, aprovado));
+        assertEquals(new BigDecimal("7.5"), engine.avaliarDecimal(formula, aprovado));
 
         ContextoDeCalculo recuperacao = new ContextoDeCalculo()
             .adicionar("N1", 4.0).adicionar("N2", 6.0).adicionar("REC", 7.0);
         ResultadoSimulacao sim = engine.avaliarDecimalComTrilha(formula, recuperacao, PoliticaArredondamento.padrao());
-        assertEquals(new java.math.BigDecimal("6.0"), sim.resultado());
+        assertEquals(new BigDecimal("6.0"), sim.resultado());
         assertTrue(sim.passos().stream().anyMatch(p -> "VARIAVEL".equals(p.tipo()) && p.expressao().contains("DEFINIR media_parcial")));
 
         ContextoDeCalculo reprovadoDireto = new ContextoDeCalculo().adicionar("N1", 2.0).adicionar("N2", 3.0);
-        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal(formula, reprovadoDireto));
+        assertEquals(new BigDecimal("0.0"), engine.avaliarDecimal(formula, reprovadoDireto));
     }
 
     @Test
@@ -316,12 +320,12 @@ public class GradeEngineTest {
                 P1 * 30% + P2 * 50% + TRAB * 20%
             FIM
             """;
-        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal(formulaPct, ctx));
+        assertEquals(new BigDecimal("0.0"), engine.avaliarDecimal(formulaPct, ctx));
         ctx.adicionar("FREQ", 85.0);
-        assertEquals(new java.math.BigDecimal("8.1"), engine.avaliarDecimal(formulaPct, ctx));
+        assertEquals(new BigDecimal("8.1"), engine.avaliarDecimal(formulaPct, ctx));
 
         // MEDIA_PONDERADA
-        assertEquals(new java.math.BigDecimal("8.0"), engine.avaliarDecimal("MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)", ctx));
+        assertEquals(new BigDecimal("8.0"), engine.avaliarDecimal("MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)", ctx));
     }
 
     @Test
@@ -345,21 +349,21 @@ public class GradeEngineTest {
             FIM
             """;
 
-        assertEquals(java.util.Set.of("P1", "P2", "BONUS", "FREQ", "EXAME"), engine.extrairVariaveis(formula));
+        assertEquals(Set.of("P1", "P2", "BONUS", "FREQ", "EXAME"), engine.extrairVariaveis(formula));
 
         // Caso 1: Reprovado por falta
         ContextoDeCalculo falta = new ContextoDeCalculo()
             .adicionar("P1", 8.0).adicionar("P2", 8.0).adicionar("FREQ", 60.0);
-        assertEquals(new java.math.BigDecimal("0.0"), engine.avaliarDecimal(formula, falta));
+        assertEquals(new BigDecimal("0.0"), engine.avaliarDecimal(formula, falta));
 
         // Caso 2: Aprovado direto com bônus limitado a 10
         ContextoDeCalculo direto = new ContextoDeCalculo()
             .adicionar("P1", 9.0).adicionar("P2", 9.0).adicionar("BONUS", 2.0).adicionar("FREQ", 90.0);
-        assertEquals(new java.math.BigDecimal("10.0"), engine.avaliarDecimal(formula, direto));
+        assertEquals(new BigDecimal("10.0"), engine.avaliarDecimal(formula, direto));
 
         // Caso 3: Exame final melhora a nota (nota_regular = 5.0, EXAME = 7.0 -> 6.0)
         ContextoDeCalculo exame = new ContextoDeCalculo()
             .adicionar("P1", 5.0).adicionar("P2", 5.0).adicionar("FREQ", 80.0).adicionar("EXAME", 7.0);
-        assertEquals(new java.math.BigDecimal("6.0"), engine.avaliarDecimal(formula, exame));
+        assertEquals(new BigDecimal("6.0"), engine.avaliarDecimal(formula, exame));
     }
 }

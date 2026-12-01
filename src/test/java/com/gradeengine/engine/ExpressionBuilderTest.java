@@ -1,21 +1,15 @@
 package com.gradeengine.engine;
 
-import com.gradeengine.api.*;
-import com.gradeengine.engine.ast.*;
-import com.gradeengine.engine.functions.*;
-import com.gradeengine.engine.interpreter.*;
-import com.gradeengine.engine.io.*;
-import com.gradeengine.engine.lexer.*;
-import com.gradeengine.engine.parser.*;
-import com.gradeengine.engine.validator.*;
-import com.gradeengine.formula.application.*;
-import com.gradeengine.formula.config.*;
-import com.gradeengine.formula.domain.*;
-import com.gradeengine.formula.infrastructure.persistence.*;
-
+import com.gradeengine.engine.interpreter.ErroDoMotor;
+import com.gradeengine.engine.interpreter.GradeEngine;
+import com.gradeengine.engine.parser.ErroDeParse;
+import com.gradeengine.engine.parser.Expression;
+import com.gradeengine.engine.parser.ExpressionBuilder;
 import org.junit.jupiter.api.Test;
 
-import static org.junit.jupiter.api.Assertions.*;
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertInstanceOf;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 public class ExpressionBuilderTest {
 
