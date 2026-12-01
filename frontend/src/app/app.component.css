@@ -549,3 +549,72 @@ th {
   color: var(--error);
   border: 1px solid rgba(239, 68, 68, 0.35);
 }
+
+/* Schema clique-para-inserir */
+.schema-clickable {
+  cursor: pointer;
+  transition: opacity 0.15s ease;
+}
+.schema-clickable:hover {
+  text-decoration: underline;
+  opacity: 0.85;
+}
+
+/* Shadow Run KPIs */
+.shadow-kpis {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 12px;
+}
+.shadow-kpi {
+  background: var(--surface-sunken);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.kpi-label {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  color: var(--text-dim);
+}
+.kpi-val {
+  font-family: var(--font-mono);
+  font-size: 24px;
+  font-weight: 800;
+  color: var(--text);
+}
+
+/* Toast Notifications */
+.toast-container {
+  position: fixed;
+  bottom: 24px;
+  right: 24px;
+  z-index: 2000;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-width: 380px;
+}
+.toast-item {
+  padding: 12px 16px;
+  border-radius: 8px;
+  font-size: 13px;
+  font-weight: 600;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  cursor: pointer;
+  box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  background: var(--surface-raised);
+  color: var(--text);
+}
+.toast-success { border-color: var(--success); color: var(--success); }
+.toast-error { border-color: var(--error); color: var(--error); }
+.toast-warning { border-color: var(--warning); color: var(--warning); }
+.toast-info { border-color: var(--accent); color: var(--accent); }

@@ -91,7 +91,9 @@
               @for (k of schemaKeys(); track k) {
                 <div class="schema-item">
                   <div class="schema-item-header">
-                    <span class="schema-code">{{ getInputNome(k) }}</span>
+                    <span class="schema-code schema-clickable" (click)="inserirVariavelNoEditor(getInputNome(k))" title="Clique para inserir '{{ getInputNome(k) }}' no editor DSL">
+                      {{ getInputNome(k) }}
+                    </span>
                     <div style="display: flex; gap: 4px;">
                       <span class="badge-tag">{{ getInputTipo(k) }}</span>
                       <span class="badge-tag">{{ getInputObrigatorio(k) ? 'Obrigatório' : 'Opcional' }}</span>
@@ -428,7 +430,102 @@
     </div>
 
     <div class="card" style="margin-top: 24px;">
-      <div class="card-header"><span class="card-title">Especificação Formal da Versão (Auditoria)</span></div>
+      <div class="card-header">
+        <span class="card-title">Comparador de Impacto entre Versões (Shadow Run Pedagógico)</span>
+        <button class="btn-primary btn-sm" (click)="executarShadowRun()">Comparar em Turma (10 alunos)</button>
+      </div>
+      <div style="font-size: 13px; color: var(--text-muted);">
+        Compare a versão base contra outra versão ou contra a expressão em edição no Studio para medir quantos alunos subiriam, cairiam ou mudariam de situação.
+      </div>
+      <div class="target-controls">
+        <div class="form-group" style="min-width: 170px;">
+          <label>Versão Base</label>
+          <select [ngModel]="shadowBaseVersion()" (ngModelChange)="shadowBaseVersion.set($event)">
+            @for (v of versions(); track v.version) {
+              <option [value]="v.version">v{{ v.version }} ({{ v.status }})</option>
+            }
+          </select>
+        </div>
+        <div class="form-group" style="min-width: 210px;">
+          <label>Versão Candidata</label>
+          <select [ngModel]="shadowCandidateVersion()" (ngModelChange)="shadowCandidateVersion.set($event)">
+            <option value="__EDITOR__">Expressão atual do Editor</option>
+            @for (v of versions(); track v.version) {
+              <option [value]="v.version">v{{ v.version }} ({{ v.status }})</option>
+            }
+          </select>
+        </div>
+        <div class="form-group" style="width: 120px;">
+          <label>Nota de Corte</label>
+          <input type="number" step="0.1" [ngModel]="shadowPassingGrade()" (ngModelChange)="shadowPassingGrade.set($event)">
+        </div>
+      </div>
+
+      @if (shadowReport()) {
+        <div class="shadow-kpis">
+          <div class="shadow-kpi">
+            <span class="kpi-label">Subiram de Nota</span>
+            <span class="kpi-val" style="color: var(--success);">{{ shadowReport()!.subiram }}</span>
+          </div>
+          <div class="shadow-kpi">
+            <span class="kpi-label">Caíram de Nota</span>
+            <span class="kpi-val" style="color: var(--error);">{{ shadowReport()!.cairam }}</span>
+          </div>
+          <div class="shadow-kpi">
+            <span class="kpi-label">Mantiveram</span>
+            <span class="kpi-val">{{ shadowReport()!.mantiveram }}</span>
+          </div>
+          <div class="shadow-kpi">
+            <span class="kpi-label">Mudaram Situação</span>
+            <span class="kpi-val" style="color: var(--warning);">{{ shadowReport()!.mudaramSituacao }}</span>
+          </div>
+        </div>
+
+        <table>
+          <thead>
+            <tr>
+              <th>Aluno Simulado</th>
+              <th>Entradas</th>
+              <th>Nota Base</th>
+              <th>Nota Candidata</th>
+              <th>Delta</th>
+              <th>Situação</th>
+            </tr>
+          </thead>
+          <tbody>
+            @for (r of shadowReport()!.rows; track r.aluno) {
+              <tr>
+                <td><strong>{{ r.aluno }}</strong></td>
+                <td><code>{{ r.inputs | json }}</code></td>
+                <td>{{ r.notaBase !== null ? r.notaBase : '—' }}</td>
+                <td><strong>{{ r.notaCandidata !== null ? r.notaCandidata : '—' }}</strong></td>
+                <td [style.color]="r.delta && r.delta > 0 ? 'var(--success)' : (r.delta && r.delta < 0 ? 'var(--error)' : 'var(--text-dim)')">
+                  <strong>{{ r.delta !== null ? (r.delta > 0 ? '+' + r.delta : r.delta) : '—' }}</strong>
+                </td>
+                <td>
+                  @if (r.mudouSituacao) {
+                    <span class="badge-tag" style="color: var(--warning); border-color: var(--warning);">
+                      {{ r.situacaoBase }} &rarr; {{ r.situacaoCandidata }}
+                    </span>
+                  } @else {
+                    <span class="badge-tag">{{ r.situacaoCandidata }}</span>
+                  }
+                </td>
+              </tr>
+            }
+          </tbody>
+        </table>
+      }
+    </div>
+
+    <div class="card" style="margin-top: 24px;">
+      <div class="card-header">
+        <span class="card-title">Especificação Formal da Versão (Auditoria)</span>
+        <div style="display: flex; gap: 8px;">
+          <button class="btn-secondary btn-sm" (click)="exportarAtaMarkdown()">Exportar Ata (.md)</button>
+          <button class="btn-secondary btn-sm" (click)="exportarAtaJson()">Exportar Ficha (.json)</button>
+        </div>
+      </div>
       <div class="diff-view">{{ historyDslSpec() }}</div>
     </div>
   }
@@ -827,4 +924,14 @@ FIM</pre>
       </div>
     </div>
   </div>
+</div>
+
+<!-- Toast Notifications -->
+<div class="toast-container">
+  @for (t of toasts(); track t.id) {
+    <div class="toast-item" [ngClass]="'toast-' + t.tipo" (click)="fecharToast(t.id)">
+      <span>{{ t.mensagem }}</span>
+      <span style="opacity: 0.7; font-weight: 700;">&times;</span>
+    </div>
+  }
 </div>

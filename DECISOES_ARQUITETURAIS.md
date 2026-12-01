@@ -485,3 +485,27 @@ Para tornar a DSL consistente e amigável a operadores não técnicos (coordena�
    * Renomeada `FuncaoCoalesce` para `FuncaoSeVazio`, com `nome()` retornando `"se_vazio"` e sem aliases legados, registrada no `CatalogoDeFuncoes`.
 2. **Paridade JS & Formula Studio:**
    * Atualizados `validador.js`, `DemoDataInitializer`, testes automatizados, workflows de CI, READMEs e o Formula Studio Angular 20 (`docs/`).
+
+---
+
+### ADR 024: Swagger UI, Contratos de Repositório com Spring Data JPA/H2, UX de Produto e Shadow Run Pedagógico
+
+* **Data:** 01/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Para aproximar a plataforma de uso real por equipes acadêmicas e integrações externas, foram identificadas quatro evoluções complementares:
+1. Consistência em português nos nomes/aliases da DSL (`ARRED`, `MINIMO`/`MÍNIMO`, `MAXIMO`/`MÁXIMO`).
+2. Desacoplamento da camada de persistência em interfaces de contrato com suporte imediato a H2 + Spring Data JPA e documentação interativa OpenAPI/Swagger.
+3. Melhorias de UX no Formula Studio (substituição de `alert()` por Toasts reativos, inserção de variáveis por clique no Schema e exportação de Ata de Governança).
+4. Capacidade de medir o impacto pedagógico antes de promover uma nova versão da fórmula (*Shadow Run*).
+
+#### Decisão
+1. **DSL PT-BR:** `FuncaoRound` assume `"arred"` como nome canônico (mantendo `"round"` como alias); `FuncaoMin` e `FuncaoMax` recebem aliases `"minimo"`/`"mínimo"` e `"maximo"`/`"máximo"`, com paridade no `validador.js`.
+2. **Contratos de Repositório + H2 + Swagger:**
+   * `FormulaRepository`, `FormulaVersionRepository`, `FormulaTestCaseRepository` e `FormulaExecutionRepository` foram convertidos em **interfaces de contrato**, implementadas por adaptadores JPA (`infrastructure/persistence/jpa/`) sobre **H2** (`MODE=PostgreSQL`), com console em `/h2-console`.
+   * Adicionado `springdoc-openapi-starter-webmvc-ui` expondo Swagger UI em `/swagger-ui.html`.
+3. **UX & Governança no Angular 20:**
+   * Implementado sistema de Toasts com Signals, clique-para-inserir nas variáveis do Schema e exportação de Ata de Governança em Markdown (`.md`) e JSON (`.json`).
+4. **Shadow Run Pedagógico:**
+   * Adicionado comparador de impacto entre Versão Base e Versão Candidata (ou expressão do editor) sobre turma sintética de 10 perfis, exibindo KPIs de alunos que subiram, caíram ou mudaram de situação (Aprovado/Reprovado).

@@ -49,6 +49,32 @@ interface OfflineStore {
   tests: Record<string, FormulaTestCase[]>;
 }
 
+interface ToastItem {
+  id: number;
+  mensagem: string;
+  tipo: 'success' | 'error' | 'info' | 'warning';
+}
+
+interface ShadowRunRow {
+  aluno: string;
+  inputs: Record<string, number>;
+  notaBase: number | null;
+  notaCandidata: number | null;
+  delta: number | null;
+  mudouSituacao: boolean;
+  situacaoBase: string;
+  situacaoCandidata: string;
+}
+
+interface ShadowRunSummary {
+  total: number;
+  subiram: number;
+  cairam: number;
+  mantiveram: number;
+  mudaramSituacao: number;
+  rows: ShadowRunRow[];
+}
+
 @Component({
   selector: 'app-root',
   standalone: true,
@@ -97,6 +123,16 @@ export class AppComponent implements OnInit {
   readonly targetVariable = signal<string>('');
   readonly targetGrade = signal<number>(6.0);
   readonly targetResult = signal<ResultadoMeta | null>(null);
+
+  // Toasts (Notificações modernas sem alert)
+  readonly toasts = signal<ToastItem[]>([]);
+  private nextToastId = 1;
+
+  // Comparador de Impacto entre Versões (Shadow Run Pedagógico)
+  readonly shadowBaseVersion = signal<string>('');
+  readonly shadowCandidateVersion = signal<string>('__EDITOR__');
+  readonly shadowPassingGrade = signal<number>(6.0);
+  readonly shadowReport = signal<ShadowRunSummary | null>(null);
 
   // Navegação
   readonly activeTab = signal<'studio' | 'testes' | 'simulador' | 'historico' | 'guia'>('studio');
@@ -459,6 +495,8 @@ ${inputsLines}
     this.simResultMeta.set('Aguardando simulação');
     this.targetVariable.set(keys.length > 0 ? keys[keys.length - 1] : '');
     this.targetResult.set(null);
+    this.shadowBaseVersion.set(v.version);
+    this.shadowReport.set(null);
 
     this.carregarTestes();
     if (keys.length > 0) {
@@ -656,16 +694,16 @@ ${inputsLines}
     if (this.apiOnline()) {
       this.formulaService.updateVersion(f.code, v.version, payload).subscribe({
         next: () => {
-          alert('Versão atualizada com sucesso no backend Spring Boot!');
+          this.mostrarToast('Versão atualizada com sucesso no backend Spring Boot!', 'success');
           this.carregarVersoes(f.code);
         },
-        error: (err) => alert('Erro ao salvar: ' + (err.error?.error || err.message))
+        error: (err) => this.mostrarToast('Erro ao salvar: ' + (err.error?.error || err.message), 'error')
       });
     } else {
       this.versions.update(list => list.map(item => item.version === v.version ? versaoAtualizada : item));
       this.sincronizarVersaoOffline(f.code, versaoAtualizada);
       this.simularCalculo();
-      alert('Versão salva localmente no navegador (localStorage)!');
+      this.mostrarToast('Versão salva localmente no navegador (localStorage)!', 'success');
     }
   }
 
@@ -698,8 +736,14 @@ ${inputsLines}
 
     if (this.apiOnline()) {
       this.formulaService.runTests(f.code, v.version).subscribe({
-        next: (report) => this.testReport.set(report),
-        error: (err) => alert('Erro ao rodar testes: ' + err.message)
+        next: (report) => {
+          this.testReport.set(report);
+          this.mostrarToast(
+            report.todosPassaram ? `Quality Gate aprovado (${report.sucessos}/${report.total})!` : `Quality Gate com ${report.falhas} falha(s).`,
+            report.todosPassaram ? 'success' : 'warning'
+          );
+        },
+        error: (err) => this.mostrarToast('Erro ao rodar testes: ' + err.message, 'error')
       });
       return;
     }
@@ -769,25 +813,25 @@ ${inputsLines}
     if (this.apiOnline()) {
       this.formulaService.publishVersion(f.code, v.version).subscribe({
         next: () => {
-          alert('Versão publicada com sucesso!');
+          this.mostrarToast(`Versão v${v.version} publicada com sucesso!`, 'success');
           this.carregarVersoes(f.code);
         },
-        error: (err) => alert('Quality Gate rejeitado: ' + (err.error?.error || err.message))
+        error: (err) => this.mostrarToast('Quality Gate rejeitado: ' + (err.error?.error || err.message), 'error')
       });
     } else {
       // Executa Quality Gate local antes de permitir publicação
       if (!this.syntaxValid() || !this.contractValid()) {
-        alert('Quality Gate rejeitado: corrija a sintaxe e o contrato de variáveis antes de publicar.');
+        this.mostrarToast('Quality Gate rejeitado: corrija a sintaxe e o contrato de variáveis.', 'error');
         return;
       }
       this.rodarTestes();
       const rep = this.testReport();
       if (!rep || rep.total === 0) {
-        alert('Quality Gate rejeitado: cadastre ao menos 1 caso de teste antes de publicar.');
+        this.mostrarToast('Quality Gate rejeitado: cadastre ao menos 1 caso de teste.', 'warning');
         return;
       }
       if (!rep.todosPassaram) {
-        alert(`Quality Gate rejeitado: ${rep.falhas} teste(s) falharam. Todos devem passar.`);
+        this.mostrarToast(`Quality Gate rejeitado: ${rep.falhas} teste(s) falharam.`, 'error');
         return;
       }
       const publicada: FormulaVersion = {
@@ -800,7 +844,7 @@ ${inputsLines}
       };
       this.versions.update(list => list.map(item => item.version === v.version ? publicada : item));
       this.sincronizarVersaoOffline(f.code, publicada);
-      alert('Versão aprovada no Quality Gate e marcada como PUBLISHED localmente!');
+      this.mostrarToast(`Versão v${v.version} aprovada e marcada como PUBLISHED!`, 'success');
     }
   }
 
@@ -932,7 +976,151 @@ ${inputsLines}
   carregarReceita(expr: string): void {
     this.aoMudarExpressao(expr);
     this.activeTab.set('studio');
-    alert('Expressão carregada no Editor DSL com sucesso!');
+    this.mostrarToast('Receita carregada no Editor DSL!', 'info');
+  }
+
+  // Toast Notifications (Signals)
+  mostrarToast(mensagem: string, tipo: 'success' | 'error' | 'info' | 'warning' = 'info'): void {
+    const id = this.nextToastId++;
+    this.toasts.update(list => [...list, { id, mensagem, tipo }]);
+    setTimeout(() => this.fecharToast(id), 4000);
+  }
+
+  fecharToast(id: number): void {
+    this.toasts.update(list => list.filter(t => t.id !== id));
+  }
+
+  // Clique-para-inserir variável do Schema no Editor
+  inserirVariavelNoEditor(nome: string): void {
+    this.inserirFuncao(nome);
+    this.mostrarToast(`Variável '${nome}' inserida no editor.`, 'info');
+  }
+
+  // Exportar Ata / Ficha de Governança (Markdown e JSON)
+  exportarAtaMarkdown(): void {
+    const f = this.currentFormula();
+    const v = this.currentVersion();
+    if (!f || !v) return;
+    const conteudo = `# Ata de Governança — ${f.name} (${f.code})\n\n` +
+      `- **Versão:** v${v.version}\n` +
+      `- **Status:** ${v.status}\n` +
+      `- **Categoria:** ${f.category}\n` +
+      `- **Criada em:** ${v.createdAt || 'N/A'}\n` +
+      `- **Publicada em:** ${v.publishedAt || 'Não publicada'}\n` +
+      `- **Publicada por:** ${v.publishedBy || 'N/A'}\n` +
+      `- **Arredondamento:** ${this.roundPrecision()} casa(s), modo \`${this.roundMode()}\`\n\n` +
+      `## Especificação Formal\n\n\`\`\`text\n${this.historyDslSpec().trim()}\n\`\`\`\n\n` +
+      `## Quality Gate (Casos de Teste: ${this.testCases().length})\n\n` +
+      this.testCases().map(t => `- **${t.description}**: entradas \`${JSON.stringify(t.inputs)}\` → esperado **${t.expectedOutput}**`).join('\n') +
+      `\n`;
+    this.baixarArquivo(`${f.code}_v${v.version}_ata.md`, conteudo, 'text/markdown;charset=utf-8');
+    this.mostrarToast('Ata de Governança (Markdown) exportada!', 'success');
+  }
+
+  exportarAtaJson(): void {
+    const f = this.currentFormula();
+    const v = this.currentVersion();
+    if (!f || !v) return;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      formula: f,
+      version: { ...v, expression: this.expression(), roundingPolicy: { precision: Number(this.roundPrecision()), mode: this.roundMode() } },
+      testCases: this.testCases(),
+      lastQualityGateReport: this.testReport()
+    };
+    this.baixarArquivo(`${f.code}_v${v.version}_ficha.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+    this.mostrarToast('Ficha de Governança (JSON) exportada!', 'success');
+  }
+
+  private baixarArquivo(filename: string, content: string, mimeType: string): void {
+    const blob = new Blob([content], { type: mimeType });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  // Comparador de Impacto entre Versões (Shadow Run Pedagógico)
+  executarShadowRun(): void {
+    const avaliador = window.avaliarFormula;
+    if (typeof avaliador !== 'function') {
+      this.mostrarToast('Motor de avaliação indisponível.', 'error');
+      return;
+    }
+
+    const baseVer = this.versions().find(item => item.version === this.shadowBaseVersion()) || this.currentVersion();
+    if (!baseVer) return;
+
+    const candKey = this.shadowCandidateVersion();
+    const candExpr = candKey === '__EDITOR__'
+      ? (this.expression() || '').trim()
+      : (this.versions().find(item => item.version === candKey)?.expression || '').trim();
+
+    if (!baseVer.expression || !candExpr) {
+      this.mostrarToast('Selecione uma versão base e uma candidata válidas.', 'warning');
+      return;
+    }
+
+    const keys = this.schemaKeys();
+    const perfis = [
+      { aluno: 'Ana Silva (Alto desempenho)', fator: 0.92, rec: 0.9 },
+      { aluno: 'Bruno Costa (Bom)', fator: 0.78, rec: 0.8 },
+      { aluno: 'Carla Souza (No limite)', fator: 0.60, rec: 0.65 },
+      { aluno: 'Diego Lima (Quase lá)', fator: 0.56, rec: 0.72 },
+      { aluno: 'Eduarda Melo (Recuperação forte)', fator: 0.42, rec: 0.85 },
+      { aluno: 'Felipe Rocha (Recuperação média)', fator: 0.45, rec: 0.65 },
+      { aluno: 'Gabriela Dias (Recuperação fraca)', fator: 0.35, rec: 0.45 },
+      { aluno: 'Henrique Alves (Baixo)', fator: 0.25, rec: 0.30 },
+      { aluno: 'Isabela Nunes (Assimetria)', fator: 0.85, rec: 0.40 },
+      { aluno: 'João Pedro (Nota máxima)', fator: 1.0, rec: 1.0 }
+    ];
+
+    const corte = Number(this.shadowPassingGrade());
+    const rpBase = baseVer.roundingPolicy || { precision: 1, mode: 'HALF_UP' };
+    const rpCand = candKey === '__EDITOR__'
+      ? { precision: Number(this.roundPrecision()), mode: this.roundMode() }
+      : (this.versions().find(item => item.version === candKey)?.roundingPolicy || rpBase);
+
+    const rows: ShadowRunRow[] = perfis.map((p, idx) => {
+      const inputs: Record<string, number> = {};
+      keys.forEach((k, kIdx) => {
+        const min = this.getInputMin(k);
+        const max = this.getInputMax(k);
+        const isRec = k.toUpperCase().includes('REC') || k.toUpperCase().includes('SUB');
+        const variacao = ((idx + kIdx) % 3 === 0 ? -0.05 : ((idx + kIdx) % 3 === 1 ? 0.05 : 0));
+        const f = Math.max(0, Math.min(1, (isRec ? p.rec : p.fator) + variacao));
+        inputs[k] = Number((min + (max - min) * f).toFixed(1));
+      });
+
+      const rBase = avaliador(baseVer.expression, inputs, rpBase);
+      const rCand = avaliador(candExpr, inputs, rpCand);
+      const notaBase = rBase.ok && rBase.resultado !== undefined ? rBase.resultado : null;
+      const notaCandidata = rCand.ok && rCand.resultado !== undefined ? rCand.resultado : null;
+      const delta = notaBase !== null && notaCandidata !== null ? Number((notaCandidata - notaBase).toFixed(2)) : null;
+      const sitBase = notaBase !== null ? (notaBase >= corte ? 'Aprovado' : 'Reprovado') : 'Erro';
+      const sitCand = notaCandidata !== null ? (notaCandidata >= corte ? 'Aprovado' : 'Reprovado') : 'Erro';
+
+      return {
+        aluno: p.aluno,
+        inputs,
+        notaBase,
+        notaCandidata,
+        delta,
+        mudouSituacao: sitBase !== sitCand,
+        situacaoBase: sitBase,
+        situacaoCandidata: sitCand
+      };
+    });
+
+    const subiram = rows.filter(r => r.delta !== null && r.delta > 0).length;
+    const cairam = rows.filter(r => r.delta !== null && r.delta < 0).length;
+    const mantiveram = rows.filter(r => r.delta !== null && r.delta === 0).length;
+    const mudaramSituacao = rows.filter(r => r.mudouSituacao).length;
+
+    this.shadowReport.set({ total: rows.length, subiram, cairam, mantiveram, mudaramSituacao, rows });
+    this.mostrarToast(`Comparação concluída em ${rows.length} alunos simulados.`, 'success');
   }
 
   // Modais Submissões
