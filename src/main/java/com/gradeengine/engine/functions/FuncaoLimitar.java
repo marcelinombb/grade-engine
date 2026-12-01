@@ -16,7 +16,7 @@ import java.util.List;
  * <p><b>Comportamento:</b> retorna {@code min} se {@code valor < min}, {@code max} se
  * {@code valor > max}, ou o próprio {@code valor} caso esteja dentro da faixa {@code [min, max]}.</p>
  *
- * <p><b>Exemplo:</b> {@code LIMITAR(MEDIA(P1, P2) + COALESCE(BONUS, 0), 0, 10)} garante teto 10.</p>
+ * <p><b>Exemplo:</b> {@code LIMITAR(MEDIA(P1, P2) + SE_VAZIO(BONUS, 0), 0, 10)} garante teto 10.</p>
  */
 public final class FuncaoLimitar implements Funcao {
 

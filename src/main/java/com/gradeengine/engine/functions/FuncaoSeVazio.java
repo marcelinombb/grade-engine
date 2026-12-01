@@ -1,42 +1,28 @@
 package com.gradeengine.engine.functions;
 
-import com.gradeengine.api.*;
-import com.gradeengine.engine.ast.*;
-import com.gradeengine.engine.interpreter.*;
-import com.gradeengine.engine.io.*;
-import com.gradeengine.engine.lexer.*;
-import com.gradeengine.engine.parser.*;
-import com.gradeengine.engine.validator.*;
-import com.gradeengine.formula.application.*;
-import com.gradeengine.formula.config.*;
-import com.gradeengine.formula.domain.*;
-import com.gradeengine.formula.infrastructure.persistence.*;
-
+import com.gradeengine.engine.ast.Expr;
+import com.gradeengine.engine.interpreter.ContextoDeCalculo;
+import com.gradeengine.engine.interpreter.ErroDeCalculo;
 
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
 /**
- * Função DSL {@code COALESCE(valor, valor_padrao)} para tratamento seguro de notas ausentes.
+ * Função DSL {@code SE_VAZIO(valor, valor_padrao)} para tratamento seguro de notas ausentes.
  *
- * <p><b>Aliases:</b> {@code PADRAO}.</p>
- * <p><b>Sintaxe:</b> exige exatamente 2 argumentos: a expressão/variável principal e o valor alternativo.</p>
- * <p><b>Comportamento:</b> tenta avaliar o primeiro argumento; caso a variável não tenha sido informada
- * no {@link ContextoDeCalculo}, retorna o segundo argumento sem interromper o cálculo.</p>
+ * <p><b>Sintaxe:</b> exige exatamente 2 argumentos: a variável/expressão principal e o valor alternativo.</p>
+ * <p><b>Comportamento:</b> verifica se a variável informada no primeiro argumento existe no
+ * {@link ContextoDeCalculo}; caso esteja ausente ou vazia, avalia e retorna o segundo argumento
+ * sem interromper o cálculo.</p>
  *
- * <p><b>Exemplo:</b> {@code COALESCE(REC, 0)} assume {@code 0} quando o aluno não realizou recuperação.</p>
+ * <p><b>Exemplo:</b> {@code SE_VAZIO(REC, 0)} assume {@code 0} quando o aluno não realizou recuperação.</p>
  */
-public final class FuncaoCoalesce implements Funcao {
+public final class FuncaoSeVazio implements Funcao {
 
     @Override
     public String nome() {
-        return "coalesce";
-    }
-
-    @Override
-    public List<String> aliases() {
-        return List.of("padrao", "se_vazio");
+        return "se_vazio";
     }
 
     @Override

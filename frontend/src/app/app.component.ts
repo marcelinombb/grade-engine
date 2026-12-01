@@ -324,7 +324,7 @@ ${inputsLines}
             id: 'demo_v1_media_anual',
             formulaCode: 'MEDIA_ANUAL',
             version: '1.0',
-            expression: 'SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))',
+            expression: 'SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))',
             inputsSchema: {
               N1: { nome: 'N1', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota do 1º Semestre' },
               N2: { nome: 'N2', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota do 2º Semestre' },

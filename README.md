@@ -67,8 +67,8 @@ node validador.js
 | **Aritméticos** | `+`, `-`, `*`, `/`, `( )` | `(P1 * 2 + P2 * 3) / 5` |
 | **Comparadores** | `>`, `<`, `>=`, `<=`, `=`, `!` | `MEDIA(N1, N2) >= 6` |
 | **Condicional** | `SE(cond, v, f)` *(alias: `IF`)* | `SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), REC)` |
-| **Agregação** | `MEDIA(...)`, `MIN(...)`, `MAX(...)` | `MAX(P1, COALESCE(SUB, 0))` |
-| **Nulos** | `COALESCE(val, padrao)` *(alias: `PADRAO`)* | `COALESCE(REC, 0)` |
+| **Agregação** | `MEDIA(...)`, `MIN(...)`, `MAX(...)` | `MAX(P1, SE_VAZIO(SUB, 0))` |
+| **Nulos** | `SE_VAZIO(val, padrao)` | `SE_VAZIO(REC, 0)` |
 | **Arredondamento** | `ARRED(val, casas)` *(alias: `ROUND`)* | `ARRED((P1 * 2 + P2 * 3 + TRAB) / 6, 2)` |
 
 ---

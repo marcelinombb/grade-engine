@@ -469,3 +469,19 @@ Os operadores finais da plataforma (coordenação pedagógica e secretaria escol
    * Adicionado alias `SE_VAZIO(...)` em `FuncaoCoalesce` para maior naturalidade em português.
 3. **Paridade Total com `validador.js` e Formula Studio:**
    * Espelhado integralmente no `validador.js` (corrigindo também o avanço de cursor em `=`/`!`) e documentado no Guia de Fórmulas e chips do editor Angular 20.
+
+---
+
+### ADR 023: Padronização da Função de Valor Ausente para `SE_VAZIO` (`FuncaoSeVazio`)
+
+* **Data:** 01/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Para tornar a DSL consistente e amigável a operadores não técnicos (coordenação pedagógica e secretaria), decidiu-se remover o jargão SQL `COALESCE` e o alias intermediário `PADRAO`, padronizando a função de tratamento de notas ausentes exclusivamente como `SE_VAZIO`.
+
+#### Decisão
+1. **Motor Java (`com.gradeengine.engine.functions`):**
+   * Renomeada `FuncaoCoalesce` para `FuncaoSeVazio`, com `nome()` retornando `"se_vazio"` e sem aliases legados, registrada no `CatalogoDeFuncoes`.
+2. **Paridade JS & Formula Studio:**
+   * Atualizados `validador.js`, `DemoDataInitializer`, testes automatizados, workflows de CI, READMEs e o Formula Studio Angular 20 (`docs/`).

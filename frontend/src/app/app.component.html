@@ -533,18 +533,18 @@
             </div>
             <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Retorna respectivamente o menor ou o maior valor entre os termos.</div>
             <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
-              Exemplo: <code>MAX(PROVA_REGULAR, COALESCE(SUBSTITUTIVA, 0))</code>
+              Exemplo: <code>MAX(PROVA_REGULAR, SE_VAZIO(SUBSTITUTIVA, 0))</code>
             </div>
           </div>
 
           <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">COALESCE(valor, valor_padrao)</span>
-              <span class="badge-tag">Alias: PADRAO(...)</span>
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">SE_VAZIO(valor, valor_padrao)</span>
+              <span class="badge-tag">2 argumentos obrigatórios</span>
             </div>
             <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Tratamento seguro contra valores ausentes ou nulos.</div>
             <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
-              Exemplo: <code>COALESCE(REC, 0)</code> &rarr; se o aluno não fez recuperação, assume 0
+              Exemplo: <code>SE_VAZIO(REC, 0)</code> &rarr; se o aluno não fez recuperação, assume 0
             </div>
           </div>
 
@@ -577,7 +577,7 @@
             </div>
             <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Garante que o resultado nunca fique abaixo do piso ou acima do teto (ex: evitar nota &gt; 10 após bônus).</div>
             <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
-              Exemplo: <code>LIMITAR(MEDIA(P1, P2) + COALESCE(BONUS, 0), 0, 10)</code>
+              Exemplo: <code>LIMITAR(MEDIA(P1, P2) + SE_VAZIO(BONUS, 0), 0, 10)</code>
             </div>
           </div>
 
@@ -603,12 +603,12 @@
           <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <strong>1. Fechamento Anual com Prova de Recuperação</strong>
-              <button class="btn-secondary btn-sm" (click)="carregarReceita('SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))')">Carregar no Editor</button>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))')">Carregar no Editor</button>
             </div>
             <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
               Aprovado se a média semestral for &gt;= 6.0; senão calcula média com a recuperação.
             </div>
-            <code>SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))</code>
+            <code>SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))</code>
           </div>
 
           <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
@@ -636,12 +636,12 @@
           <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <strong>4. Prova Substitutiva que só conta se melhorar</strong>
-              <button class="btn-secondary btn-sm" (click)="carregarReceita('MEDIA(P1, MAX(P2, COALESCE(SUB, 0)))')">Carregar no Editor</button>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('MEDIA(P1, MAX(P2, SE_VAZIO(SUB, 0)))')">Carregar no Editor</button>
             </div>
             <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
               A nota P2 é substituída por SUB apenas se SUB for superior a P2.
             </div>
-            <code>MEDIA(P1, MAX(P2, COALESCE(SUB, 0)))</code>
+            <code>MEDIA(P1, MAX(P2, SE_VAZIO(SUB, 0)))</code>
           </div>
 
           <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
@@ -658,12 +658,12 @@
           <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <strong>6. Média das 2 Maiores Notas + Bônus Limitado a 10</strong>
-              <button class="btn-secondary btn-sm" (click)="carregarReceita('LIMITAR(MEDIA_MAIORES(2, P1, P2, P3) + COALESCE(BONUS, 0), 0, 10)')">Carregar no Editor</button>
+              <button class="btn-secondary btn-sm" (click)="carregarReceita('LIMITAR(MEDIA_MAIORES(2, P1, P2, P3) + SE_VAZIO(BONUS, 0), 0, 10)')">Carregar no Editor</button>
             </div>
             <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
               Descarta a menor entre 3 provas, soma pontos extras opcionais e limita o teto em 10.0.
             </div>
-            <code>LIMITAR(MEDIA_MAIORES(2, P1, P2, P3) + COALESCE(BONUS, 0), 0, 10)</code>
+            <code>LIMITAR(MEDIA_MAIORES(2, P1, P2, P3) + SE_VAZIO(BONUS, 0), 0, 10)</code>
           </div>
 
           <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">

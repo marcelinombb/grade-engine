@@ -65,7 +65,7 @@ public class FormulaPlatformIntegrationTest {
         String payloadVersao = """
             {
               "version": "1.0",
-              "expression": "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), COALESCE(REC, 0))",
+              "expression": "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), SE_VAZIO(REC, 0))",
               "inputs_schema": {
                 "N1": { "type": "DECIMAL", "min": 0.0, "max": 10.0, "required": true },
                 "N2": { "type": "DECIMAL", "min": 0.0, "max": 10.0, "required": true },

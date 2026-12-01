@@ -176,7 +176,7 @@ public class GradeEngineTest {
     @Test
     void extrairVariaveisRetornaConjuntoCorreto() throws ErroDoMotor {
         GradeEngine engine = new GradeEngine();
-        var vars = engine.extrairVariaveis("SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), COALESCE(REC, 0))");
+        var vars = engine.extrairVariaveis("SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), SE_VAZIO(REC, 0))");
         assertEquals(java.util.Set.of("N1", "N2", "REC"), vars);
     }
 
@@ -221,7 +221,7 @@ public class GradeEngineTest {
     }
 
     @Test
-    void avaliaCoalesceTratandoVariavelAusente() throws ErroDoMotor {
+    void avaliaSeVazioTratandoVariavelAusente() throws ErroDoMotor {
         GradeEngine engine = new GradeEngine();
         ContextoDeCalculo contexto = new ContextoDeCalculo();
         contexto.adicionar("N1", 4.0);
@@ -229,7 +229,7 @@ public class GradeEngineTest {
         // REC não fornecida
 
         java.math.BigDecimal resultado = engine.avaliarDecimal(
-            "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), COALESCE(REC, 0))",
+            "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), SE_VAZIO(REC, 0))",
             contexto
         );
         assertEquals(new java.math.BigDecimal("0.0"), resultado);

@@ -14,7 +14,7 @@ src/main/java/com/gradeengine/
 │   ├── ast/            # Nós da Árvore Sintática Abstrata
 │   ├── validator/      # Validação sintática e extração de variáveis
 │   ├── interpreter/    # GradeEngine, AvaliadorDecimal (BigDecimal), PoliticaArredondamento
-│   ├── functions/      # Catálogo OCP (MEDIA, SE, MIN, MAX, COALESCE/PADRAO, ROUND/ARRED)
+│   ├── functions/      # Catálogo OCP (MEDIA, SE, MIN, MAX, SE_VAZIO, ROUND/ARRED, SOMA, LIMITAR, MEDIA_MAIORES)
 │   └── io/             # Leitores CSV/JSON e avaliação em lote
 ├── formula/
 │   ├── domain/         # Formula, FormulaVersion, DefinicaoInput, FormulaTestCase, FormulaExecution
@@ -72,7 +72,7 @@ Ao iniciar, a aplicação carrega automaticamente duas fórmulas de demonstraç�
 curl -X POST http://localhost:8080/api/v1/formulas/MEDIA_ANUAL/versions/1.0/simulate \
   -H "Content-Type: application/json" \
   -d '{
-    "expression": "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), COALESCE(REC, 0))",
+    "expression": "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), SE_VAZIO(REC, 0))",
     "inputs": { "N1": 4.0, "N2": 5.0, "REC": 7.5 },
     "rounding_policy": { "precision": 1, "mode": "HALF_UP" }
   }'

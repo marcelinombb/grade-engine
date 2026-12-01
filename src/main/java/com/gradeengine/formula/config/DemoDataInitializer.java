@@ -64,7 +64,7 @@ public class DemoDataInitializer implements CommandLineRunner {
         FormulaVersion v1 = lifecycleService.criarVersao(
             f1.code(),
             "1.0",
-            "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))",
+            "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))",
             schema1,
             pol1
         );

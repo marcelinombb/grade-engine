@@ -666,7 +666,7 @@
             <button type="button" class="chip" onclick="inserirNoEditor('SE( >= 6, , )', 3)">SE(cond, a, b)</button>
             <button type="button" class="chip" onclick="inserirNoEditor('MIN()', 4)">MIN()</button>
             <button type="button" class="chip" onclick="inserirNoEditor('MAX()', 4)">MAX()</button>
-            <button type="button" class="chip" onclick="inserirNoEditor('COALESCE(, 0)', 9)">COALESCE(val, padrao)</button>
+            <button type="button" class="chip" onclick="inserirNoEditor('SE_VAZIO(, 0)', 9)">SE_VAZIO(val, padrao)</button>
             <button type="button" class="chip" onclick="inserirNoEditor('ARRED(, 1)', 6)">ARRED(val, casas)</button>
           </div>
 
@@ -886,20 +886,20 @@
               Retorna respectivamente o menor ou o maior valor entre os argumentos passados.
             </div>
             <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px; color: var(--text);">
-              Exemplo: <code>MAX(PROVA_REGULAR, COALESCE(SUBSTITUTIVA, 0))</code>
+              Exemplo: <code>MAX(PROVA_REGULAR, SE_VAZIO(SUBSTITUTIVA, 0))</code>
             </div>
           </div>
 
           <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
             <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
-              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">COALESCE(valor, valor_padrao)</span>
-              <span class="badge-tag">Alias: PADRAO(...)</span>
+              <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">SE_VAZIO(valor, valor_padrao)</span>
+              <span class="badge-tag">2 argumentos obrigatórios</span>
             </div>
             <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">
               Proteção contra valores ausentes ou nulos. Se a variável não estiver presente no contexto do aluno, assume o <code>valor_padrao</code>.
             </div>
             <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px; color: var(--text);">
-              Exemplo: <code>COALESCE(REC, 0)</code> &nbsp;&rarr;&nbsp; se REC for ausente, usa 0
+              Exemplo: <code>SE_VAZIO(REC, 0)</code> &nbsp;&rarr;&nbsp; se REC for ausente, usa 0
             </div>
           </div>
 
@@ -929,12 +929,12 @@
           <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <strong>1. Fechamento Anual com Prova de Recuperação</strong>
-              <button class="btn-secondary btn-sm" onclick="aplicarReceita('SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))')">Carregar no Editor</button>
+              <button class="btn-secondary btn-sm" onclick="aplicarReceita('SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))')">Carregar no Editor</button>
             </div>
             <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
               O aluno é aprovado se a média for &gt;= 6.0. Se for menor, calcula a média entre a nota semestral e a recuperação.
             </div>
-            <code>SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))</code>
+            <code>SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))</code>
           </div>
 
           <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
@@ -962,12 +962,12 @@
           <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
               <strong>4. Prova Substitutiva que só conta se melhorar</strong>
-              <button class="btn-secondary btn-sm" onclick="aplicarReceita('MEDIA(P1, MAX(P2, COALESCE(SUB, 0)))')">Carregar no Editor</button>
+              <button class="btn-secondary btn-sm" onclick="aplicarReceita('MEDIA(P1, MAX(P2, SE_VAZIO(SUB, 0)))')">Carregar no Editor</button>
             </div>
             <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
               A nota da prova P2 é substituída pela SUB apenas se SUB for superior a P2.
             </div>
-            <code>MEDIA(P1, MAX(P2, COALESCE(SUB, 0)))</code>
+            <code>MEDIA(P1, MAX(P2, SE_VAZIO(SUB, 0)))</code>
           </div>
 
         </div>
@@ -1182,7 +1182,7 @@
           id: "v-demo",
           formulaCode: formulaCode,
           version: "1.0",
-          expression: "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))",
+          expression: "SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))",
           inputsSchema: {
             N1: { name: "N1", type: "DECIMAL", min: 0.0, max: 10.0, required: true, description: "1º Semestre" },
             N2: { name: "N2", type: "DECIMAL", min: 0.0, max: 10.0, required: true, description: "2º Semestre" },

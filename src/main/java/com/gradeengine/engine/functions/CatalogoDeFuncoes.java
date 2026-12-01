@@ -44,7 +44,7 @@ public final class CatalogoDeFuncoes {
         registrar(new FuncaoSe());
         registrar(new FuncaoMin());
         registrar(new FuncaoMax());
-        registrar(new FuncaoCoalesce());
+        registrar(new FuncaoSeVazio());
         registrar(new FuncaoRound());
         registrar(new FuncaoSoma());
         registrar(new FuncaoLimitar());

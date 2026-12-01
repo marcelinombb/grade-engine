@@ -57,9 +57,9 @@ jobs:
           node -e '
             const assert = require("assert");
             const { validarFormula, avaliarFormula } = require("./validador.js");
-            assert.strictEqual(validarFormula("SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), COALESCE(REC, 0))").valida, true);
+            assert.strictEqual(validarFormula("SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), SE_VAZIO(REC, 0))").valida, true);
             assert.strictEqual(validarFormula("ARRED((P1 * 2 + P2 * 3 + TRAB * 1) / 6, 2)").valida, true);
-            assert.strictEqual(avaliarFormula("SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), COALESCE(REC, 0)))", { N1: 4, N2: 4, REC: 8 }, { precision: 1, mode: "HALF_UP" }).resultado, 6);
+            assert.strictEqual(avaliarFormula("SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))", { N1: 4, N2: 4, REC: 8 }, { precision: 1, mode: "HALF_UP" }).resultado, 6);
             assert.strictEqual(avaliarFormula("ARRED((P1 * 2 + P2 * 3 + TRAB * 1) / 6, 2)", { P1: 7.5, P2: 8.2, TRAB: 9.0 }, { precision: 2, mode: "HALF_UP" }).resultado, 8.1);
             console.log("validador.js OK");
           '

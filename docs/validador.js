@@ -379,7 +379,7 @@
                     if (nomeNormalizado === "if" || nomeNormalizado === "se") return this.parseIf(nome);
                     if (nomeNormalizado === "media") return this.parseMedia(nome);
                     if (nomeNormalizado === "min" || nomeNormalizado === "max") return this.parseMinMax(nome);
-                    if (nomeNormalizado === "coalesce" || nomeNormalizado === "padrao" || nomeNormalizado === "se_vazio") return this.parseCoalesce(nome);
+                    if (nomeNormalizado === "se_vazio") return this.parseSeVazio(nome);
                     if (nomeNormalizado === "round" || nomeNormalizado === "arred") return this.parseRound(nome);
                     if (nomeNormalizado === "soma" || nomeNormalizado === "sum") return this.parseChamadaComAridadeMinima(nome, 1);
                     if (nomeNormalizado === "limitar" || nomeNormalizado === "clamp") return this.parseLimitar(nome);
@@ -576,7 +576,7 @@
             return this.parseChamadaComAridadeMinima(nome, 1);
         }
 
-        parseCoalesce(nome) {
+        parseSeVazio(nome) {
             const chamada = this.parseChamadaComAridadeMinima(nome, 2);
             if (chamada.args.length > 2) {
                 throw new ErroDeFormula(
@@ -853,7 +853,7 @@
                     res = Math.min(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
                 } else if (fn === "max") {
                     res = Math.max(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
-                } else if (fn === "coalesce" || fn === "padrao" || fn === "se_vazio") {
+                } else if (fn === "se_vazio") {
                     try {
                         const val = avaliarNo(node.args[0], inputs, passos);
                         if (val === null || val === undefined || Number.isNaN(val)) {
