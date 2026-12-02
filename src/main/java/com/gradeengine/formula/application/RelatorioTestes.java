@@ -16,6 +16,19 @@ public record RelatorioTestes(
         boolean passou,
         BigDecimal esperado,
         BigDecimal obtido,
+        String esperadoTexto,
+        String obtidoTexto,
         String mensagemErro
-    ) {}
+    ) {
+        public ItemResultadoTeste(
+            String testId,
+            String descricao,
+            boolean passou,
+            BigDecimal esperado,
+            BigDecimal obtido,
+            String mensagemErro
+        ) {
+            this(testId, descricao, passou, esperado, obtido, null, null, mensagemErro);
+        }
+    }
 }

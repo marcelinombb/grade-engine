@@ -4,6 +4,7 @@ import com.gradeengine.engine.interpreter.PoliticaArredondamento;
 
 import java.time.Instant;
 import java.util.Collections;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.UUID;
@@ -21,8 +22,28 @@ public record FormulaVersion(
     StatusVersao status,
     String createdAt,
     String publishedAt,
-    String publishedBy
+    String publishedBy,
+    TipoSaida outputType,
+    List<String> allowedOutputs
 ) {
+    public FormulaVersion(
+        String id,
+        String formulaCode,
+        String version,
+        String expression,
+        Map<String, DefinicaoInput> inputsSchema,
+        PoliticaArredondamento roundingPolicy,
+        StatusVersao status,
+        String createdAt,
+        String publishedAt,
+        String publishedBy
+    ) {
+        this(
+            id, formulaCode, version, expression, inputsSchema, roundingPolicy,
+            status, createdAt, publishedAt, publishedBy, TipoSaida.NUMERIC, List.of()
+        );
+    }
+
     public FormulaVersion {
         Objects.requireNonNull(formulaCode, "formulaCode não pode ser nulo");
         Objects.requireNonNull(version, "version não pode ser nula");
@@ -44,6 +65,19 @@ public record FormulaVersion(
         if (createdAt == null) {
             createdAt = Instant.now().toString();
         }
+        if (outputType == null) {
+            outputType = TipoSaida.NUMERIC;
+        }
+        if (allowedOutputs == null) {
+            allowedOutputs = List.of();
+        } else {
+            allowedOutputs = allowedOutputs.stream()
+                .filter(Objects::nonNull)
+                .map(String::trim)
+                .filter(s -> !s.isEmpty())
+                .distinct()
+                .toList();
+        }
     }
 
     public static FormulaVersion criarRascunho(
@@ -52,6 +86,18 @@ public record FormulaVersion(
         String expression,
         Map<String, DefinicaoInput> inputsSchema,
         PoliticaArredondamento roundingPolicy
+    ) {
+        return criarRascunho(formulaCode, version, expression, inputsSchema, roundingPolicy, TipoSaida.NUMERIC, List.of());
+    }
+
+    public static FormulaVersion criarRascunho(
+        String formulaCode,
+        String version,
+        String expression,
+        Map<String, DefinicaoInput> inputsSchema,
+        PoliticaArredondamento roundingPolicy,
+        TipoSaida outputType,
+        List<String> allowedOutputs
     ) {
         return new FormulaVersion(
             UUID.randomUUID().toString(),
@@ -63,7 +109,9 @@ public record FormulaVersion(
             StatusVersao.DRAFT,
             Instant.now().toString(),
             null,
-            null
+            null,
+            outputType,
+            allowedOutputs
         );
     }
 
@@ -71,6 +119,16 @@ public record FormulaVersion(
         String novaExpressao,
         Map<String, DefinicaoInput> novoSchema,
         PoliticaArredondamento novaPolitica
+    ) {
+        return atualizar(novaExpressao, novoSchema, novaPolitica, null, null);
+    }
+
+    public FormulaVersion atualizar(
+        String novaExpressao,
+        Map<String, DefinicaoInput> novoSchema,
+        PoliticaArredondamento novaPolitica,
+        TipoSaida novoOutputType,
+        List<String> novoAllowedOutputs
     ) {
         if (status.isImutavel()) {
             throw new IllegalStateException("Não é permitido editar uma versão publicada ou depreciada");
@@ -85,7 +143,9 @@ public record FormulaVersion(
             StatusVersao.DRAFT,
             this.createdAt,
             null,
-            null
+            null,
+            novoOutputType != null ? novoOutputType : this.outputType,
+            novoAllowedOutputs != null ? novoAllowedOutputs : this.allowedOutputs
         );
     }
 
@@ -95,7 +155,7 @@ public record FormulaVersion(
         }
         return new FormulaVersion(
             id, formulaCode, version, expression, inputsSchema, roundingPolicy,
-            StatusVersao.IN_TESTING, createdAt, null, null
+            StatusVersao.IN_TESTING, createdAt, null, null, outputType, allowedOutputs
         );
     }
 
@@ -105,14 +165,14 @@ public record FormulaVersion(
         }
         return new FormulaVersion(
             id, formulaCode, version, expression, inputsSchema, roundingPolicy,
-            StatusVersao.PUBLISHED, createdAt, Instant.now().toString(), autor
+            StatusVersao.PUBLISHED, createdAt, Instant.now().toString(), autor, outputType, allowedOutputs
         );
     }
 
     public FormulaVersion deprecar() {
         return new FormulaVersion(
             id, formulaCode, version, expression, inputsSchema, roundingPolicy,
-            StatusVersao.DEPRECATED, createdAt, publishedAt, publishedBy
+            StatusVersao.DEPRECATED, createdAt, publishedAt, publishedBy, outputType, allowedOutputs
         );
     }
 }

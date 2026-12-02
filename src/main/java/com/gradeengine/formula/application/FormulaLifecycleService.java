@@ -4,6 +4,7 @@ import com.gradeengine.engine.interpreter.PoliticaArredondamento;
 import com.gradeengine.formula.domain.DefinicaoInput;
 import com.gradeengine.formula.domain.Formula;
 import com.gradeengine.formula.domain.FormulaVersion;
+import com.gradeengine.formula.domain.TipoSaida;
 import com.gradeengine.formula.infrastructure.persistence.FormulaRepository;
 import com.gradeengine.formula.infrastructure.persistence.FormulaVersionRepository;
 
@@ -75,6 +76,18 @@ public class FormulaLifecycleService {
         Map<String, DefinicaoInput> schema,
         PoliticaArredondamento roundingPolicy
     ) {
+        return criarVersao(formulaCode, version, expression, schema, roundingPolicy, TipoSaida.NUMERIC, List.of());
+    }
+
+    public FormulaVersion criarVersao(
+        String formulaCode,
+        String version,
+        String expression,
+        Map<String, DefinicaoInput> schema,
+        PoliticaArredondamento roundingPolicy,
+        TipoSaida outputType,
+        List<String> allowedOutputs
+    ) {
         Formula formula = formulaRepository.buscarPorCodigo(formulaCode)
             .orElseThrow(() -> new IllegalArgumentException("Fórmula não encontrada: " + formulaCode));
 
@@ -82,7 +95,9 @@ public class FormulaLifecycleService {
             throw new IllegalArgumentException("A versão " + version + " já existe para a fórmula " + formulaCode);
         }
 
-        FormulaVersion versao = FormulaVersion.criarRascunho(formula.code(), version, expression, schema, roundingPolicy);
+        FormulaVersion versao = FormulaVersion.criarRascunho(
+            formula.code(), version, expression, schema, roundingPolicy, outputType, allowedOutputs
+        );
         return versionRepository.salvar(versao);
     }
 
@@ -92,10 +107,23 @@ public class FormulaLifecycleService {
         Map<String, DefinicaoInput> novoSchema,
         PoliticaArredondamento novaPolitica
     ) {
+        return atualizarVersao(versionId, novaExpressao, novoSchema, novaPolitica, null, null);
+    }
+
+    public FormulaVersion atualizarVersao(
+        String versionId,
+        String novaExpressao,
+        Map<String, DefinicaoInput> novoSchema,
+        PoliticaArredondamento novaPolitica,
+        TipoSaida novoOutputType,
+        List<String> novoAllowedOutputs
+    ) {
         FormulaVersion versao = versionRepository.buscarPorId(versionId)
             .orElseThrow(() -> new IllegalArgumentException("Versão não encontrada: " + versionId));
 
-        FormulaVersion atualizada = versao.atualizar(novaExpressao, novoSchema, novaPolitica);
+        FormulaVersion atualizada = versao.atualizar(
+            novaExpressao, novoSchema, novaPolitica, novoOutputType, novoAllowedOutputs
+        );
         return versionRepository.salvar(atualizada);
     }
 

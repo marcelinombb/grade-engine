@@ -31,7 +31,7 @@ public class JpaFormulaTestCaseRepositoryAdapter implements FormulaTestCaseRepos
             String inputsJson = objectMapper.writeValueAsString(teste.inputs());
             FormulaTestCaseEntity entity = new FormulaTestCaseEntity(
                 teste.id(), teste.versionId(), teste.description(), inputsJson,
-                teste.expectedOutput(), teste.lastRunPassed(), teste.lastRunAt()
+                teste.expectedOutput(), teste.expectedText(), teste.lastRunPassed(), teste.lastRunAt()
             );
             return toDomain(jpa.save(entity));
         } catch (Exception e) {
@@ -68,7 +68,7 @@ public class JpaFormulaTestCaseRepositoryAdapter implements FormulaTestCaseRepos
                 : Collections.emptyMap();
             return new FormulaTestCase(
                 e.getId(), e.getVersionId(), e.getDescription(), inputs,
-                e.getExpectedOutput(), e.getLastRunPassed(), e.getLastRunAt()
+                e.getExpectedOutput(), e.getExpectedText(), e.getLastRunPassed(), e.getLastRunAt()
             );
         } catch (Exception ex) {
             throw new IllegalStateException("Erro ao desserializar caso de teste", ex);

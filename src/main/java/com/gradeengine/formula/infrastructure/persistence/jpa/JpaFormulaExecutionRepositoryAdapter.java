@@ -31,7 +31,7 @@ public class JpaFormulaExecutionRepositoryAdapter implements FormulaExecutionRep
             String inputsJson = objectMapper.writeValueAsString(execucao.inputsSnapshot());
             FormulaExecutionEntity entity = new FormulaExecutionEntity(
                 execucao.id(), execucao.formulaCode(), execucao.versionUsed(),
-                execucao.contextReference(), inputsJson, execucao.result(), execucao.executedAt()
+                execucao.contextReference(), inputsJson, execucao.result(), execucao.resultText(), execucao.executedAt()
             );
             return toDomain(jpa.save(entity));
         } catch (Exception e) {
@@ -61,7 +61,7 @@ public class JpaFormulaExecutionRepositoryAdapter implements FormulaExecutionRep
                 : Collections.emptyMap();
             return new FormulaExecution(
                 e.getId(), e.getFormulaCode(), e.getVersionUsed(), e.getContextReference(),
-                inputs, e.getResult(), e.getExecutedAt()
+                inputs, e.getResult(), e.getResultText(), e.getExecutedAt()
             );
         } catch (Exception ex) {
             throw new IllegalStateException("Erro ao desserializar execução", ex);

@@ -6,6 +6,7 @@ import com.gradeengine.engine.interpreter.PoliticaArredondamento;
 import com.gradeengine.formula.domain.DefinicaoInput;
 import com.gradeengine.formula.domain.FormulaVersion;
 import com.gradeengine.formula.domain.StatusVersao;
+import com.gradeengine.formula.domain.TipoSaida;
 import com.gradeengine.formula.infrastructure.persistence.FormulaVersionRepository;
 import org.springframework.stereotype.Repository;
 
@@ -20,6 +21,7 @@ import java.util.Optional;
 public class JpaFormulaVersionRepositoryAdapter implements FormulaVersionRepository {
 
     private static final TypeReference<Map<String, DefinicaoInput>> SCHEMA_TYPE = new TypeReference<>() {};
+    private static final TypeReference<List<String>> ALLOWED_OUTPUTS_TYPE = new TypeReference<>() {};
 
     private final SpringDataFormulaVersionRepository jpa;
     private final ObjectMapper objectMapper;
@@ -33,6 +35,7 @@ public class JpaFormulaVersionRepositoryAdapter implements FormulaVersionReposit
     public FormulaVersion salvar(FormulaVersion versao) {
         try {
             String schemaJson = objectMapper.writeValueAsString(versao.inputsSchema());
+            String allowedJson = objectMapper.writeValueAsString(versao.allowedOutputs());
             FormulaVersionEntity entity = new FormulaVersionEntity(
                 versao.id(),
                 versao.formulaCode(),
@@ -44,7 +47,9 @@ public class JpaFormulaVersionRepositoryAdapter implements FormulaVersionReposit
                 versao.status().name(),
                 versao.createdAt(),
                 versao.publishedAt(),
-                versao.publishedBy()
+                versao.publishedBy(),
+                versao.outputType().name(),
+                allowedJson
             );
             return toDomain(jpa.save(entity));
         } catch (Exception e) {
@@ -97,6 +102,9 @@ public class JpaFormulaVersionRepositoryAdapter implements FormulaVersionReposit
                 e.getRoundingPrecision(),
                 RoundingMode.valueOf(e.getRoundingMode())
             );
+            List<String> allowedOutputs = (e.getAllowedOutputsJson() != null && !e.getAllowedOutputsJson().isBlank())
+                ? objectMapper.readValue(e.getAllowedOutputsJson(), ALLOWED_OUTPUTS_TYPE)
+                : List.of();
             return new FormulaVersion(
                 e.getId(),
                 e.getFormulaCode(),
@@ -107,7 +115,9 @@ public class JpaFormulaVersionRepositoryAdapter implements FormulaVersionReposit
                 StatusVersao.valueOf(e.getStatus()),
                 e.getCreatedAt(),
                 e.getPublishedAt(),
-                e.getPublishedBy()
+                e.getPublishedBy(),
+                TipoSaida.fromStringOrDefault(e.getOutputType()),
+                allowedOutputs
             );
         } catch (Exception ex) {
             throw new IllegalStateException("Erro ao desserializar versão da fórmula", ex);

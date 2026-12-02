@@ -1,8 +1,8 @@
 package com.gradeengine.api;
 
 import com.gradeengine.engine.interpreter.PoliticaArredondamento;
+import com.gradeengine.engine.interpreter.ResultadoAvaliacao;
 import com.gradeengine.engine.interpreter.ResultadoMeta;
-import com.gradeengine.engine.interpreter.ResultadoSimulacao;
 import com.gradeengine.formula.application.FormulaExecutionService;
 import com.gradeengine.formula.application.FormulaLifecycleService;
 import com.gradeengine.formula.application.FormulaTestingService;
@@ -13,6 +13,7 @@ import com.gradeengine.formula.domain.Formula;
 import com.gradeengine.formula.domain.FormulaExecution;
 import com.gradeengine.formula.domain.FormulaTestCase;
 import com.gradeengine.formula.domain.FormulaVersion;
+import com.gradeengine.formula.domain.TipoSaida;
 
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.http.HttpStatus;
@@ -84,17 +85,23 @@ public class FormulaController {
         String expressao = body.expressaoOu("");
         var schema = body.schemaOu(Map.of());
         PoliticaArredondamento politica = body.politicaOu(PoliticaArredondamento.padrao());
+        TipoSaida outputType = body.outputTypeOu(TipoSaida.NUMERIC);
+        List<String> allowedOutputs = body.allowedOutputsOu(List.of());
 
         Optional<FormulaVersion> existente = lifecycleService.buscarVersao(code, body.version());
         if (existente.isPresent()) {
             if (!existente.get().status().isImutavel()) {
-                FormulaVersion atualizada = lifecycleService.atualizarVersao(existente.get().id(), expressao, schema, politica);
+                FormulaVersion atualizada = lifecycleService.atualizarVersao(
+                    existente.get().id(), expressao, schema, politica, outputType, allowedOutputs
+                );
                 return ResponseEntity.ok(atualizada);
             }
             throw new IllegalArgumentException("A versão " + body.version() + " já existe e está imutável.");
         }
 
-        FormulaVersion versao = lifecycleService.criarVersao(code, body.version(), expressao, schema, politica);
+        FormulaVersion versao = lifecycleService.criarVersao(
+            code, body.version(), expressao, schema, politica, outputType, allowedOutputs
+        );
         return ResponseEntity.status(HttpStatus.CREATED).body(versao);
     }
 
@@ -109,7 +116,9 @@ public class FormulaController {
             versao.id(),
             body.expressaoOu(versao.expression()),
             body.schemaOu(versao.inputsSchema()),
-            body.politicaOu(versao.roundingPolicy())
+            body.politicaOu(versao.roundingPolicy()),
+            body.outputTypeOu(versao.outputType()),
+            body.allowedOutputsOu(versao.allowedOutputs())
         );
         return ResponseEntity.ok(atualizada);
     }
@@ -152,7 +161,8 @@ public class FormulaController {
             version,
             body.description(),
             body.inputsSeguros(),
-            body.expectedOutput()
+            body.expectedOutput(),
+            body.expectedText()
         );
         return ResponseEntity.status(HttpStatus.CREATED).body(salvo);
     }
@@ -194,14 +204,14 @@ public class FormulaController {
         @PathVariable("version") String version,
         @RequestBody(required = false) FormulaDtos.SimularFormulaRequest body
     ) {
-        ResultadoSimulacao sim = executionService.simularComTrilha(
+        ResultadoAvaliacao sim = executionService.simularValorComTrilha(
             code,
             version,
             body != null ? body.expression() : null,
             body != null ? body.inputsSeguros() : Map.of(),
             body != null ? body.politicaOpcional() : null
         );
-        return ResponseEntity.ok(new FormulaDtos.SimulacaoResponse(sim.resultado(), sim.passos()));
+        return ResponseEntity.ok(FormulaDtos.SimulacaoResponse.de(sim));
     }
 
     @PostMapping("/{code}/versions/{version}/target")

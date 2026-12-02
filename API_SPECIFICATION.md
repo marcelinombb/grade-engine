@@ -67,9 +67,13 @@ Cria um novo rascunho de versão (`DRAFT`).
   "rounding_policy": {
     "precision": 1,
     "mode": "HALF_UP"
-  }
+  },
+  "output_type": "NUMERIC",
+  "allowed_outputs": []
 }
 ```
+
+Para fórmulas categóricas, informe `"output_type": "CATEGORICAL"` e opcionalmente o catálogo `"allowed_outputs": ["APROVADO", "EXAME", "REPROVADO_NOTA", "REPROVADO_FALTA"]`. Quando `output_type` é omitido, o padrão é `"NUMERIC"`.
 
 **Response `201 Created`:**
 ```json
@@ -126,7 +130,7 @@ Realiza validação estática no **Formula Validator** cruzando a AST da express
 ### `POST /api/v1/formulas/{code}/versions/{version}/tests`
 Cadastra um caso de teste para a versão.
 
-**Request Body:**
+**Request Body (Numérico):**
 ```json
 {
   "description": "Aluno aprovado sem recuperação",
@@ -138,6 +142,20 @@ Cadastra um caso de teste para a versão.
 }
 ```
 
+**Request Body (Categórico — comparação exata case-sensitive):**
+```json
+{
+  "description": "Reprovado por falta mesmo com média alta",
+  "inputs": {
+    "N1": 9.0,
+    "N2": 9.0,
+    "FREQ": 60.0
+  },
+  "expected_text": "REPROVADO_FALTA"
+}
+```
+*(Exatamente um entre `expected_output` e `expected_text` deve ser informado, compatível com o `output_type` da versão).*
+
 ---
 
 ### `POST /api/v1/formulas/{code}/versions/{version}/run-tests`
@@ -146,25 +164,30 @@ Executa toda a suíte de testes cadastrada usando o **Calculation Engine** deter
 **Response `200 OK`:**
 ```json
 {
-  "all_passed": true,
-  "total": 3,
-  "passed": 3,
-  "failed": 0,
-  "execution_time_ms": 12,
-  "results": [
+  "todosPassaram": true,
+  "total": 2,
+  "passou": 2,
+  "falhou": 0,
+  "itens": [
     {
-      "test_id": "test-uuid-1",
-      "description": "Aluno aprovado sem recuperação",
-      "passed": true,
-      "expected": 7.5,
-      "actual": 7.5
+      "testId": "test-uuid-1",
+      "descricao": "Aluno aprovado sem recuperação",
+      "passou": true,
+      "esperado": 7.5,
+      "obtido": 7.5,
+      "esperadoTexto": null,
+      "obtidoTexto": null,
+      "mensagemErro": null
     },
     {
-      "test_id": "test-uuid-2",
-      "description": "Aluno de recuperação aprovado",
-      "passed": true,
-      "expected": 6.0,
-      "actual": 6.0
+      "testId": "test-uuid-2",
+      "descricao": "Reprovado por falta mesmo com média alta",
+      "passou": true,
+      "esperado": null,
+      "obtido": null,
+      "esperadoTexto": "REPROVADO_FALTA",
+      "obtidoTexto": "REPROVADO_FALTA",
+      "mensagemErro": null
     }
   ]
 }
@@ -213,14 +236,29 @@ Calcula a nota de um aluno individualmente e grava o log de auditoria.
 ```
 *(Se `version` for omitido, a plataforma utiliza a versão `PUBLISHED` mais recente).*
 
-**Response `200 OK`:**
+**Response `200 OK` (Numérica):**
 ```json
 {
   "execution_id": "9d1f8a7c-4321-4fbb-91bc-34a819b5c001",
   "formula_code": "media_final_em",
   "version_used": "1.0",
   "result": 7.9,
+  "resultType": "NUMERIC",
+  "resultText": null,
   "executed_at": "2026-11-29T12:35:00Z"
+}
+```
+
+**Response `200 OK` (Categórica):**
+```json
+{
+  "execution_id": "2c8d1e4a-1122-4abb-99cc-10a20b30c401",
+  "formula_code": "SITUACAO_SEMESTRAL",
+  "version_used": "1.0",
+  "result": null,
+  "resultType": "CATEGORICAL",
+  "resultText": "REPROVADO_FALTA",
+  "executed_at": "2026-12-02T19:00:00Z"
 }
 ```
 
@@ -249,23 +287,29 @@ Execução otimizada em lote para fechamento de turma ou diário de classe.
 **Response `200 OK`:**
 ```json
 {
-  "formula_code": "media_final_em",
-  "version_used": "1.0",
-  "total_processed": 2,
-  "successful": 2,
-  "failed": 0,
-  "results": [
+  "formulaCode": "media_final_em",
+  "versionUsed": "1.0",
+  "totalProcessado": 2,
+  "sucessos": 2,
+  "falhas": 0,
+  "itens": [
     {
-      "context_reference": "aluno_1",
-      "status": "SUCCESS",
-      "result": 7.5,
-      "execution_id": "exec-uuid-1"
+      "contextReference": "aluno_1",
+      "sucesso": true,
+      "resultado": 7.5,
+      "resultType": "NUMERIC",
+      "resultText": null,
+      "executionId": "exec-uuid-1",
+      "erro": null
     },
     {
-      "context_reference": "aluno_2",
-      "status": "SUCCESS",
-      "result": 5.3,
-      "execution_id": "exec-uuid-2"
+      "contextReference": "aluno_2",
+      "sucesso": true,
+      "resultado": null,
+      "resultType": "CATEGORICAL",
+      "resultText": "APROVADO",
+      "executionId": "exec-uuid-2",
+      "erro": null
     }
   ]
 }
@@ -275,3 +319,34 @@ Execução otimizada em lote para fechamento de turma ou diário de classe.
 
 ### `POST /api/v1/formulas/{code}/versions/{version}/simulate`
 Simula cálculos ad-hoc diretamente no Studio sem gravar registro na tabela de auditoria de produção.
+
+**Response `200 OK` (Numérica):**
+```json
+{
+  "result": 7.5,
+  "resultType": "NUMERIC",
+  "resultText": null,
+  "steps": []
+}
+```
+
+**Response `200 OK` (Categórica):**
+```json
+{
+  "result": null,
+  "resultType": "CATEGORICAL",
+  "resultText": "REPROVADO_FALTA",
+  "steps": [
+    {
+      "expressao": "Condição: FREQ < 75",
+      "resultado": "VERDADEIRO → ramo verdadeiro",
+      "tipo": "CONDICAO"
+    },
+    {
+      "expressao": "Retorno",
+      "resultado": "\"REPROVADO_FALTA\"",
+      "tipo": "RETORNO"
+    }
+  ]
+}
+```

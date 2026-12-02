@@ -4,12 +4,15 @@ import com.gradeengine.engine.interpreter.ContextoDeCalculo;
 import com.gradeengine.engine.interpreter.ErroDoMotor;
 import com.gradeengine.engine.interpreter.GradeEngine;
 import com.gradeengine.engine.interpreter.PoliticaArredondamento;
+import com.gradeengine.engine.interpreter.ResultadoAvaliacao;
 import com.gradeengine.engine.interpreter.ResultadoMeta;
 import com.gradeengine.engine.interpreter.ResultadoSimulacao;
+import com.gradeengine.engine.interpreter.ValorFormula;
 import com.gradeengine.formula.domain.DefinicaoInput;
 import com.gradeengine.formula.domain.FormulaExecution;
 import com.gradeengine.formula.domain.FormulaVersion;
 import com.gradeengine.formula.domain.StatusVersao;
+import com.gradeengine.formula.domain.TipoSaida;
 import com.gradeengine.formula.infrastructure.persistence.FormulaExecutionRepository;
 import com.gradeengine.formula.infrastructure.persistence.FormulaVersionRepository;
 
@@ -47,9 +50,9 @@ public class FormulaExecutionService {
         FormulaVersion versao = obterVersaoParaExecucao(formulaCode, versaoEspecifica);
 
         ContextoDeCalculo contexto = ContextoDeCalculo.deDecimais(inputs);
-        BigDecimal resultado;
+        ValorFormula valor;
         try {
-            resultado = engine.avaliarDecimal(
+            valor = engine.avaliarValor(
                 versao.expression(),
                 contexto,
                 versao.roundingPolicy()
@@ -58,13 +61,9 @@ public class FormulaExecutionService {
             throw new IllegalArgumentException("Erro ao calcular notas do aluno: " + erro.getMessage(), erro);
         }
 
-        FormulaExecution execucao = FormulaExecution.registrar(
-            formulaCode,
-            versao.version(),
-            contextReference,
-            inputs,
-            resultado
-        );
+        FormulaExecution execucao = valor.isTexto()
+            ? FormulaExecution.registrarCategorico(formulaCode, versao.version(), contextReference, inputs, valor.comoTexto())
+            : FormulaExecution.registrar(formulaCode, versao.version(), contextReference, inputs, valor.comoDecimal());
 
         return executionRepository.salvar(execucao);
     }
@@ -83,30 +82,36 @@ public class FormulaExecutionService {
         for (ResultadoLoteExecucao.ItemEntradaLote item : itens) {
             ContextoDeCalculo contexto = ContextoDeCalculo.deDecimais(item.inputs());
             try {
-                BigDecimal resultado = engine.avaliarDecimal(
+                ValorFormula valor = engine.avaliarValor(
                     versao.expression(),
                     contexto,
                     versao.roundingPolicy()
                 );
 
                 FormulaExecution execucao = executionRepository.salvar(
-                    FormulaExecution.registrar(
-                        formulaCode,
-                        versao.version(),
-                        item.contextReference(),
-                        item.inputs(),
-                        resultado
-                    )
+                    valor.isTexto()
+                        ? FormulaExecution.registrarCategorico(
+                            formulaCode, versao.version(), item.contextReference(), item.inputs(), valor.comoTexto()
+                        )
+                        : FormulaExecution.registrar(
+                            formulaCode, versao.version(), item.contextReference(), item.inputs(), valor.comoDecimal()
+                        )
                 );
 
                 sucessos++;
                 saidas.add(new ResultadoLoteExecucao.ItemSaidaLote(
-                    item.contextReference(), true, resultado, execucao.id(), null
+                    item.contextReference(),
+                    true,
+                    valor.isDecimal() ? valor.comoDecimal() : null,
+                    valor.isTexto() ? TipoSaida.CATEGORICAL : TipoSaida.NUMERIC,
+                    valor.isTexto() ? valor.comoTexto() : null,
+                    execucao.id(),
+                    null
                 ));
             } catch (Exception erro) {
                 falhas++;
                 saidas.add(new ResultadoLoteExecucao.ItemSaidaLote(
-                    item.contextReference(), false, null, null, erro.getMessage()
+                    item.contextReference(), false, null, null, null, null, erro.getMessage()
                 ));
             }
         }
@@ -153,6 +158,32 @@ public class FormulaExecutionService {
         ContextoDeCalculo contexto = ContextoDeCalculo.deDecimais(inputs);
         try {
             return engine.avaliarDecimalComTrilha(expressao, contexto, politica);
+        } catch (ErroDoMotor erro) {
+            throw new IllegalArgumentException("Erro na simulação: " + erro.getMessage(), erro);
+        }
+    }
+
+    public ResultadoAvaliacao simularValorComTrilha(
+        String formulaCode,
+        String versaoEspecifica,
+        String expressaoOpcional,
+        Map<String, BigDecimal> inputs,
+        PoliticaArredondamento politicaOpcional
+    ) {
+        FormulaVersion versao = versionRepository.buscarPorFormulaEVersao(formulaCode, versaoEspecifica)
+            .orElseThrow(() -> new IllegalArgumentException("Versão " + versaoEspecifica + " não encontrada para " + formulaCode));
+
+        String expressao = (expressaoOpcional != null && !expressaoOpcional.isBlank())
+            ? expressaoOpcional
+            : versao.expression();
+
+        PoliticaArredondamento politica = politicaOpcional != null
+            ? politicaOpcional
+            : versao.roundingPolicy();
+
+        ContextoDeCalculo contexto = ContextoDeCalculo.deDecimais(inputs);
+        try {
+            return engine.avaliarValorComTrilha(expressao, contexto, politica);
         } catch (ErroDoMotor erro) {
             throw new IllegalArgumentException("Erro na simulação: " + erro.getMessage(), erro);
         }

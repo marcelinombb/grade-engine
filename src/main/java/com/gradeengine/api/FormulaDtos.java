@@ -2,9 +2,12 @@ package com.gradeengine.api;
 
 import com.gradeengine.engine.interpreter.PassoDeCalculo;
 import com.gradeengine.engine.interpreter.PoliticaArredondamento;
+import com.gradeengine.engine.interpreter.ResultadoAvaliacao;
+import com.gradeengine.engine.interpreter.ValorFormula;
 import com.gradeengine.formula.application.ResultadoLoteExecucao;
 import com.gradeengine.formula.domain.DefinicaoInput;
 import com.gradeengine.formula.domain.FormulaExecution;
+import com.gradeengine.formula.domain.TipoSaida;
 
 import com.fasterxml.jackson.annotation.JsonAlias;
 import com.fasterxml.jackson.annotation.JsonProperty;
@@ -74,7 +77,9 @@ public final class FormulaDtos {
         String version,
         String expression,
         @JsonAlias({"inputs_schema", "inputsSchema"}) Map<String, InputSchemaPayload> inputsSchema,
-        @JsonAlias({"rounding_policy", "roundingPolicy"}) RoundingPolicyPayload roundingPolicy
+        @JsonAlias({"rounding_policy", "roundingPolicy"}) RoundingPolicyPayload roundingPolicy,
+        @JsonAlias({"output_type", "outputType"}) TipoSaida outputType,
+        @JsonAlias({"allowed_outputs", "allowedOutputs"}) List<String> allowedOutputs
     ) {
         public String expressaoOu(String padrao) {
             return expression != null ? expression : padrao;
@@ -92,12 +97,21 @@ public final class FormulaDtos {
         public PoliticaArredondamento politicaOu(PoliticaArredondamento padrao) {
             return roundingPolicy != null ? roundingPolicy.toDomain() : padrao;
         }
+
+        public TipoSaida outputTypeOu(TipoSaida padrao) {
+            return outputType != null ? outputType : padrao;
+        }
+
+        public List<String> allowedOutputsOu(List<String> padrao) {
+            return allowedOutputs != null ? allowedOutputs : padrao;
+        }
     }
 
     public record CriarCasoTesteRequest(
         String description,
         Map<String, BigDecimal> inputs,
-        @JsonAlias({"expected_output", "expectedOutput"}) BigDecimal expectedOutput
+        @JsonAlias({"expected_output", "expectedOutput"}) BigDecimal expectedOutput,
+        @JsonAlias({"expected_text", "expectedText"}) String expectedText
     ) {
         public Map<String, BigDecimal> inputsSeguros() {
             return inputs != null ? inputs : Map.of();
@@ -128,8 +142,21 @@ public final class FormulaDtos {
 
     public record SimulacaoResponse(
         BigDecimal result,
+        String resultType,
+        String resultText,
         List<PassoDeCalculo> steps
     ) {
+        public SimulacaoResponse(BigDecimal result, List<PassoDeCalculo> steps) {
+            this(result, TipoSaida.NUMERIC.name(), null, steps);
+        }
+
+        public static SimulacaoResponse de(ResultadoAvaliacao av) {
+            ValorFormula valor = av.valor();
+            if (valor.isTexto()) {
+                return new SimulacaoResponse(null, TipoSaida.CATEGORICAL.name(), valor.comoTexto(), av.passos());
+            }
+            return new SimulacaoResponse(valor.comoDecimal(), TipoSaida.NUMERIC.name(), null, av.passos());
+        }
     }
 
     public record CalcularMetaRequest(
@@ -169,6 +196,8 @@ public final class FormulaDtos {
         @JsonProperty("formula_code") String formulaCode,
         @JsonProperty("version_used") String versionUsed,
         BigDecimal result,
+        String resultType,
+        String resultText,
         @JsonProperty("executed_at") String executedAt
     ) {
         public static ExecucaoFormulaResponse de(FormulaExecution exec) {
@@ -177,6 +206,8 @@ public final class FormulaDtos {
                 exec.formulaCode(),
                 exec.versionUsed(),
                 exec.result(),
+                exec.resultType().name(),
+                exec.resultText(),
                 exec.executedAt()
             );
         }

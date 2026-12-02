@@ -28,8 +28,11 @@ public class FormulaExecutionEntity {
     @Lob
     private String inputsSnapshotJson;
 
-    @Column(nullable = false, precision = 12, scale = 4)
+    @Column(nullable = true, precision = 12, scale = 4)
     private BigDecimal result;
+
+    @Column(length = 255)
+    private String resultText;
 
     @Column(length = 64)
     private String executedAt;
@@ -40,12 +43,20 @@ public class FormulaExecutionEntity {
         String id, String formulaCode, String versionUsed, String contextReference,
         String inputsSnapshotJson, BigDecimal result, String executedAt
     ) {
+        this(id, formulaCode, versionUsed, contextReference, inputsSnapshotJson, result, null, executedAt);
+    }
+
+    public FormulaExecutionEntity(
+        String id, String formulaCode, String versionUsed, String contextReference,
+        String inputsSnapshotJson, BigDecimal result, String resultText, String executedAt
+    ) {
         this.id = id;
         this.formulaCode = formulaCode;
         this.versionUsed = versionUsed;
         this.contextReference = contextReference;
         this.inputsSnapshotJson = inputsSnapshotJson;
         this.result = result;
+        this.resultText = resultText;
         this.executedAt = executedAt;
     }
 
@@ -55,5 +66,6 @@ public class FormulaExecutionEntity {
     public String getContextReference() { return contextReference; }
     public String getInputsSnapshotJson() { return inputsSnapshotJson; }
     public BigDecimal getResult() { return result; }
+    public String getResultText() { return resultText; }
     public String getExecutedAt() { return executedAt; }
 }

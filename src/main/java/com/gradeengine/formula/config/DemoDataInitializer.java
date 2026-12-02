@@ -6,6 +6,7 @@ import com.gradeengine.formula.domain.DefinicaoInput;
 import com.gradeengine.formula.domain.Formula;
 import com.gradeengine.formula.domain.FormulaTestCase;
 import com.gradeengine.formula.domain.FormulaVersion;
+import com.gradeengine.formula.domain.TipoSaida;
 import com.gradeengine.formula.infrastructure.persistence.FormulaRepository;
 import com.gradeengine.formula.infrastructure.persistence.FormulaTestCaseRepository;
 import com.gradeengine.formula.infrastructure.persistence.FormulaVersionRepository;
@@ -306,6 +307,53 @@ public class DemoDataInitializer implements CommandLineRunner {
                     Map.of("P1", dec("7.0"), "P2", dec("8.0"), "P3", dec("9.0"), "SUB", dec("4.0")), dec("8.0"))
             )
         );
+
+        // 10. Situação Semestral Categórica (Nota e Frequência)
+        Formula fCat = lifecycleService.criarFormula(
+            "SITUACAO_SEMESTRAL",
+            "Situação Semestral (Nota e Frequência)",
+            "Decide a situação oficial do aluno sem distorcer a nota numérica (REPROVADO_FALTA, APROVADO, EXAME ou REPROVADO_NOTA).",
+            "EDUCACAO_BASICA"
+        );
+        FormulaVersion vCat = lifecycleService.criarVersao(
+            fCat.code(),
+            "1.0",
+            "// Regra oficial de situação semestral (Frequência mínima 75%)\n" +
+            "DEFINIR media = MEDIA(N1, N2)\n" +
+            "SE FREQ < 75 ENTAO\n" +
+            "  RETORNAR \"REPROVADO_FALTA\"\n" +
+            "SENAO SE media >= 7 ENTAO\n" +
+            "  RETORNAR \"APROVADO\"\n" +
+            "SENAO SE media >= 4 ENTAO\n" +
+            "  RETORNAR \"EXAME\"\n" +
+            "SENAO\n" +
+            "  RETORNAR \"REPROVADO_NOTA\"\n" +
+            "FIM",
+            Map.of(
+                "N1", inp("N1", 10, true, "Nota do 1º Semestre"),
+                "N2", inp("N2", 10, true, "Nota do 2º Semestre"),
+                "FREQ", inp("FREQ", 100, true, "Frequência (%)")
+            ),
+            pol1Casa,
+            TipoSaida.CATEGORICAL,
+            List.of("APROVADO", "EXAME", "REPROVADO_NOTA", "REPROVADO_FALTA")
+        );
+        testCaseRepo.salvar(FormulaTestCase.criarCategorico(
+            vCat.id(), "Frequência insuficiente mesmo com média alta",
+            Map.of("N1", dec("9.0"), "N2", dec("9.0"), "FREQ", dec("60.0")), "REPROVADO_FALTA"
+        ));
+        testCaseRepo.salvar(FormulaTestCase.criarCategorico(
+            vCat.id(), "Aprovado direto por média e frequência",
+            Map.of("N1", dec("8.0"), "N2", dec("7.0"), "FREQ", dec("85.0")), "APROVADO"
+        ));
+        testCaseRepo.salvar(FormulaTestCase.criarCategorico(
+            vCat.id(), "Encaminhado para exame final",
+            Map.of("N1", dec("5.0"), "N2", dec("5.0"), "FREQ", dec("80.0")), "EXAME"
+        ));
+        testCaseRepo.salvar(FormulaTestCase.criarCategorico(
+            vCat.id(), "Reprovado por nota insuficiente",
+            Map.of("N1", dec("2.0"), "N2", dec("3.0"), "FREQ", dec("90.0")), "REPROVADO_NOTA"
+        ));
     }
 
     private record TestSeed(String description, Map<String, BigDecimal> inputs, BigDecimal expectedOutput) {}

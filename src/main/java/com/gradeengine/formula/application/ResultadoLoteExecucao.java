@@ -1,5 +1,7 @@
 package com.gradeengine.formula.application;
 
+import com.gradeengine.formula.domain.TipoSaida;
+
 import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
@@ -21,7 +23,19 @@ public record ResultadoLoteExecucao(
         String contextReference,
         boolean sucesso,
         BigDecimal resultado,
+        TipoSaida resultType,
+        String resultText,
         String executionId,
         String erro
-    ) {}
+    ) {
+        public ItemSaidaLote(
+            String contextReference,
+            boolean sucesso,
+            BigDecimal resultado,
+            String executionId,
+            String erro
+        ) {
+            this(contextReference, sucesso, resultado, resultado != null ? TipoSaida.NUMERIC : null, null, executionId, erro);
+        }
+    }
 }
