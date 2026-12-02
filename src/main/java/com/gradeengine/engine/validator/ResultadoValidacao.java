@@ -12,9 +12,13 @@ public sealed interface ResultadoValidacao {
 
     boolean valida();
 
-    record Valida(String descricao, Set<String> variaveis) implements ResultadoValidacao {
+    record Valida(String descricao, Set<String> variaveis, TipoValor tipoSaida) implements ResultadoValidacao {
         public Valida(String descricao) {
-            this(descricao, Collections.emptySet());
+            this(descricao, Collections.emptySet(), TipoValor.NUMERIC);
+        }
+
+        public Valida(String descricao, Set<String> variaveis) {
+            this(descricao, variaveis, TipoValor.NUMERIC);
         }
 
         @Override

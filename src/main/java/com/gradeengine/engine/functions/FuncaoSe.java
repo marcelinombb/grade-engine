@@ -1,6 +1,7 @@
 package com.gradeengine.engine.functions;
 
 import com.gradeengine.engine.ast.Expr;
+import com.gradeengine.engine.interpreter.AvaliadorCondicao;
 import com.gradeengine.engine.interpreter.AvaliadorDecimal;
 import com.gradeengine.engine.interpreter.ContextoDeCalculo;
 import com.gradeengine.engine.interpreter.ErroDeCalculo;
@@ -59,7 +60,7 @@ public final class FuncaoSe implements Funcao {
 
     @Override
     public BigDecimal avaliarDecimal(List<Expr> args, ContextoDeCalculo contexto, StepDecimal step) throws ErroDeCalculo {
-        boolean condicao = avaliarCondicaoDecimal(args.get(0), step);
+        boolean condicao = AvaliadorCondicao.avaliar(args.get(0), step);
         return condicao ? step.avaliar(args.get(1)) : step.avaliar(args.get(2));
     }
 
@@ -71,7 +72,7 @@ public final class FuncaoSe implements Funcao {
         List<PassoDeCalculo> passos
     ) throws ErroDeCalculo {
         List<Expr> args = chamada.args();
-        boolean condicao = avaliarCondicaoDecimal(args.get(0), step);
+        boolean condicao = AvaliadorCondicao.avaliar(args.get(0), step);
         if (passos != null) {
             passos.add(new PassoDeCalculo(
                 "Condição: " + AvaliadorDecimal.formatarExpr(args.get(0)),
@@ -80,22 +81,6 @@ public final class FuncaoSe implements Funcao {
             ));
         }
         return condicao ? step.avaliar(args.get(1)) : step.avaliar(args.get(2));
-    }
-
-
-    private boolean avaliarCondicaoDecimal(Expr condExpr, StepDecimal step) throws ErroDeCalculo {
-        return switch (condExpr) {
-            case Expr.Maior m -> step.avaliar(m.esquerda()).compareTo(step.avaliar(m.direita())) > 0;
-            case Expr.MaiorIgual m -> step.avaliar(m.esquerda()).compareTo(step.avaliar(m.direita())) >= 0;
-            case Expr.Menor m -> step.avaliar(m.esquerda()).compareTo(step.avaliar(m.direita())) < 0;
-            case Expr.MenorIgual m -> step.avaliar(m.esquerda()).compareTo(step.avaliar(m.direita())) <= 0;
-            case Expr.Igual i -> step.avaliar(i.esquerda()).compareTo(step.avaliar(i.direita())) == 0;
-            case Expr.Diferente d -> step.avaliar(d.esquerda()).compareTo(step.avaliar(d.direita())) != 0;
-            case Expr.LogicoE e -> avaliarCondicaoDecimal(e.esquerda(), step) && avaliarCondicaoDecimal(e.direita(), step);
-            case Expr.LogicoOu o -> avaliarCondicaoDecimal(o.esquerda(), step) || avaliarCondicaoDecimal(o.direita(), step);
-            case Expr.LogicoNao n -> !avaliarCondicaoDecimal(n.expr(), step);
-            default -> throw new ErroDeCalculo.FuncaoInvalida();
-        };
     }
 
 }

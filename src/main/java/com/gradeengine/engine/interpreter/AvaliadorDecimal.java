@@ -47,9 +47,10 @@ public final class AvaliadorDecimal {
         return avaliarInterno(expr, contexto, catalogo, null);
     }
 
-    private static BigDecimal avaliarInterno(Expr expr, ContextoDeCalculo contexto, CatalogoDeFuncoes catalogo, List<PassoDeCalculo> passos) throws ErroDeCalculo {
+    static BigDecimal avaliarInterno(Expr expr, ContextoDeCalculo contexto, CatalogoDeFuncoes catalogo, List<PassoDeCalculo> passos) throws ErroDeCalculo {
         return switch (expr) {
             case Expr.Numero n -> BigDecimal.valueOf(n.valor());
+            case Expr.Texto t -> throw new ErroDeCalculo.TipoDeSaidaIncompativel();
             case Expr.Variavel v -> contexto.buscarDecimal(v.nome())
                 .orElseThrow(() -> new ErroDeCalculo.VariavelInexistente(v.nome()));
             case Expr.Soma s -> {

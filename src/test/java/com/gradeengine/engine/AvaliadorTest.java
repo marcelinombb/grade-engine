@@ -1,6 +1,7 @@
 package com.gradeengine.engine;
 
 import com.gradeengine.engine.ast.Expr;
+import com.gradeengine.engine.functions.CatalogoDeFuncoes;
 import com.gradeengine.engine.interpreter.AvaliadorDecimal;
 import com.gradeengine.engine.interpreter.ContextoDeCalculo;
 import com.gradeengine.engine.interpreter.ErroDeCalculo;
@@ -189,5 +190,14 @@ public class AvaliadorTest {
             BigDecimal resultado = AvaliadorDecimal.avaliar(expr, contexto);
             assertValor(caso.esperado() ? 1.0 : 0.0, resultado);
         }
+    }
+
+    @Test
+    void deveFalharAoAvaliarTextoNoCaminhoNumerico() {
+        Expr expr = new Expr.Texto("APROVADO");
+        assertThrows(
+            ErroDeCalculo.TipoDeSaidaIncompativel.class,
+            () -> AvaliadorDecimal.avaliar(expr, new ContextoDeCalculo())
+        );
     }
 }

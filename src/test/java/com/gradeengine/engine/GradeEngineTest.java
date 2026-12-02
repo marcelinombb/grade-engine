@@ -5,10 +5,13 @@ import com.gradeengine.engine.interpreter.ErroDeCalculo;
 import com.gradeengine.engine.interpreter.ErroDoMotor;
 import com.gradeengine.engine.interpreter.GradeEngine;
 import com.gradeengine.engine.interpreter.PoliticaArredondamento;
+import com.gradeengine.engine.interpreter.ResultadoAvaliacao;
 import com.gradeengine.engine.interpreter.ResultadoSimulacao;
+import com.gradeengine.engine.interpreter.ValorFormula;
 import com.gradeengine.engine.lexer.ErroLexico;
 import com.gradeengine.engine.parser.ErroDeParse;
 import com.gradeengine.engine.validator.ResultadoValidacao;
+import com.gradeengine.engine.validator.TipoValor;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
@@ -365,5 +368,84 @@ public class GradeEngineTest {
         ContextoDeCalculo exame = new ContextoDeCalculo()
             .adicionar("P1", 5.0).adicionar("P2", 5.0).adicionar("FREQ", 80.0).adicionar("EXAME", 7.0);
         assertEquals(new BigDecimal("6.0"), engine.avaliarDecimal(formula, exame));
+    }
+
+    @Test
+    void avaliaFormulaCategoricaComCurtoCircuitoEDefinir() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        String formula = """
+            // Regra oficial de situação semestral (Frequência mínima 75%)
+            DEFINIR media = MEDIA(N1, N2)
+            SE FREQ < 75 ENTAO
+              RETORNAR "REPROVADO_FALTA"
+            SENAO SE media >= 7 ENTAO
+              RETORNAR "APROVADO"
+            SENAO SE media >= 4 ENTAO
+              DEFINIR media_pos = MEDIA(media, SE_VAZIO(EXAME, 0))
+              SE media_pos >= 5 ENTAO
+                RETORNAR "APROVADO"
+              SENAO
+                RETORNAR "REPROVADO_NOTA"
+              FIM
+            SENAO
+              RETORNAR "REPROVADO_NOTA"
+            FIM
+            """;
+
+        assertEquals(TipoValor.TEXT, engine.inferirTipo(formula));
+        ResultadoValidacao validacao = engine.validarFormula(formula);
+        assertTrue(validacao.valida());
+        assertEquals(TipoValor.TEXT, ((ResultadoValidacao.Valida) validacao).tipoSaida());
+
+        // Frequência insuficiente com média alta -> REPROVADO_FALTA
+        ContextoDeCalculo faltaComMediaAlta = new ContextoDeCalculo()
+            .adicionar("N1", 9.0).adicionar("N2", 9.0).adicionar("FREQ", 60.0);
+        ValorFormula resFalta = engine.avaliarValor(formula, faltaComMediaAlta);
+        assertTrue(resFalta.isTexto());
+        assertEquals("REPROVADO_FALTA", resFalta.comoTexto());
+
+        // Média alta -> APROVADO (sem avaliar ramo de exame)
+        ContextoDeCalculo aprovado = new ContextoDeCalculo()
+            .adicionar("N1", 8.0).adicionar("N2", 7.5).adicionar("FREQ", 90.0);
+        assertEquals("APROVADO", engine.avaliarValor(formula, aprovado).comoTexto());
+
+        // Ramo aninhado com DEFINIR
+        ContextoDeCalculo exameAprovado = new ContextoDeCalculo()
+            .adicionar("N1", 5.0).adicionar("N2", 5.0).adicionar("FREQ", 80.0).adicionar("EXAME", 6.0);
+        ResultadoAvaliacao av = engine.avaliarValorComTrilha(formula, exameAprovado, PoliticaArredondamento.padrao());
+        assertEquals("APROVADO", av.valor().comoTexto());
+        assertTrue(av.passos().stream().anyMatch(p -> "VARIAVEL".equals(p.tipo())));
+        assertTrue(av.passos().stream().anyMatch(p -> "CONDICAO".equals(p.tipo())));
+        assertTrue(av.passos().stream().anyMatch(p -> "RETORNO".equals(p.tipo())));
+    }
+
+    @Test
+    void avaliacaoNumericaDeFormulaCategoricaFalhaComErroDeTipo() {
+        GradeEngine engine = new GradeEngine();
+        String formula = "SE FREQ < 75 ENTAO RETORNAR \"REPROVADO_FALTA\" SENAO RETORNAR \"APROVADO\" FIM";
+        ContextoDeCalculo ctx = new ContextoDeCalculo().adicionar("FREQ", 80.0);
+
+        ErroDoMotor erro = assertThrows(ErroDoMotor.class, () -> engine.avaliarDecimal(formula, ctx));
+        assertTrue(erro.getCause() instanceof ErroDeCalculo.TipoDeSaidaIncompativel);
+        assertEquals(
+            "A fórmula produz saída textual e não pode ser avaliada como valor numérico",
+            erro.getMessage()
+        );
+    }
+
+    @Test
+    void politicaDeArredondamentoNaoAlteraResultadoTextualEMantemTrilhaNumerica() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+        PoliticaArredondamento pol = new PoliticaArredondamento(2, RoundingMode.DOWN);
+
+        ResultadoAvaliacao texto = engine.avaliarValorComTrilha("RETORNAR \"APROVADO\"", new ContextoDeCalculo(), pol);
+        assertEquals("APROVADO", texto.valor().comoTexto());
+        assertTrue(texto.passos().stream().noneMatch(p -> "ARREDONDAMENTO".equals(p.tipo())));
+
+        ContextoDeCalculo ctx = new ContextoDeCalculo().adicionar("N1", 6.1).adicionar("N2", 7.2);
+        ResultadoSimulacao numSim = engine.avaliarDecimalComTrilha("MEDIA(N1, N2)", ctx, pol);
+        ResultadoAvaliacao numAv = engine.avaliarValorComTrilha("MEDIA(N1, N2)", ctx, pol);
+        assertEquals(numSim.resultado(), numAv.valor().comoDecimal());
+        assertEquals(numSim.passos(), numAv.passos());
     }
 }

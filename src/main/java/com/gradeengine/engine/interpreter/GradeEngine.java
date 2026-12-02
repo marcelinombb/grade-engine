@@ -7,7 +7,9 @@ import com.gradeengine.engine.lexer.Lexer;
 import com.gradeengine.engine.lexer.Token;
 import com.gradeengine.engine.parser.ErroDeParse;
 import com.gradeengine.engine.parser.Parser;
+import com.gradeengine.engine.validator.InferidorDeTipo;
 import com.gradeengine.engine.validator.ResultadoValidacao;
+import com.gradeengine.engine.validator.TipoValor;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -39,6 +41,7 @@ public final class GradeEngine {
 
     public double avaliar(String formula, ContextoDeCalculo contexto) throws ErroDoMotor {
         Expr expressao = obterOuParsear(formula);
+        exigirTipoNumerico(expressao);
 
         try {
             return AvaliadorDecimal.avaliar(expressao, contexto, catalogo).doubleValue();
@@ -57,6 +60,7 @@ public final class GradeEngine {
      */
     public BigDecimal avaliarDecimal(String formula, ContextoDeCalculo contexto, PoliticaArredondamento politica) throws ErroDoMotor {
         Expr expressao = obterOuParsear(formula);
+        exigirTipoNumerico(expressao);
         try {
             return AvaliadorDecimal.avaliar(expressao, contexto, politica, catalogo);
         } catch (ErroDeCalculo erro) {
@@ -70,10 +74,56 @@ public final class GradeEngine {
      */
     public ResultadoSimulacao avaliarDecimalComTrilha(String formula, ContextoDeCalculo contexto, PoliticaArredondamento politica) throws ErroDoMotor {
         Expr expressao = obterOuParsear(formula);
+        exigirTipoNumerico(expressao);
         try {
             return AvaliadorDecimal.avaliarComTrilha(expressao, contexto, politica, catalogo);
         } catch (ErroDeCalculo erro) {
             throw ErroDoMotor.calculo(erro);
+        }
+    }
+
+    /**
+     * Avalia a fórmula produzindo resultado tipado ({@link ValorFormula}):
+     * {@code ValorDecimal} para fórmulas numéricas ou {@code ValorTexto} para fórmulas categóricas.
+     */
+    public ValorFormula avaliarValor(String formula, ContextoDeCalculo contexto, PoliticaArredondamento politica) throws ErroDoMotor {
+        Expr expressao = obterOuParsear(formula);
+        try {
+            return AvaliadorFormula.avaliar(expressao, contexto, politica, catalogo);
+        } catch (ErroDeCalculo erro) {
+            throw ErroDoMotor.calculo(erro);
+        }
+    }
+
+    public ValorFormula avaliarValor(String formula, ContextoDeCalculo contexto) throws ErroDoMotor {
+        return avaliarValor(formula, contexto, PoliticaArredondamento.padrao());
+    }
+
+    public ValorFormula avaliarValor(String formula, Map<String, BigDecimal> notas, PoliticaArredondamento politica) throws ErroDoMotor {
+        return avaliarValor(formula, ContextoDeCalculo.deDecimais(notas), politica);
+    }
+
+    /**
+     * Avalia a fórmula produzindo {@link ResultadoAvaliacao} com {@link ValorFormula} e trilha explicativa.
+     */
+    public ResultadoAvaliacao avaliarValorComTrilha(String formula, ContextoDeCalculo contexto, PoliticaArredondamento politica) throws ErroDoMotor {
+        Expr expressao = obterOuParsear(formula);
+        try {
+            return AvaliadorFormula.avaliarComTrilha(expressao, contexto, politica, catalogo);
+        } catch (ErroDeCalculo erro) {
+            throw ErroDoMotor.calculo(erro);
+        }
+    }
+
+    /**
+     * Infere o tipo de saída ({@link TipoValor#NUMERIC} ou {@link TipoValor#TEXT}) da fórmula.
+     */
+    public TipoValor inferirTipo(String formula) throws ErroDoMotor {
+        Expr expressao = obterOuParsear(formula);
+        try {
+            return InferidorDeTipo.inferir(expressao);
+        } catch (ErroDeParse.TipoInvalido erro) {
+            throw ErroDoMotor.parse(erro);
         }
     }
 
@@ -122,7 +172,10 @@ public final class GradeEngine {
     public ResultadoValidacao validarFormula(String formula) {
         try {
             Expr expr = obterOuParsear(formula);
-            return new ResultadoValidacao.Valida(Expr.descrever(expr), Expr.variaveisReferenciadas(expr));
+            TipoValor tipoSaida = InferidorDeTipo.inferir(expr);
+            return new ResultadoValidacao.Valida(Expr.descrever(expr), Expr.variaveisReferenciadas(expr), tipoSaida);
+        } catch (ErroDeParse erro) {
+            return new ResultadoValidacao.Invalida(erro.getMessage());
         } catch (ErroDoMotor erro) {
             return new ResultadoValidacao.Invalida(erro.getMessage());
         }
@@ -153,12 +206,23 @@ public final class GradeEngine {
         Expr expressao;
         try {
             expressao = new Parser(tokens, catalogo).parse();
+            InferidorDeTipo.inferir(expressao);
         } catch (ErroDeParse erro) {
             throw ErroDoMotor.parse(erro);
         }
 
         cache.put(formula, expressao);
         return expressao;
+    }
+
+    private void exigirTipoNumerico(Expr expressao) throws ErroDoMotor {
+        try {
+            if (InferidorDeTipo.inferir(expressao) != TipoValor.NUMERIC) {
+                throw ErroDoMotor.calculo(new ErroDeCalculo.TipoDeSaidaIncompativel());
+            }
+        } catch (ErroDeParse.TipoInvalido erro) {
+            throw ErroDoMotor.parse(erro);
+        }
     }
 
     public int tamanhoCache() {

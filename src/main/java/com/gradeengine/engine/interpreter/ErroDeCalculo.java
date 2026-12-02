@@ -36,4 +36,14 @@ public sealed class ErroDeCalculo extends Exception {
             super("Não foi possivel avaliar expressão");
         }
     }
+
+    public static final class TipoDeSaidaIncompativel extends ErroDeCalculo {
+        public TipoDeSaidaIncompativel() {
+            this("A fórmula produz saída textual e não pode ser avaliada como valor numérico");
+        }
+
+        public TipoDeSaidaIncompativel(String mensagem) {
+            super(mensagem);
+        }
+    }
 }
