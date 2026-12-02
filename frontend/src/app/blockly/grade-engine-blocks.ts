@@ -2,6 +2,38 @@ import * as Blockly from 'blockly';
 
 let registrado = false;
 
+export interface WorkspaceOutputConfig {
+  outputType: 'NUMERIC' | 'CATEGORICAL';
+  allowedOutputs: string[];
+}
+
+const workspaceConfigs = new WeakMap<Blockly.Workspace, WorkspaceOutputConfig>();
+
+export function definirConfigWorkspace(
+  workspace: Blockly.Workspace | null | undefined,
+  outputType: 'NUMERIC' | 'CATEGORICAL',
+  allowedOutputs: string[] = []
+): void {
+  if (!workspace) return;
+  workspaceConfigs.set(workspace, {
+    outputType: outputType === 'CATEGORICAL' ? 'CATEGORICAL' : 'NUMERIC',
+    allowedOutputs: (allowedOutputs || []).filter(Boolean)
+  });
+}
+
+function obterConfigWorkspace(workspace: Blockly.Workspace | null | undefined): WorkspaceOutputConfig {
+  if (!workspace) {
+    return { outputType: 'NUMERIC', allowedOutputs: [] };
+  }
+  const direta = workspaceConfigs.get(workspace);
+  if (direta) return direta;
+  const target = (workspace as unknown as { targetWorkspace?: Blockly.Workspace }).targetWorkspace;
+  if (target) {
+    return workspaceConfigs.get(target) ?? { outputType: 'NUMERIC', allowedOutputs: [] };
+  }
+  return { outputType: 'NUMERIC', allowedOutputs: [] };
+}
+
 function criarPillSvg(texto: string, largura: number, variante: 'add' | 'remove'): string {
   const fill = variante === 'add' ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.10)';
   const safeText = texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -267,12 +299,15 @@ export function registrarBlocosGradeEngine(): void {
 
   Blockly.Blocks['ge_retornar'] = {
     init(this: Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }) {
-      this.outputType_ = 'NUMERIC';
+      const cfg = obterConfigWorkspace(this.workspace);
+      this.outputType_ = cfg.outputType;
       this.setColour('#116964');
       this.setPreviousStatement(true, 'Stmt');
       this.setInputsInline(true);
       this.setTooltip('Devolve o resultado final deste bloco');
-      this.appendValueInput('VALUE').setCheck('Number').appendField('RETORNAR');
+      this.appendValueInput('VALUE')
+        .setCheck(this.outputType_ === 'CATEGORICAL' ? ['Number', 'String'] : 'Number')
+        .appendField('RETORNAR');
     },
     saveExtraState(this: Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }) {
       return { outputType: this.outputType_ ?? 'NUMERIC' };
@@ -285,13 +320,18 @@ export function registrarBlocosGradeEngine(): void {
 
   Blockly.Blocks['ge_status'] = {
     init(this: Blockly.Block) {
+      const cfg = obterConfigWorkspace(this.workspace);
       this.setOutput(true, 'String');
       this.setInputsInline(true);
       this.setColour('#7c3aed');
       this.setTooltip('Status ou conceito textual retornado pela fórmula categórica');
-      this.appendDummyInput('BODY')
-        .appendField('Status')
-        .appendField(new Blockly.FieldTextInput('APROVADO'), 'VALUE');
+      const body = this.appendDummyInput('BODY').appendField('Status');
+      if (cfg.allowedOutputs.length > 0) {
+        const opcoes: [string, string][] = cfg.allowedOutputs.map(item => [item, item]);
+        body.appendField(new Blockly.FieldDropdown(opcoes), 'VALUE');
+      } else {
+        body.appendField(new Blockly.FieldTextInput('APROVADO'), 'VALUE');
+      }
     }
   };
 
@@ -658,11 +698,17 @@ export function configurarBlocoStatus(block: Blockly.Block, allowedOutputs: stri
 export function configurarTipoSaidaWorkspace(
   workspace: Blockly.Workspace,
   outputType: 'NUMERIC' | 'CATEGORICAL',
-  allowedOutputs: string[] = []
+  allowedOutputs: string[] = [],
+  preservarConectados = false
 ): void {
+  definirConfigWorkspace(workspace, outputType, allowedOutputs);
   const checkTipo: string | string[] = outputType === 'CATEGORICAL' ? ['Number', 'String'] : 'Number';
   semEventos(() => {
     for (const blk of workspace.getBlocksByType('ge_retornar', false)) {
+      const target = blk.getInputTargetBlock('VALUE');
+      if (preservarConectados && outputType === 'NUMERIC' && target?.type === 'ge_status') {
+        continue;
+      }
       (blk as Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }).outputType_ = outputType;
       blk.getInput('VALUE')?.setCheck(checkTipo);
     }
@@ -670,6 +716,10 @@ export function configurarTipoSaidaWorkspace(
       configurarBlocoStatus(blk, allowedOutputs);
     }
   });
+}
+
+function shadowStatus(valor: string): Record<string, unknown> {
+  return { shadow: { type: 'ge_status', fields: { VALUE: valor } } };
 }
 
 export function criarToolboxConfig(
@@ -834,13 +884,15 @@ export function criarToolboxConfig(
               DO0: {
                 block: {
                   type: 'ge_retornar',
-                  inputs: { VALUE: shadowVar('N1') }
+                  ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+                  inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(statusInicial) : shadowVar('N1') }
                 }
               },
               ELSE: {
                 block: {
                   type: 'ge_retornar',
-                  inputs: { VALUE: shadowNum(0) }
+                  ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+                  inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(allowedOutputs[1] || 'REPROVADO') : shadowNum(0) }
                 }
               }
             }
@@ -860,7 +912,8 @@ export function criarToolboxConfig(
               DO0: {
                 block: {
                   type: 'ge_retornar',
-                  inputs: { VALUE: shadowVar('N1') }
+                  ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+                  inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(statusInicial) : shadowVar('N1') }
                 }
               },
               COND1: {
@@ -873,13 +926,15 @@ export function criarToolboxConfig(
               DO1: {
                 block: {
                   type: 'ge_retornar',
-                  inputs: { VALUE: shadowVar('N1') }
+                  ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+                  inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(allowedOutputs[1] || 'EXAME') : shadowVar('N1') }
                 }
               },
               ELSE: {
                 block: {
                   type: 'ge_retornar',
-                  inputs: { VALUE: shadowNum(0) }
+                  ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+                  inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(allowedOutputs[2] || 'REPROVADO') : shadowNum(0) }
                 }
               }
             }
@@ -887,7 +942,8 @@ export function criarToolboxConfig(
           {
             kind: 'block',
             type: 'ge_retornar',
-            inputs: { VALUE: shadowNum(0) }
+            ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+            inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(statusInicial) : shadowNum(0) }
           },
           { kind: 'block', type: 'ge_formula_root' }
         ]

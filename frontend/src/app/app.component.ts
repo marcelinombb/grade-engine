@@ -829,9 +829,19 @@ export class AppComponent implements OnInit {
 
   // Guia & Receitas
   carregarReceita(expr: string): void {
+    const val = window.validarFormula?.(expr);
+    if (val?.valida && val.tipoSaida === 'TEXT' && this.outputType() !== 'CATEGORICAL') {
+      this.outputType.set('CATEGORICAL');
+      this.mostrarToast('Receita categórica carregada — tipo de saída ajustado para CATEGORICAL.', 'info');
+    } else if (val?.valida && val.tipoSaida === 'NUMERIC' && this.outputType() !== 'NUMERIC') {
+      this.outputType.set('NUMERIC');
+      this.allowedOutputsInput.set('');
+      this.mostrarToast('Receita numérica carregada — tipo de saída ajustado para NUMERIC.', 'info');
+    } else {
+      this.mostrarToast('Receita carregada no Editor DSL!', 'info');
+    }
     this.aoMudarExpressao(expr);
     this.activeTab.set('studio');
-    this.mostrarToast('Receita carregada no Editor DSL!', 'info');
   }
 
   // Toast Notifications (Signals)

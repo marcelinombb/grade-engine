@@ -17,6 +17,7 @@ import {
   configurarTipoSaidaWorkspace,
   criarTemaGradeEngine,
   criarToolboxConfig,
+  definirConfigWorkspace,
   registrarBlocosGradeEngine
 } from '../../blockly/grade-engine-blocks';
 import { gerarDslDoWorkspace } from '../../blockly/dsl-code-generator';
@@ -64,8 +65,9 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
       const ot = this.outputType();
       const cat = this.allowedOutputs();
       if (!this.workspace) return;
+      definirConfigWorkspace(this.workspace, ot, cat);
       this.workspace.updateToolbox(criarToolboxConfig(ot, cat));
-      configurarTipoSaidaWorkspace(this.workspace, ot, cat);
+      configurarTipoSaidaWorkspace(this.workspace, ot, cat, false);
     });
 
     effect(() => {
@@ -104,6 +106,8 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     });
 
     this.workspace.registerToolboxCategoryCallback('GE_VARS', () => this.construirFlyoutVariaveis());
+    definirConfigWorkspace(this.workspace, this.outputType(), this.allowedOutputs());
+    this.workspace.updateToolbox(criarToolboxConfig(this.outputType(), this.allowedOutputs()));
 
     this.resizeObserver = new ResizeObserver(() => {
       if (this.workspace) {
@@ -266,8 +270,9 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
       this.isLoadingFromDsl = true;
       if (wasEnabled) Blockly.Events.disable();
       this.workspace.clear();
+      definirConfigWorkspace(this.workspace, this.outputType(), this.allowedOutputs());
       Blockly.serialization.workspaces.load(state, this.workspace);
-      configurarTipoSaidaWorkspace(this.workspace, this.outputType(), this.allowedOutputs());
+      configurarTipoSaidaWorkspace(this.workspace, this.outputType(), this.allowedOutputs(), true);
       this.workspace.clearUndo();
     } finally {
       if (wasEnabled) Blockly.Events.enable();

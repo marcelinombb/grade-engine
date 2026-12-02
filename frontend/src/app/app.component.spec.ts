@@ -7,7 +7,7 @@ import { OfflineStoreService } from './services/offline-store.service';
 import { GovernanceService } from './services/governance.service';
 import { astParaEstadoBlockly, astParaEstadoBlocklyComAvisos, extrairComentarioCabecalho } from './blockly/ast-to-blockly';
 import { gerarDslDoWorkspace } from './blockly/dsl-code-generator';
-import { configurarTipoSaidaWorkspace, registrarBlocosGradeEngine } from './blockly/grade-engine-blocks';
+import { configurarTipoSaidaWorkspace, definirConfigWorkspace, registrarBlocosGradeEngine } from './blockly/grade-engine-blocks';
 import { AstNode } from './models/visual-formula.model';
 import * as Blockly from 'blockly';
 
@@ -157,6 +157,24 @@ describe('Blockly AST Mapper', () => {
 
     configurarTipoSaidaWorkspace(ws, 'CATEGORICAL', []);
     expect(status.getField('VALUE') instanceof Blockly.FieldTextInput).toBeTrue();
+    ws.dispose();
+  });
+
+  it('deve permitir encaixe de ge_status em novo ge_retornar apenas em workspace CATEGORICAL', () => {
+    registrarBlocosGradeEngine();
+    const ws = new Blockly.Workspace();
+
+    definirConfigWorkspace(ws, 'CATEGORICAL', ['APROVADO', 'EXAME']);
+    const retCat = ws.newBlock('ge_retornar');
+    const stCat = ws.newBlock('ge_status');
+    expect(stCat.getField('VALUE') instanceof Blockly.FieldDropdown).toBeTrue();
+    expect(stCat.outputConnection?.connect(retCat.getInput('VALUE')!.connection!)).toBeTrue();
+
+    definirConfigWorkspace(ws, 'NUMERIC', []);
+    const retNum = ws.newBlock('ge_retornar');
+    const stNum = ws.newBlock('ge_status');
+    const checker = ws.connectionChecker;
+    expect(checker.canConnect(stNum.outputConnection!, retNum.getInput('VALUE')!.connection!, false)).toBeFalse();
     ws.dispose();
   });
 });
