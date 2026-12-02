@@ -12,6 +12,10 @@ import {
   PassoDeCalculo,
   ResultadoMeta
 } from './services/formula.service';
+import { ToastService, ToastTipo } from './services/toast.service';
+import { OfflineStoreService } from './services/offline-store.service';
+import { GovernanceService, ShadowRunSummary } from './services/governance.service';
+import { GuiaFormulasComponent } from './components/guia-formulas/guia-formulas.component';
 
 declare global {
   interface Window {
@@ -43,47 +47,17 @@ declare global {
   }
 }
 
-interface OfflineStore {
-  formulas: Formula[];
-  versions: Record<string, FormulaVersion[]>;
-  tests: Record<string, FormulaTestCase[]>;
-}
-
-interface ToastItem {
-  id: number;
-  mensagem: string;
-  tipo: 'success' | 'error' | 'info' | 'warning';
-}
-
-interface ShadowRunRow {
-  aluno: string;
-  inputs: Record<string, number>;
-  notaBase: number | null;
-  notaCandidata: number | null;
-  delta: number | null;
-  mudouSituacao: boolean;
-  situacaoBase: string;
-  situacaoCandidata: string;
-}
-
-interface ShadowRunSummary {
-  total: number;
-  subiram: number;
-  cairam: number;
-  mantiveram: number;
-  mudaramSituacao: number;
-  rows: ShadowRunRow[];
-}
-
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule],
-  templateUrl: './app.component.html',
-  styleUrls: ['./app.component.css']
+  imports: [CommonModule, FormsModule, GuiaFormulasComponent],
+  templateUrl: './app.component.html'
 })
 export class AppComponent implements OnInit {
   private formulaService = inject(FormulaService);
+  private toastService = inject(ToastService);
+  private offlineStore = inject(OfflineStoreService);
+  private governance = inject(GovernanceService);
 
   // ==========================================
   // SIGNALS STATE (Angular 20 Signals First)
@@ -94,9 +68,6 @@ export class AppComponent implements OnInit {
   readonly modalConfigApi = signal<boolean>(false);
   readonly apiUrlInput = signal<string>('');
   readonly apiCheckLoading = signal<boolean>(false);
-
-  private readonly OFFLINE_STORAGE_KEY = 'grade_engine_studio_data_v1';
-  private offlineStore: OfflineStore | null = null;
 
   // Fórmulas
   readonly formulas = signal<Formula[]>([]);
@@ -125,8 +96,7 @@ export class AppComponent implements OnInit {
   readonly targetResult = signal<ResultadoMeta | null>(null);
 
   // Toasts (Notificações modernas sem alert)
-  readonly toasts = signal<ToastItem[]>([]);
-  private nextToastId = 1;
+  readonly toasts = this.toastService.toasts;
 
   // Comparador de Impacto entre Versões (Shadow Run Pedagógico)
   readonly shadowBaseVersion = signal<string>('');
@@ -215,46 +185,7 @@ export class AppComponent implements OnInit {
     return 'Contrato válido: todas as variáveis estão declaradas no schema de entradas.';
   });
 
-  readonly historyDslSpec = computed(() => {
-    const v = this.currentVersion();
-    if (!v) return 'Nenhuma versão selecionada.';
-
-    const inputsLines = Object.entries(v.inputsSchema || {}).map(([k, d]) => {
-      const nome = d.nome || d.name || k;
-      const tipo = d.tipo || d.type || 'DECIMAL';
-      const min = d.min !== undefined ? d.min : 0;
-      const max = d.max !== undefined ? d.max : 10;
-      const req = d.obrigatorio !== undefined ? d.obrigatorio : (d.required !== undefined ? d.required : true);
-      const desc = d.descricao || d.description || '';
-      return `    ${nome}: ${tipo} [min=${min}, max=${max}, required=${req}] // ${desc}`;
-    }).join('\n');
-
-    return `
-// AUDITORIA E ESPECIFICAÇÃO FORMAL DA VERSÃO ${v.version}
-Fórmula: ${v.formulaCode}
-Status: ${v.status}
-Criada em: ${v.createdAt || 'N/A'}
-Publicada em: ${v.publishedAt || 'Não publicada'}
-Publicada por: ${v.publishedBy || 'N/A'}
-
-FORMULA ${v.formulaCode} {
-  INPUTS {
-${inputsLines}
-  }
-
-  POLICY {
-    precision: ${v.roundingPolicy?.precision || 1}
-    mode: ${v.roundingPolicy?.mode || 'HALF_UP'}
-  }
-
-  CALCULATE {
-    resultado = ${v.expression}
-  }
-
-  OUTPUT resultado
-}
-    `.trim();
-  });
+  readonly historyDslSpec = computed(() => this.governance.gerarEspecificacaoFormal(this.currentVersion()));
 
   // ==========================================
   // INICIALIZAÇÃO E PERSISTÊNCIA OFFLINE
@@ -296,110 +227,11 @@ ${inputsLines}
 
   resetarDadosDemoOffline(): void {
     if (!confirm('Restaurar todas as fórmulas, versões e testes de demonstração locais?')) return;
-    try {
-      localStorage.removeItem(this.OFFLINE_STORAGE_KEY);
-    } catch {
-      // ignore
-    }
-    this.offlineStore = this.criarStoreDemoInicial();
-    this.persistirOfflineStore();
+    this.offlineStore.restaurarDemo();
     this.modalConfigApi.set(false);
     if (!this.apiOnline()) {
       this.carregarMockFallback();
     }
-  }
-
-  private getOfflineStore(): OfflineStore {
-    if (this.offlineStore) return this.offlineStore;
-    try {
-      const raw = localStorage.getItem(this.OFFLINE_STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as OfflineStore;
-        if (parsed && Array.isArray(parsed.formulas) && parsed.formulas.length > 0) {
-          this.offlineStore = parsed;
-          return parsed;
-        }
-      }
-    } catch {
-      // ignore corrupted storage
-    }
-    this.offlineStore = this.criarStoreDemoInicial();
-    this.persistirOfflineStore();
-    return this.offlineStore;
-  }
-
-  private persistirOfflineStore(): void {
-    if (!this.offlineStore) return;
-    try {
-      localStorage.setItem(this.OFFLINE_STORAGE_KEY, JSON.stringify(this.offlineStore));
-    } catch {
-      // ignore storage quota errors
-    }
-  }
-
-  private criarStoreDemoInicial(): OfflineStore {
-    const now = new Date().toISOString();
-    return {
-      formulas: [
-        {
-          code: 'MEDIA_ANUAL',
-          name: 'Média Anual com Recuperação',
-          description: 'Calcula a média de duas etapas regulares (N1 e N2). Se menor que 6.0, calcula a média entre a média regular e a prova de recuperação (REC).',
-          category: 'EDUCACAO_BASICA'
-        },
-        {
-          code: 'MEDIA_PONDERADA_GRADUACAO',
-          name: 'Média Ponderada da Graduação (P1x2 + P2x3 + Trabx1)',
-          description: 'Ponderação clássica de graduação: P1 tem peso 2, P2 tem peso 3 e Trabalhos tem peso 1.',
-          category: 'ENSINO_SUPERIOR'
-        }
-      ],
-      versions: {
-        MEDIA_ANUAL: [
-          {
-            id: 'demo_v1_media_anual',
-            formulaCode: 'MEDIA_ANUAL',
-            version: '1.0',
-            expression: 'SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))',
-            inputsSchema: {
-              N1: { nome: 'N1', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota do 1º Semestre' },
-              N2: { nome: 'N2', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota do 2º Semestre' },
-              REC: { nome: 'REC', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: false, descricao: 'Prova de Recuperação Semestral' }
-            },
-            roundingPolicy: { precision: 1, mode: 'HALF_UP' },
-            status: 'DRAFT',
-            createdAt: now
-          }
-        ],
-        MEDIA_PONDERADA_GRADUACAO: [
-          {
-            id: 'demo_v1_media_ponderada',
-            formulaCode: 'MEDIA_PONDERADA_GRADUACAO',
-            version: '1.0',
-            expression: 'ARRED((P1 * 2 + P2 * 3 + TRAB * 1) / 6, 2)',
-            inputsSchema: {
-              P1: { nome: 'P1', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Prova 1 (Peso 2)' },
-              P2: { nome: 'P2', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Prova 2 (Peso 3)' },
-              TRAB: { nome: 'TRAB', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Trabalhos Práticos (Peso 1)' }
-            },
-            roundingPolicy: { precision: 2, mode: 'HALF_UP' },
-            status: 'DRAFT',
-            createdAt: now
-          }
-        ]
-      },
-      tests: {
-        'MEDIA_ANUAL::1.0': [
-          { id: 't1', description: 'Aprovado direto sem necessidade de recuperação', inputs: { N1: 7.0, N2: 8.0 }, expectedOutput: 7.5 },
-          { id: 't2', description: 'Recuperação aplicada com sucesso', inputs: { N1: 4.0, N2: 4.0, REC: 8.0 }, expectedOutput: 6.0 },
-          { id: 't3', description: 'Recuperação insuficiente para aprovação', inputs: { N1: 2.0, N2: 4.0, REC: 4.0 }, expectedOutput: 3.5 }
-        ],
-        'MEDIA_PONDERADA_GRADUACAO::1.0': [
-          { id: 't4', description: 'Cálculo ponderado regular', inputs: { P1: 7.5, P2: 8.2, TRAB: 9.0 }, expectedOutput: 8.1 },
-          { id: 't5', description: 'Nota máxima em todas as etapas', inputs: { P1: 10.0, P2: 10.0, TRAB: 10.0 }, expectedOutput: 10.0 }
-        ]
-      }
-    };
   }
 
   carregarFormulas(): void {
@@ -421,10 +253,10 @@ ${inputsLines}
   }
 
   private carregarMockFallback(): void {
-    const store = this.getOfflineStore();
-    this.formulas.set([...store.formulas]);
-    if (store.formulas.length > 0) {
-      this.selecionarFormula(store.formulas[0].code);
+    const formulas = this.offlineStore.obterStore().formulas;
+    this.formulas.set([...formulas]);
+    if (formulas.length > 0) {
+      this.selecionarFormula(formulas[0].code);
     }
   }
 
@@ -452,27 +284,8 @@ ${inputsLines}
   }
 
   private carregarVersaoMock(code: string): void {
-    const store = this.getOfflineStore();
-    if (!store.versions[code] || store.versions[code].length === 0) {
-      store.versions[code] = [
-        {
-          id: 'v1_' + Date.now(),
-          formulaCode: code,
-          version: '1.0',
-          expression: 'MEDIA(N1, N2)',
-          inputsSchema: {
-            N1: { nome: 'N1', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota 1' },
-            N2: { nome: 'N2', tipo: 'DECIMAL', min: 0, max: 10, obrigatorio: true, descricao: 'Nota 2' }
-          },
-          roundingPolicy: { precision: 1, mode: 'HALF_UP' },
-          status: 'DRAFT',
-          createdAt: new Date().toISOString()
-        }
-      ];
-      this.persistirOfflineStore();
-    }
-    const list = store.versions[code];
-    this.versions.set([...list]);
+    const list = this.offlineStore.garantirVersoes(code);
+    this.versions.set(list);
     this.selecionarVersaoObj(list[0]);
   }
 
@@ -574,16 +387,7 @@ ${inputsLines}
   }
 
   private sincronizarVersaoOffline(formulaCode: string, versaoAtualizada: FormulaVersion): void {
-    const store = this.getOfflineStore();
-    const list = store.versions[formulaCode] || [];
-    const idx = list.findIndex(item => item.version === versaoAtualizada.version);
-    if (idx >= 0) {
-      list[idx] = versaoAtualizada;
-    } else {
-      list.push(versaoAtualizada);
-    }
-    store.versions[formulaCode] = [...list];
-    this.persistirOfflineStore();
+    this.offlineStore.sincronizarVersao(formulaCode, versaoAtualizada);
   }
 
   adicionarInputRapido(nome: string): void {
@@ -708,10 +512,6 @@ ${inputsLines}
   }
 
   // Test Harness & Quality Gate
-  private getTestStorageKey(code: string, version: string): string {
-    return `${code}::${version}`;
-  }
-
   carregarTestes(): void {
     const f = this.currentFormula();
     const v = this.currentVersion();
@@ -723,9 +523,7 @@ ${inputsLines}
         error: () => this.testCases.set([])
       });
     } else {
-      const store = this.getOfflineStore();
-      const key = this.getTestStorageKey(f.code, v.version);
-      this.testCases.set([...(store.tests[key] || [])]);
+      this.testCases.set(this.offlineStore.listarTestes(f.code, v.version));
     }
   }
 
@@ -860,9 +658,7 @@ ${inputsLines}
     } else {
       const novaLista = this.testCases().filter(t => t.id !== testId);
       this.testCases.set(novaLista);
-      const store = this.getOfflineStore();
-      store.tests[this.getTestStorageKey(f.code, v.version)] = novaLista;
-      this.persistirOfflineStore();
+      this.offlineStore.salvarTestes(f.code, v.version, novaLista);
       this.testReport.set(null);
     }
   }
@@ -980,14 +776,12 @@ ${inputsLines}
   }
 
   // Toast Notifications (Signals)
-  mostrarToast(mensagem: string, tipo: 'success' | 'error' | 'info' | 'warning' = 'info'): void {
-    const id = this.nextToastId++;
-    this.toasts.update(list => [...list, { id, mensagem, tipo }]);
-    setTimeout(() => this.fecharToast(id), 4000);
+  mostrarToast(mensagem: string, tipo: ToastTipo = 'info'): void {
+    this.toastService.mostrar(mensagem, tipo);
   }
 
   fecharToast(id: number): void {
-    this.toasts.update(list => list.filter(t => t.id !== id));
+    this.toastService.fechar(id);
   }
 
   // Clique-para-inserir variável do Schema no Editor
@@ -1001,19 +795,7 @@ ${inputsLines}
     const f = this.currentFormula();
     const v = this.currentVersion();
     if (!f || !v) return;
-    const conteudo = `# Ata de Governança — ${f.name} (${f.code})\n\n` +
-      `- **Versão:** v${v.version}\n` +
-      `- **Status:** ${v.status}\n` +
-      `- **Categoria:** ${f.category}\n` +
-      `- **Criada em:** ${v.createdAt || 'N/A'}\n` +
-      `- **Publicada em:** ${v.publishedAt || 'Não publicada'}\n` +
-      `- **Publicada por:** ${v.publishedBy || 'N/A'}\n` +
-      `- **Arredondamento:** ${this.roundPrecision()} casa(s), modo \`${this.roundMode()}\`\n\n` +
-      `## Especificação Formal\n\n\`\`\`text\n${this.historyDslSpec().trim()}\n\`\`\`\n\n` +
-      `## Quality Gate (Casos de Teste: ${this.testCases().length})\n\n` +
-      this.testCases().map(t => `- **${t.description}**: entradas \`${JSON.stringify(t.inputs)}\` → esperado **${t.expectedOutput}**`).join('\n') +
-      `\n`;
-    this.baixarArquivo(`${f.code}_v${v.version}_ata.md`, conteudo, 'text/markdown;charset=utf-8');
+    this.governance.exportarAtaMarkdown(f, v, this.historyDslSpec(), this.politicaAtual(), this.testCases());
     this.mostrarToast('Ata de Governança (Markdown) exportada!', 'success');
   }
 
@@ -1021,25 +803,12 @@ ${inputsLines}
     const f = this.currentFormula();
     const v = this.currentVersion();
     if (!f || !v) return;
-    const payload = {
-      exportedAt: new Date().toISOString(),
-      formula: f,
-      version: { ...v, expression: this.expression(), roundingPolicy: { precision: Number(this.roundPrecision()), mode: this.roundMode() } },
-      testCases: this.testCases(),
-      lastQualityGateReport: this.testReport()
-    };
-    this.baixarArquivo(`${f.code}_v${v.version}_ficha.json`, JSON.stringify(payload, null, 2), 'application/json;charset=utf-8');
+    this.governance.exportarFichaJson(f, v, this.expression(), this.politicaAtual(), this.testCases(), this.testReport());
     this.mostrarToast('Ficha de Governança (JSON) exportada!', 'success');
   }
 
-  private baixarArquivo(filename: string, content: string, mimeType: string): void {
-    const blob = new Blob([content], { type: mimeType });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = filename;
-    a.click();
-    URL.revokeObjectURL(url);
+  private politicaAtual(): RoundingPolicy {
+    return { precision: Number(this.roundPrecision()), mode: this.roundMode() };
   }
 
   // Comparador de Impacto entre Versões (Shadow Run Pedagógico)
@@ -1054,73 +823,28 @@ ${inputsLines}
     if (!baseVer) return;
 
     const candKey = this.shadowCandidateVersion();
-    const candExpr = candKey === '__EDITOR__'
-      ? (this.expression() || '').trim()
-      : (this.versions().find(item => item.version === candKey)?.expression || '').trim();
+    const candVer = candKey === '__EDITOR__' ? null : this.versions().find(item => item.version === candKey);
+    const candExpr = (candVer ? candVer.expression : this.expression() || '').trim();
 
     if (!baseVer.expression || !candExpr) {
       this.mostrarToast('Selecione uma versão base e uma candidata válidas.', 'warning');
       return;
     }
 
-    const keys = this.schemaKeys();
-    const perfis = [
-      { aluno: 'Ana Silva (Alto desempenho)', fator: 0.92, rec: 0.9 },
-      { aluno: 'Bruno Costa (Bom)', fator: 0.78, rec: 0.8 },
-      { aluno: 'Carla Souza (No limite)', fator: 0.60, rec: 0.65 },
-      { aluno: 'Diego Lima (Quase lá)', fator: 0.56, rec: 0.72 },
-      { aluno: 'Eduarda Melo (Recuperação forte)', fator: 0.42, rec: 0.85 },
-      { aluno: 'Felipe Rocha (Recuperação média)', fator: 0.45, rec: 0.65 },
-      { aluno: 'Gabriela Dias (Recuperação fraca)', fator: 0.35, rec: 0.45 },
-      { aluno: 'Henrique Alves (Baixo)', fator: 0.25, rec: 0.30 },
-      { aluno: 'Isabela Nunes (Assimetria)', fator: 0.85, rec: 0.40 },
-      { aluno: 'João Pedro (Nota máxima)', fator: 1.0, rec: 1.0 }
-    ];
-
-    const corte = Number(this.shadowPassingGrade());
     const rpBase = baseVer.roundingPolicy || { precision: 1, mode: 'HALF_UP' };
-    const rpCand = candKey === '__EDITOR__'
-      ? { precision: Number(this.roundPrecision()), mode: this.roundMode() }
-      : (this.versions().find(item => item.version === candKey)?.roundingPolicy || rpBase);
+    const rpCand = candVer ? (candVer.roundingPolicy || rpBase) : this.politicaAtual();
 
-    const rows: ShadowRunRow[] = perfis.map((p, idx) => {
-      const inputs: Record<string, number> = {};
-      keys.forEach((k, kIdx) => {
-        const min = this.getInputMin(k);
-        const max = this.getInputMax(k);
-        const isRec = k.toUpperCase().includes('REC') || k.toUpperCase().includes('SUB');
-        const variacao = ((idx + kIdx) % 3 === 0 ? -0.05 : ((idx + kIdx) % 3 === 1 ? 0.05 : 0));
-        const f = Math.max(0, Math.min(1, (isRec ? p.rec : p.fator) + variacao));
-        inputs[k] = Number((min + (max - min) * f).toFixed(1));
-      });
-
-      const rBase = avaliador(baseVer.expression, inputs, rpBase);
-      const rCand = avaliador(candExpr, inputs, rpCand);
-      const notaBase = rBase.ok && rBase.resultado !== undefined ? rBase.resultado : null;
-      const notaCandidata = rCand.ok && rCand.resultado !== undefined ? rCand.resultado : null;
-      const delta = notaBase !== null && notaCandidata !== null ? Number((notaCandidata - notaBase).toFixed(2)) : null;
-      const sitBase = notaBase !== null ? (notaBase >= corte ? 'Aprovado' : 'Reprovado') : 'Erro';
-      const sitCand = notaCandidata !== null ? (notaCandidata >= corte ? 'Aprovado' : 'Reprovado') : 'Erro';
-
-      return {
-        aluno: p.aluno,
-        inputs,
-        notaBase,
-        notaCandidata,
-        delta,
-        mudouSituacao: sitBase !== sitCand,
-        situacaoBase: sitBase,
-        situacaoCandidata: sitCand
-      };
-    });
-
-    const subiram = rows.filter(r => r.delta !== null && r.delta > 0).length;
-    const cairam = rows.filter(r => r.delta !== null && r.delta < 0).length;
-    const mantiveram = rows.filter(r => r.delta !== null && r.delta === 0).length;
-    const mudaramSituacao = rows.filter(r => r.mudouSituacao).length;
-
-    this.shadowReport.set({ total: rows.length, subiram, cairam, mantiveram, mudaramSituacao, rows });
-    this.mostrarToast(`Comparação concluída em ${rows.length} alunos simulados.`, 'success');
+    const relatorio = this.governance.executarShadowRun(
+      avaliador,
+      this.currentVersion()?.inputsSchema || {},
+      baseVer.expression,
+      rpBase,
+      candExpr,
+      rpCand,
+      Number(this.shadowPassingGrade())
+    );
+    this.shadowReport.set(relatorio);
+    this.mostrarToast('Comparação concluída em ' + relatorio.total + ' alunos simulados.', 'success');
   }
 
   // Modais Submissões
@@ -1144,10 +868,7 @@ ${inputsLines}
         }
       });
     } else {
-      const store = this.getOfflineStore();
-      store.formulas = [...store.formulas, nova];
-      this.persistirOfflineStore();
-      this.formulas.set([...store.formulas]);
+      this.formulas.set(this.offlineStore.adicionarFormula(nova));
       this.modalNovaFormula.set(false);
       this.selecionarFormula(nova.code);
     }
@@ -1276,9 +997,7 @@ ${inputsLines}
       };
       const novaLista = [...this.testCases(), novoCaso];
       this.testCases.set(novaLista);
-      const store = this.getOfflineStore();
-      store.tests[this.getTestStorageKey(f.code, v.version)] = novaLista;
-      this.persistirOfflineStore();
+      this.offlineStore.salvarTestes(f.code, v.version, novaLista);
       this.modalNovoTeste.set(false);
     }
   }

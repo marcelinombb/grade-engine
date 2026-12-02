@@ -569,3 +569,8 @@ Após a consolidação das capacidades da DSL e da plataforma de governança, um
 3. **Contratos REST Tipados (`FormulaDtos`) e `ApiExceptionHandler`:**
    * Substituído o parsing manual de `JsonNode` em `FormulaController` por `records` imutáveis em `FormulaDtos` com `@JsonAlias` (mantendo compatibilidade total com `snake_case` e `camelCase` e enriquecendo automaticamente o schema OpenAPI/Swagger).
    * Centralizado o tratamento HTTP 400/422 em `ApiExceptionHandler` (`@RestControllerAdvice`) e removida a injeção direta de repositórios no controller em favor dos Application Services.
+4. **Modularização do Formula Studio (Angular 20):**
+   * `AppComponent` reduzido de 1.285 para ~1.000 linhas com a extração de `ToastService` (notificações com Signals), `OfflineStoreService` (persistência `localStorage` e dados demo) e `GovernanceService` (especificação formal, Ata `.md`/`.json` e Shadow Run com avaliador injetado, testável sem DOM).
+   * Aba de documentação extraída para o componente standalone `GuiaFormulasComponent` (`OnPush`, comunicação via `output<string>()`).
+   * Estilos movidos de `app.component.css` para `styles.css` global, permitindo reuso pelos subcomponentes sem duplicação.
+   * `app.component.spec.ts` (scaffold quebrado do CLI) substituído por testes reais do componente e dos três serviços.

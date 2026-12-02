@@ -1,0 +1,313 @@
+<div style="display: flex; flex-direction: column; gap: 24px;">
+
+  <!-- Visão Geral -->
+  <div class="card">
+    <div class="card-header">
+      <span class="card-title">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        Visão Geral da Linguagem DSL do Grade Engine
+      </span>
+    </div>
+    <div style="font-size: 14px; line-height: 1.6; color: var(--text-muted);">
+      A DSL do Grade Engine é uma linguagem puramente determinística para cálculo e fechamento de notas escolares e universitárias. 
+      Ela conta com precisão decimal exata via <code>BigDecimal</code> e suporta tanto o formato compacto de funções quanto a <strong>sintaxe legível estilo Portugol</strong> (<code>DEFINIR</code>, <code>SE ... ENTAO ... SENAO ... FIM</code>), pensada para coordenação pedagógica.
+    </div>
+  </div>
+
+  <!-- Sintaxe Amigável (Estilo Portugol) -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Sintaxe Amigável (Estilo Portugol &amp; Variáveis Intermediárias)</span></div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
+      <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">DEFINIR nome = expressao</div>
+        <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">
+          Cria variáveis intermediárias para evitar repetir cálculos. Elas <strong>não</strong> precisam ser cadastradas no Schema e aparecem passo a passo no Memorial de Cálculo.
+        </div>
+        <code style="font-size: 12px;">DEFINIR media_parcial = MEDIA(N1, N2)</code>
+      </div>
+      <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">SE ... ENTAO ... SENAO ... FIM</div>
+        <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">
+          Escreva regras condicionais em português claro, sem excesso de parênteses ou vírgulas. Aceita acentos (<code>ENTÃO</code>/<code>SENÃO</code>) e encadeamento <code>SENAO SE</code>.
+        </div>
+        <code style="font-size: 12px;">SE media_parcial &gt;= 6 ENTAO media_parcial SENAO SE_VAZIO(REC, 0) FIM</code>
+      </div>
+      <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">RETORNAR expressao (Opcional)</div>
+        <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 8px;">
+          Torna explícito qual é o resultado devolvido ao final de blocos <code>DEFINIR</code> ou dentro de cada ramo de um <code>SE ... ENTAO ... SENAO</code>.
+        </div>
+        <code style="font-size: 12px;">SE FREQ &lt; 75 ENTAO RETORNAR 0 SENAO RETORNAR media_parcial FIM</code>
+      </div>
+    </div>
+  </div>
+
+  <!-- Operadores -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Operadores Suportados</span></div>
+    <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 14px;">
+      <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Aritméticos: + &nbsp; - &nbsp; * &nbsp; /</div>
+        <div style="font-size: 13px; color: var(--text-muted);">
+          Soma, subtração, multiplicação e divisão com precedência matemática padrão. Parênteses <code>( )</code> suportam até 200 níveis de aninhamento.
+        </div>
+      </div>
+      <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Comparadores: &gt; &nbsp; &lt; &nbsp; &gt;= &nbsp; &lt;= &nbsp; = &nbsp; !</div>
+        <div style="font-size: 13px; color: var(--text-muted);">
+          Utilizados no primeiro argumento da função <code>SE(...)</code>. <code>=</code> representa igualdade e <code>!</code> representa diferença.
+        </div>
+      </div>
+      <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Lógicos: E &nbsp; OU &nbsp; NAO</div>
+        <div style="font-size: 13px; color: var(--text-muted);">
+          Combinam ou negam condições: <code>MEDIA(N1, N2) &gt;= 6 E FREQ &gt;= 75</code> ou <code>SE NAO (FREQ &gt;= 75) ENTAO 0</code>.
+        </div>
+      </div>
+      <div style="background: var(--surface-sunken); padding: 14px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="font-weight: 700; color: var(--accent); font-family: var(--font-mono); margin-bottom: 6px;">Porcentagem (%) e Comentários (//)</div>
+        <div style="font-size: 13px; color: var(--text-muted);">
+          Use percentuais diretos (<code>P1 * 30% + P2 * 70%</code>) e documente portarias dentro da regra com <code>// Resolução 14/2026</code>.
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Catálogo Completo de Funções -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Catálogo Completo de Funções</span></div>
+    <div style="display: flex; flex-direction: column; gap: 12px;">
+
+      <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MEDIA(termo1, termo2, ...)</span>
+          <span class="badge-tag">Mínimo 1 argumento</span>
+        </div>
+        <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Calcula a média aritmética simples de todos os argumentos fornecidos.</div>
+        <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+          Exemplo: <code>MEDIA(P1, P2, P3)</code> &rarr; equivalente a <code>(P1 + P2 + P3) / 3</code>
+        </div>
+      </div>
+
+      <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">SE(condicao, valor_se_verdadeiro, valor_se_falso)</span>
+          <span class="badge-tag">3 argumentos obrigatórios</span>
+        </div>
+        <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">
+          Avalia a condição lógica no primeiro argumento. Se verdadeira, retorna o segundo; senão retorna o terceiro. Suporta aninhamento. (Alias: <code>if(...)</code>)
+        </div>
+        <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+          Exemplo: <code>SE(MEDIA(N1, N2) &gt;= 6.0, MEDIA(N1, N2), REC)</code>
+        </div>
+      </div>
+
+      <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MIN(...) &nbsp;|&nbsp; MAX(...)</span>
+          <span class="badge-tag">Aliases: MENOR(...) | MAIOR(...)</span>
+        </div>
+        <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Retorna respectivamente o menor ou o maior valor entre os termos (também aceita <code>MINIMO</code>/<code>MAXIMO</code>).</div>
+        <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+          Exemplo: <code>MAIOR(PROVA_REGULAR, SE_VAZIO(SUBSTITUTIVA, 0))</code>
+        </div>
+      </div>
+
+      <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">SE_VAZIO(valor, valor_padrao)</span>
+          <span class="badge-tag">2 argumentos obrigatórios</span>
+        </div>
+        <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Tratamento seguro contra valores ausentes ou nulos.</div>
+        <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+          Exemplo: <code>SE_VAZIO(REC, 0)</code> &rarr; se o aluno não fez recuperação, assume 0
+        </div>
+      </div>
+
+      <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">ARRED(valor, casas_decimais)</span>
+          <span class="badge-tag">Alias: ROUND(...)</span>
+        </div>
+        <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Arredondamento formal com a quantidade de casas indicada.</div>
+        <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+          Exemplo: <code>ARRED((P1 * 2 + P2 * 3) / 5, 2)</code>
+        </div>
+      </div>
+
+      <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">SOMA(termo1, termo2, ...)</span>
+          <span class="badge-tag">Alias: SUM(...)</span>
+        </div>
+        <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Soma aritmética de todos os argumentos, ideal para atividades acumulativas.</div>
+        <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+          Exemplo: <code>SOMA(ATIV1, ATIV2, ATIV3)</code>
+        </div>
+      </div>
+
+      <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">LIMITAR(valor, min, max)</span>
+          <span class="badge-tag">Alias: CLAMP(...)</span>
+        </div>
+        <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Garante que o resultado nunca fique abaixo do piso ou acima do teto (ex: evitar nota &gt; 10 após bônus).</div>
+        <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+          Exemplo: <code>LIMITAR(MEDIA(P1, P2) + SE_VAZIO(BONUS, 0), 0, 10)</code>
+        </div>
+      </div>
+
+      <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MEDIA_MAIORES(n, nota1, nota2, ...)</span>
+          <span class="badge-tag">Mínimo 2 argumentos</span>
+        </div>
+        <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Descarta automaticamente as menores notas e calcula a média das <code>n</code> maiores avaliações.</div>
+        <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+          Exemplo: <code>MEDIA_MAIORES(2, P1, P2, P3)</code>
+        </div>
+      </div>
+
+      <div style="background: var(--surface-sunken); padding: 16px; border-radius: 8px; border: 1px solid var(--border);">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+          <span style="font-family: var(--font-mono); font-size: 15px; font-weight: 700; color: var(--accent);">MEDIA_PONDERADA(n1, p1, n2, p2, ...)</span>
+          <span class="badge-tag">Pares (nota, peso)</span>
+        </div>
+        <div style="font-size: 13.5px; color: var(--text-muted); margin-bottom: 8px;">Calcula a média ponderada somando os pesos automaticamente no denominador.</div>
+        <div style="font-family: var(--font-mono); font-size: 12.5px; background: var(--surface-raised); padding: 8px 12px; border-radius: 6px;">
+          Exemplo: <code>MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)</code>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Receitas Prontas do Mundo Real -->
+  <div class="card">
+    <div class="card-header"><span class="card-title">Receitas de Regras Acadêmicas Reais</span></div>
+    <div style="display: flex; flex-direction: column; gap: 14px;">
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>1. Fechamento Anual com Prova de Recuperação</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Aprovado se a média semestral for &gt;= 6.0; senão calcula média com a recuperação.
+        </div>
+        <code>SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), MEDIA(MEDIA(N1, N2), SE_VAZIO(REC, 0)))</code>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>2. Média Ponderada da Graduação</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('(P1 * 2 + P2 * 3 + TRAB * 1) / 6')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          P1 peso 2, P2 peso 3 e Trabalhos peso 1. Soma dos pesos = 6.
+        </div>
+        <code>(P1 * 2 + P2 * 3 + TRAB * 1) / 6</code>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>3. Melhores 2 de 3 (Descarte da Menor Nota)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('(P1 + P2 + P3 - MIN(P1, P2, P3)) / 2')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          O aluno faz 3 provas, descarta a menor e calcula a média das 2 melhores.
+        </div>
+        <code>(P1 + P2 + P3 - MIN(P1, P2, P3)) / 2</code>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>4. Prova Substitutiva que só conta se melhorar</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('MEDIA(P1, MAX(P2, SE_VAZIO(SUB, 0)))')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          A nota P2 é substituída por SUB apenas se SUB for superior a P2.
+        </div>
+        <code>MEDIA(P1, MAX(P2, SE_VAZIO(SUB, 0)))</code>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>5. Aprovação Combinada por Nota e Frequência (Operador E)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('SE(MEDIA(N1, N2) >= 6 E FREQ >= 75, MEDIA(N1, N2), 0)')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Exige média &gt;= 6.0 e frequência mínima de 75%; caso contrário a nota final é zerada.
+        </div>
+        <code>SE(MEDIA(N1, N2) &gt;= 6 E FREQ &gt;= 75, MEDIA(N1, N2), 0)</code>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>6. Média das 2 Maiores Notas + Bônus Limitado a 10</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('LIMITAR(MEDIA_MAIORES(2, P1, P2, P3) + SE_VAZIO(BONUS, 0), 0, 10)')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Descarta a menor entre 3 provas, soma pontos extras opcionais e limita o teto em 10.0.
+        </div>
+        <code>LIMITAR(MEDIA_MAIORES(2, P1, P2, P3) + SE_VAZIO(BONUS, 0), 0, 10)</code>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>7. Regra Legível em Portugol (DEFINIR + SE / ENTAO / SENAO SE)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('DEFINIR media_parcial = MEDIA(N1, N2)\nSE media_parcial >= 7 ENTAO\n  media_parcial\nSENAO SE media_parcial >= 4 ENTAO\n  MEDIA(media_parcial, SE_VAZIO(REC, 0))\nSENAO\n  0\nFIM')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Calcula <code>media_parcial</code> uma única vez: &gt;= 7 passa direto, entre 4 e 7 vai para recuperação, abaixo de 4 reprova direto.
+        </div>
+        <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">DEFINIR media_parcial = MEDIA(N1, N2)
+SE media_parcial &gt;= 7 ENTAO
+  media_parcial
+SENAO SE media_parcial &gt;= 4 ENTAO
+  MEDIA(media_parcial, SE_VAZIO(REC, 0))
+SENAO
+  0
+FIM</pre>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>8. Média Ponderada com Comentário e Porcentagem</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('// Regra de fechamento com pesos automáticos\nMEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Usa <code>MEDIA_PONDERADA</code> sem precisar somar manualmente o denominador dos pesos.
+        </div>
+        <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// Regra de fechamento com pesos automáticos
+MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)</pre>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>9. Fechamento Completo com DEFINIR, Frequência, Exame e RETORNAR</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('// Regra completa de fechamento semestral\nDEFINIR media_provas = MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)\nDEFINIR media_com_bonus = LIMITAR(media_provas + SE_VAZIO(BONUS, 0), 0, 10)\n\nSE FREQ < 75 ENTAO\n  RETORNAR 0\nSENAO SE media_com_bonus >= 7 ENTAO\n  RETORNAR media_com_bonus\nSENAO SE media_com_bonus >= 4 ENTAO\n  DEFINIR nota_pos_exame = MEDIA(media_com_bonus, SE_VAZIO(EXAME, 0))\n  RETORNAR MAIOR(media_com_bonus, nota_pos_exame)\nSENAO\n  RETORNAR media_com_bonus\nFIM')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Combina variáveis intermediárias locais e globais, validação de frequência, exame que nunca reduz a nota (<code>MAIOR</code>) e saídas explícitas com <code>RETORNAR</code>.
+        </div>
+        <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// Regra completa de fechamento semestral
+DEFINIR media_provas = MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)
+DEFINIR media_com_bonus = LIMITAR(media_provas + SE_VAZIO(BONUS, 0), 0, 10)
+
+SE FREQ &lt; 75 ENTAO
+  RETORNAR 0
+SENAO SE media_com_bonus &gt;= 7 ENTAO
+  RETORNAR media_com_bonus
+SENAO SE media_com_bonus &gt;= 4 ENTAO
+  DEFINIR nota_pos_exame = MEDIA(media_com_bonus, SE_VAZIO(EXAME, 0))
+  RETORNAR MAIOR(media_com_bonus, nota_pos_exame)
+SENAO
+  RETORNAR media_com_bonus
+FIM</pre>
+      </div>
+
+    </div>
+  </div>
+
+</div>
