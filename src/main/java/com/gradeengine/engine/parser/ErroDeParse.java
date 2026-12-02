@@ -47,4 +47,10 @@ public sealed class ErroDeParse extends Exception {
             super(mensagem);
         }
     }
+
+    public static final class TipoInvalido extends ErroDeParse {
+        public TipoInvalido(String mensagem) {
+            super(mensagem);
+        }
+    }
 }
