@@ -28,6 +28,9 @@
       <button type="button" class="btn-secondary btn-sm" (click)="organizarBlocos()" title="Alinhar blocos no canvas">
         Organizar
       </button>
+      <button type="button" class="btn-secondary btn-sm" (click)="ajustarZoom()" title="Enquadrar toda a fórmula na tela">
+        Ajustar
+      </button>
       <button type="button" class="btn-secondary btn-sm" (click)="toggleExpand.emit()" [title]="expanded() ? 'Mostrar painel do Simulador' : 'Expandir canvas em tela cheia'">
         {{ expanded() ? 'Mostrar Painel' : 'Tela Cheia ⛶' }}
       </button>

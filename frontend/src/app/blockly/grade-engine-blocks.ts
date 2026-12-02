@@ -2,23 +2,19 @@ import * as Blockly from 'blockly';
 
 let registrado = false;
 
-const SVG_PLUS =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">' +
-      '<circle cx="8" cy="8" r="7" fill="rgba(255,255,255,0.2)"/>' +
-      '<path d="M8 4v8M4 8h8" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>' +
-    '</svg>'
+function criarPillSvg(texto: string, largura: number, variante: 'add' | 'remove'): string {
+  const fill = variante === 'add' ? 'rgba(255,255,255,0.16)' : 'rgba(255,255,255,0.10)';
+  const safeText = texto.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  return (
+    'data:image/svg+xml;utf8,' +
+    encodeURIComponent(
+      `<svg xmlns="http://www.w3.org/2000/svg" width="${largura}" height="20" viewBox="0 0 ${largura} 20">` +
+        `<rect x="0.5" y="0.5" width="${largura - 1}" height="19" rx="10" fill="${fill}" stroke="rgba(255,255,255,0.28)" stroke-width="1"/>` +
+        `<text x="${largura / 2}" y="13.5" text-anchor="middle" fill="#ffffff" font-family="system-ui, sans-serif" font-size="11" font-weight="600">${safeText}</text>` +
+      '</svg>'
+    )
   );
-
-const SVG_MINUS =
-  'data:image/svg+xml;utf8,' +
-  encodeURIComponent(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" viewBox="0 0 16 16">' +
-      '<circle cx="8" cy="8" r="7" fill="rgba(255,255,255,0.2)"/>' +
-      '<path d="M4 8h8" stroke="#ffffff" stroke-width="2" stroke-linecap="round"/>' +
-    '</svg>'
-  );
+}
 
 interface SeSenaoBlock extends Blockly.Block {
   elseIfCount_?: number;
@@ -54,12 +50,28 @@ export function criarTemaGradeEngine(): Blockly.Theme {
   });
 }
 
-function criarCampoBotao(svg: string, alt: string, aoClicar: (block: Blockly.Block) => void): Blockly.FieldImage {
-  return new Blockly.FieldImage(svg, 16, 16, alt, (field: Blockly.FieldImage) => {
+function criarPillBotao(
+  texto: string,
+  largura: number,
+  variante: 'add' | 'remove',
+  aoClicar: (block: Blockly.Block) => void
+): Blockly.FieldImage {
+  return new Blockly.FieldImage(criarPillSvg(texto, largura, variante), largura, 20, texto, (field: Blockly.FieldImage) => {
     const block = field.getSourceBlock();
     if (!block || block.isInFlyout) return;
     aoClicar(block);
   });
+}
+
+function aplicarMutacao(blk: Blockly.Block, mutar: () => void): void {
+  const b = blk as Blockly.Block & { saveExtraState?: () => unknown; updateShape_?: () => void };
+  const oldState = b.saveExtraState ? b.saveExtraState() : null;
+  mutar();
+  b.updateShape_?.();
+  const newState = b.saveExtraState ? b.saveExtraState() : null;
+  if (Blockly.Events.isEnabled()) {
+    Blockly.Events.fire(new Blockly.Events.BlockChange(blk, 'mutation', null, oldState, newState));
+  }
 }
 
 export function registrarBlocosGradeEngine(): void {
@@ -277,29 +289,31 @@ export function registrarBlocosGradeEngine(): void {
       }
 
       this.appendValueInput('COND0').setCheck('Boolean').appendField('SE');
-      this.appendStatementInput('DO0').setCheck('Stmt').appendField('ENTAO');
+      this.appendStatementInput('DO0').setCheck('Stmt').appendField('ENTÃO');
 
       for (let i = 1; i <= targetElseIf; i++) {
-        this.appendValueInput(`COND${i}`).setCheck('Boolean').appendField('SENAO SE');
-        this.appendStatementInput(`DO${i}`).setCheck('Stmt').appendField('ENTAO');
+        this.appendValueInput(`COND${i}`).setCheck('Boolean').appendField('SENÃO SE');
+        this.appendStatementInput(`DO${i}`).setCheck('Stmt').appendField('ENTÃO');
       }
 
-      this.appendStatementInput('ELSE').setCheck('Stmt').appendField('SENAO');
+      this.appendStatementInput('ELSE').setCheck('Stmt').appendField('SENÃO');
 
       const ctrl = this.appendDummyInput('CTRL');
       ctrl.appendField(
-        criarCampoBotao(SVG_PLUS, '+ SENAO SE', (blk: Blockly.Block) => {
-          const b = blk as SeSenaoBlock;
-          b.elseIfCount_ = (b.elseIfCount_ ?? 0) + 1;
-          b.updateShape_!();
+        criarPillBotao('+ Condição', 82, 'add', (blk: Blockly.Block) => {
+          aplicarMutacao(blk, () => {
+            const b = blk as SeSenaoBlock;
+            b.elseIfCount_ = (b.elseIfCount_ ?? 0) + 1;
+          });
         })
       );
       if (targetElseIf > 0) {
         ctrl.appendField(
-          criarCampoBotao(SVG_MINUS, '- SENAO SE', (blk: Blockly.Block) => {
-            const b = blk as SeSenaoBlock;
-            b.elseIfCount_ = Math.max(0, (b.elseIfCount_ ?? 0) - 1);
-            b.updateShape_!();
+          criarPillBotao('− Remover ramo', 106, 'remove', (blk: Blockly.Block) => {
+            aplicarMutacao(blk, () => {
+              const b = blk as SeSenaoBlock;
+              b.elseIfCount_ = Math.max(0, (b.elseIfCount_ ?? 0) - 1);
+            });
           })
         );
       }
@@ -364,18 +378,20 @@ export function registrarBlocosGradeEngine(): void {
 
       const ctrl = this.appendDummyInput('CTRL');
       ctrl.appendField(
-        criarCampoBotao(SVG_PLUS, '+ Termo', (blk: Blockly.Block) => {
-          const b = blk as CountBlock;
-          b.itemCount_ = (b.itemCount_ ?? 2) + 1;
-          b.updateShape_!();
+        criarPillBotao('+ Termo', 64, 'add', (blk: Blockly.Block) => {
+          aplicarMutacao(blk, () => {
+            const b = blk as CountBlock;
+            b.itemCount_ = (b.itemCount_ ?? 2) + 1;
+          });
         })
       );
       if (count > 1) {
         ctrl.appendField(
-          criarCampoBotao(SVG_MINUS, '- Termo', (blk: Blockly.Block) => {
-            const b = blk as CountBlock;
-            b.itemCount_ = Math.max(1, (b.itemCount_ ?? 2) - 1);
-            b.updateShape_!();
+          criarPillBotao('−', 26, 'remove', (blk: Blockly.Block) => {
+            aplicarMutacao(blk, () => {
+              const b = blk as CountBlock;
+              b.itemCount_ = Math.max(1, (b.itemCount_ ?? 2) - 1);
+            });
           })
         );
       }
@@ -392,7 +408,7 @@ export function registrarBlocosGradeEngine(): void {
     init(this: CountBlock) {
       this.itemCount_ = 2;
       this.setOutput(true, 'Number');
-      this.setInputsInline(false);
+      this.setInputsInline(true);
       this.setColour('#673b7d');
       this.setTooltip('MEDIA_PONDERADA(nota1, peso1, nota2, peso2, ...)');
       this.updateShape_!();
@@ -419,25 +435,31 @@ export function registrarBlocosGradeEngine(): void {
 
       const head = this.appendDummyInput('HEAD').appendField('Média Ponderada');
       head.appendField(
-        criarCampoBotao(SVG_PLUS, '+ Par', (blk: Blockly.Block) => {
-          const b = blk as CountBlock;
-          b.itemCount_ = (b.itemCount_ ?? 2) + 1;
-          b.updateShape_!();
+        criarPillBotao('+ Par', 50, 'add', (blk: Blockly.Block) => {
+          aplicarMutacao(blk, () => {
+            const b = blk as CountBlock;
+            b.itemCount_ = (b.itemCount_ ?? 2) + 1;
+          });
         })
       );
       if (count > 1) {
         head.appendField(
-          criarCampoBotao(SVG_MINUS, '- Par', (blk: Blockly.Block) => {
-            const b = blk as CountBlock;
-            b.itemCount_ = Math.max(1, (b.itemCount_ ?? 2) - 1);
-            b.updateShape_!();
+          criarPillBotao('− Par', 50, 'remove', (blk: Blockly.Block) => {
+            aplicarMutacao(blk, () => {
+              const b = blk as CountBlock;
+              b.itemCount_ = Math.max(1, (b.itemCount_ ?? 2) - 1);
+            });
           })
         );
       }
+      this.appendEndRowInput('HEAD_END');
 
       for (let i = 0; i < count; i++) {
         this.appendValueInput(`NOTA_${i}`).setCheck('Number').appendField(`Nota ${i + 1}`);
-        this.appendValueInput(`PESO_${i}`).setCheck('Number').appendField(`Peso ${i + 1}`);
+        this.appendValueInput(`PESO_${i}`).setCheck('Number').appendField('peso');
+        if (i < count - 1) {
+          this.appendEndRowInput(`ROW_END_${i}`);
+        }
       }
 
       for (let i = 0; i < count; i++) {
@@ -487,18 +509,20 @@ export function registrarBlocosGradeEngine(): void {
 
       const ctrl = this.appendDummyInput('CTRL');
       ctrl.appendField(
-        criarCampoBotao(SVG_PLUS, '+ Nota', (blk: Blockly.Block) => {
-          const b = blk as CountBlock;
-          b.itemCount_ = (b.itemCount_ ?? 3) + 1;
-          b.updateShape_!();
+        criarPillBotao('+ Nota', 58, 'add', (blk: Blockly.Block) => {
+          aplicarMutacao(blk, () => {
+            const b = blk as CountBlock;
+            b.itemCount_ = (b.itemCount_ ?? 3) + 1;
+          });
         })
       );
       if (count > 1) {
         ctrl.appendField(
-          criarCampoBotao(SVG_MINUS, '- Nota', (blk: Blockly.Block) => {
-            const b = blk as CountBlock;
-            b.itemCount_ = Math.max(1, (b.itemCount_ ?? 3) - 1);
-            b.updateShape_!();
+          criarPillBotao('−', 26, 'remove', (blk: Blockly.Block) => {
+            aplicarMutacao(blk, () => {
+              const b = blk as CountBlock;
+              b.itemCount_ = Math.max(1, (b.itemCount_ ?? 3) - 1);
+            });
           })
         );
       }
@@ -648,9 +672,74 @@ export function criarToolboxConfig(): Blockly.utils.toolbox.ToolboxDefinition {
           {
             kind: 'block',
             type: 'ge_definir',
-            fields: { NAME: 'media_parcial' }
+            fields: { NAME: 'media_parcial' },
+            inputs: { VALUE: shadowNum(0) }
           },
-          { kind: 'block', type: 'ge_se_senao' },
+          {
+            kind: 'block',
+            type: 'ge_se_senao',
+            extraState: { elseIfCount: 0 },
+            inputs: {
+              COND0: {
+                block: {
+                  type: 'ge_comparacao',
+                  fields: { OP: '>=' },
+                  inputs: { A: shadowVar('N1'), B: shadowNum(6) }
+                }
+              },
+              DO0: {
+                block: {
+                  type: 'ge_retornar',
+                  inputs: { VALUE: shadowVar('N1') }
+                }
+              },
+              ELSE: {
+                block: {
+                  type: 'ge_retornar',
+                  inputs: { VALUE: shadowNum(0) }
+                }
+              }
+            }
+          },
+          {
+            kind: 'block',
+            type: 'ge_se_senao',
+            extraState: { elseIfCount: 1 },
+            inputs: {
+              COND0: {
+                block: {
+                  type: 'ge_comparacao',
+                  fields: { OP: '>=' },
+                  inputs: { A: shadowVar('N1'), B: shadowNum(7) }
+                }
+              },
+              DO0: {
+                block: {
+                  type: 'ge_retornar',
+                  inputs: { VALUE: shadowVar('N1') }
+                }
+              },
+              COND1: {
+                block: {
+                  type: 'ge_comparacao',
+                  fields: { OP: '>=' },
+                  inputs: { A: shadowVar('N1'), B: shadowNum(4) }
+                }
+              },
+              DO1: {
+                block: {
+                  type: 'ge_retornar',
+                  inputs: { VALUE: shadowVar('N1') }
+                }
+              },
+              ELSE: {
+                block: {
+                  type: 'ge_retornar',
+                  inputs: { VALUE: shadowNum(0) }
+                }
+              }
+            }
+          },
           {
             kind: 'block',
             type: 'ge_retornar',

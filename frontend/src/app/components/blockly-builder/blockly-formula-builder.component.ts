@@ -131,6 +131,10 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     this.workspace.scrollCenter();
   }
 
+  ajustarZoom(): void {
+    this.workspace?.zoomToFit();
+  }
+
   private emitirDoWorkspace(): void {
     if (!this.workspace) return;
     const dsl = gerarDslDoWorkspace(this.workspace, this.comentarioCabecalho());
@@ -194,19 +198,39 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
   }
 
   private construirFlyoutVariaveis(): Blockly.utils.toolbox.FlyoutItemInfoArray {
-    const nomes = new Set<string>(this.schemaVariables());
+    const schemaVars = this.schemaVariables().length > 0 ? this.schemaVariables() : ['N1'];
+    const schemaSet = new Set(schemaVars);
+
+    const definidas = new Set<string>();
     if (this.workspace) {
       for (const blk of this.workspace.getBlocksByType('ge_definir', false)) {
         const nome = ((blk.getFieldValue('NAME') as string) || '').trim();
-        if (nome) nomes.add(nome);
+        if (nome && !schemaSet.has(nome)) {
+          definidas.add(nome);
+        }
       }
     }
-    if (nomes.size === 0) nomes.add('N1');
 
-    return Array.from(nomes).map(nome => ({
-      kind: 'block',
-      type: 'ge_variavel',
-      fields: { NAME: nome }
-    }));
+    const itens: Blockly.utils.toolbox.FlyoutItemInfoArray = [
+      { kind: 'label', text: 'Entradas do Schema' },
+      ...schemaVars.map(nome => ({
+        kind: 'block',
+        type: 'ge_variavel',
+        fields: { NAME: nome }
+      }))
+    ];
+
+    if (definidas.size > 0) {
+      itens.push({ kind: 'label', text: 'Variáveis (DEFINIR)' });
+      for (const nome of definidas) {
+        itens.push({
+          kind: 'block',
+          type: 'ge_variavel',
+          fields: { NAME: nome }
+        });
+      }
+    }
+
+    return itens;
   }
 }

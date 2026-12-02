@@ -791,6 +791,13 @@ th {
 .blocklySvg { font-family: var(--font-sans) !important; }
 .blocklyToolboxDiv { border-right: 1px solid var(--border); }
 .blocklyTreeLabel { font-size: 12.5px !important; font-weight: 600 !important; }
+.blocklyFlyoutLabelText {
+  fill: #94a3b8 !important;
+  font-size: 11px !important;
+  font-weight: 700 !important;
+  letter-spacing: 0.03em;
+}
+.blocklyDraggable image { cursor: pointer; }
 
 /* ===== Workbench Full-Viewport Estilo Scratch Acadêmico ===== */
 .compact-header {
