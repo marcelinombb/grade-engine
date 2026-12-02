@@ -2,8 +2,12 @@ package com.gradeengine.platform;
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.gradeengine.formula.domain.FormulaExecution;
+import com.gradeengine.formula.domain.TipoSaida;
+import com.gradeengine.formula.infrastructure.persistence.FormulaExecutionRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.web.server.LocalServerPort;
 
@@ -22,6 +26,9 @@ public class FormulaPlatformIntegrationTest {
 
     @LocalServerPort
     private int port;
+
+    @Autowired
+    private FormulaExecutionRepository executionRepository;
 
     private HttpClient client;
     private ObjectMapper mapper;
@@ -235,6 +242,102 @@ public class FormulaPlatformIntegrationTest {
         JsonNode jsonTarget = mapper.readTree(respTarget.body());
         assertTrue(jsonTarget.get("alcancavel").asBoolean());
         assertEquals(7.9, jsonTarget.get("notaNecessaria").asDouble());
+    }
+
+    @Test
+    void fluxoPontaAPontaDeFormulaCategoricaComAuditoria() throws Exception {
+        String codigo = "situacao_e2e_audit";
+        assertEquals(201, post(baseUrl, """
+            {
+              "code": "situacao_e2e_audit",
+              "name": "Situação Final E2E",
+              "description": "Teste ponta a ponta categórico",
+              "category": "EDUCACAO_BASICA"
+            }
+            """).statusCode());
+
+        HttpResponse<String> respVersao = post(baseUrl + "/" + codigo + "/versions", """
+            {
+              "version": "1.0",
+              "output_type": "CATEGORICAL",
+              "allowed_outputs": ["APROVADO", "EXAME", "REPROVADO_NOTA", "REPROVADO_FALTA"],
+              "expression": "DEFINIR media = MEDIA(N1, N2)\\nSE FREQ < 75 ENTAO\\n  RETORNAR \\"REPROVADO_FALTA\\"\\nSENAO SE media >= 7 ENTAO\\n  RETORNAR \\"APROVADO\\"\\nSENAO SE media >= 4 ENTAO\\n  RETORNAR \\"EXAME\\"\\nSENAO\\n  RETORNAR \\"REPROVADO_NOTA\\"\\nFIM",
+              "inputs_schema": {
+                "N1": { "type": "DECIMAL", "min": 0, "max": 10, "required": true },
+                "N2": { "type": "DECIMAL", "min": 0, "max": 10, "required": true },
+                "FREQ": { "type": "DECIMAL", "min": 0, "max": 100, "required": true }
+              }
+            }
+            """);
+        assertEquals(201, respVersao.statusCode(), respVersao.body());
+        JsonNode jsonVersao = mapper.readTree(respVersao.body());
+        assertEquals("CATEGORICAL", jsonVersao.get("outputType").asText());
+
+        assertEquals(200, post(baseUrl + "/" + codigo + "/versions/1.0/validate", "{}").statusCode());
+
+        assertEquals(201, post(baseUrl + "/" + codigo + "/versions/1.0/tests", """
+            {
+              "description": "Reprovado por falta com média alta",
+              "inputs": { "N1": 9.0, "N2": 9.0, "FREQ": 60.0 },
+              "expected_text": "REPROVADO_FALTA"
+            }
+            """).statusCode());
+        assertEquals(201, post(baseUrl + "/" + codigo + "/versions/1.0/tests", """
+            {
+              "description": "Aprovado por média e frequência",
+              "inputs": { "N1": 8.0, "N2": 7.0, "FREQ": 85.0 },
+              "expected_text": "APROVADO"
+            }
+            """).statusCode());
+
+        HttpResponse<String> respRun = post(baseUrl + "/" + codigo + "/versions/1.0/run-tests", "{}");
+        assertEquals(200, respRun.statusCode());
+        assertTrue(mapper.readTree(respRun.body()).get("todosPassaram").asBoolean());
+
+        HttpResponse<String> respPub = post(baseUrl + "/" + codigo + "/versions/1.0/publish", "{\"published_by\": \"e2e\"}");
+        assertEquals(200, respPub.statusCode());
+        assertEquals("PUBLISHED", mapper.readTree(respPub.body()).get("status").asText());
+
+        HttpResponse<String> respSim = post(baseUrl + "/" + codigo + "/versions/1.0/simulate", """
+            { "inputs": { "N1": 9.0, "N2": 9.0, "FREQ": 60.0 } }
+            """);
+        assertEquals(200, respSim.statusCode());
+        JsonNode jsonSim = mapper.readTree(respSim.body());
+        assertTrue(jsonSim.get("result").isNull());
+        assertEquals("CATEGORICAL", jsonSim.get("resultType").asText());
+        assertEquals("REPROVADO_FALTA", jsonSim.get("resultText").asText());
+
+        HttpResponse<String> respExec = post(baseUrl + "/" + codigo + "/execute", """
+            {
+              "context_reference": "aluno_e2e_falta",
+              "inputs": { "N1": 9.0, "N2": 9.0, "FREQ": 60.0 }
+            }
+            """);
+        assertEquals(200, respExec.statusCode());
+        JsonNode jsonExec = mapper.readTree(respExec.body());
+        assertTrue(jsonExec.get("result").isNull());
+        assertEquals("CATEGORICAL", jsonExec.get("resultType").asText());
+        assertEquals("REPROVADO_FALTA", jsonExec.get("resultText").asText());
+
+        String execId = jsonExec.get("execution_id").asText();
+        FormulaExecution auditada = executionRepository.buscarPorId(execId).orElseThrow();
+        assertEquals(TipoSaida.CATEGORICAL, auditada.resultType());
+        assertEquals(null, auditada.result());
+        assertEquals("REPROVADO_FALTA", auditada.resultText());
+
+        HttpResponse<String> respBatch = post(baseUrl + "/" + codigo + "/execute-batch", """
+            {
+              "items": [
+                { "context_reference": "b1", "inputs": { "N1": 8.0, "N2": 8.0, "FREQ": 90.0 } },
+                { "context_reference": "b2", "inputs": { "N1": 5.0, "N2": 5.0, "FREQ": 80.0 } }
+              ]
+            }
+            """);
+        assertEquals(200, respBatch.statusCode());
+        JsonNode jsonBatch = mapper.readTree(respBatch.body());
+        assertEquals(2, jsonBatch.get("sucessos").asInt());
+        assertEquals("APROVADO", jsonBatch.get("itens").get(0).get("resultText").asText());
+        assertEquals("EXAME", jsonBatch.get("itens").get(1).get("resultText").asText());
     }
 
     private HttpResponse<String> post(String uri, String body) throws Exception {
