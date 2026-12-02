@@ -65,8 +65,8 @@ public final class GradeEngine {
     }
 
     /**
-     * Avalia a fórmula com aritmética decimal exata e retorna também o Memorial
-     * de Cálculo (trilha passo a passo de decisões e operações).
+     * Avalia a fórmula com aritmética decimal exata e retorna também o passo a passo
+     * do cálculo (trilha de decisões e operações).
      */
     public ResultadoSimulacao avaliarDecimalComTrilha(String formula, ContextoDeCalculo contexto, PoliticaArredondamento politica) throws ErroDoMotor {
         Expr expressao = obterOuParsear(formula);

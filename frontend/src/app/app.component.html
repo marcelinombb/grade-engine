@@ -194,7 +194,7 @@
       </div>
     </div>
 
-    <!-- Coluna Direita: "Palco" Simulador Fixo + Inspetor (Schema / Memorial / Meta) -->
+    <!-- Coluna Direita: "Palco" Simulador Fixo + Inspetor (Schema / Passo a Passo / Meta) -->
     @if (!inspectorCollapsed()) {
       <aside class="wb-inspector">
         <!-- Palco do Simulador (sempre visível durante a montagem dos blocos) -->
@@ -248,8 +248,8 @@
           <button type="button" class="wb-it-btn" [class.active]="inspectorTab() === 'schema'" (click)="inspectorTab.set('schema')">
             Schema &amp; Regra
           </button>
-          <button type="button" class="wb-it-btn" [class.active]="inspectorTab() === 'memorial'" (click)="inspectorTab.set('memorial')">
-            Memorial ({{ simSteps().length }})
+          <button type="button" class="wb-it-btn" [class.active]="inspectorTab() === 'passos'" (click)="inspectorTab.set('passos')">
+            Passo a Passo ({{ simSteps().length }})
           </button>
           <button type="button" class="wb-it-btn" [class.active]="inspectorTab() === 'meta'" (click)="inspectorTab.set('meta')">
             Meta
@@ -323,10 +323,10 @@
             </div>
           }
 
-          @if (inspectorTab() === 'memorial') {
+          @if (inspectorTab() === 'passos') {
             @if (simSteps().length === 0) {
               <div style="font-size: 12.5px; color: var(--text-dim);">
-                Execute uma simulação para visualizar o memorial passo a passo.
+                Execute uma simulação para visualizar o cálculo passo a passo.
               </div>
             } @else {
               <div class="trace-list">

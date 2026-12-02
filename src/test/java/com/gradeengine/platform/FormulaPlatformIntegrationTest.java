@@ -213,7 +213,7 @@ public class FormulaPlatformIntegrationTest {
         assertFalse(jsonPut.get("inputsSchema").has("N2"), "N2 deve ter sido removido do schema");
         assertTrue(jsonPut.get("inputsSchema").has("PESO"), "PESO deve existir no schema");
 
-        // 4. Verificar Memorial de Calculo (steps) e Analise de Meta (/target)
+        // 4. Verificar Passo a Passo (steps) e Analise de Meta (/target)
         HttpResponse<String> respTrace = post(baseUrl + "/MEDIA_ANUAL/versions/1.0/simulate", """
             {
               "inputs": { "N1": 4.0, "N2": 4.0, "REC": 8.0 }

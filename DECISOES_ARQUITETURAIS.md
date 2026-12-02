@@ -647,7 +647,7 @@ Com a adoção do Blockly (`zelos`), o layout anterior em cards centralizados (`
 1. **Layout Workbench Full-Viewport (`studio-workbench`):**
    * Header e abas compactados em uma única faixa superior para liberar ~80px verticais extras.
    * A aba **Studio & Blocos** ocupa 100% da largura da tela (`1fr 370px`, recolhível para `1fr` via botão *Tela Cheia*), colocando o workspace Blockly à esquerda/centro com altura flexível (`calc(100vh - 96px)`) e barra de status inferior estilo IDE.
-   * O painel direito funciona como **Palco & Inspetor** (semelhante ao *Stage* do Scratch): Simulador ao Vivo fixo no topo + abas `Schema & Regra`, `Memorial` e `Meta` abaixo.
+   * O painel direito funciona como **Palco & Inspetor** (semelhante ao *Stage* do Scratch): Simulador ao Vivo fixo no topo + abas `Schema & Regra`, `Passo a Passo` e `Meta` abaixo.
    * As demais abas (`Harness de Testes`, `Histórico & Auditoria`, `Guia`) preservam o container centralizado `.page-container`.
 2. **Paleta Acadêmica Sóbria:**
    * Ajustados o tema escuro (`#0d141b` / `#111a22`) e as cores das categorias de blocos (`#8f6720`, `#1e5684`, `#4a3f8c`, `#116964`, `#9a5024`, `#673b7d`, `#1e6650`, `#1e5f74`) para um visual institucional sóbrio e de alto contraste.

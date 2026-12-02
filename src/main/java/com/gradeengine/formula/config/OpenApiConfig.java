@@ -14,6 +14,6 @@ public class OpenApiConfig {
             .info(new Info()
                 .title("Academic Formula Platform API")
                 .version("0.1.0")
-                .description("API REST do motor determinístico de cálculo e governança de fórmulas acadêmicas (BigDecimal, DSL Portugol, Test Harness, Memorial de Cálculo e Análise de Meta)."));
+                .description("API REST do motor determinístico de cálculo e governança de fórmulas acadêmicas (BigDecimal, DSL Portugol, Test Harness, Passo a Passo e Análise de Meta)."));
     }
 }

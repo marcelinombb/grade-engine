@@ -90,7 +90,7 @@ export class AppComponent implements OnInit {
   readonly testCases = signal<FormulaTestCase[]>([]);
   readonly testReport = signal<RelatorioTestes | null>(null);
 
-  // Simulador & Explicabilidade (Memorial de Cálculo + Meta)
+  // Simulador & Explicabilidade (Passo a Passo + Meta)
   readonly simInputs = signal<Record<string, number>>({});
   readonly simResult = signal<number | null>(null);
   readonly simResultMeta = signal<string>('Aguardando simulação');
@@ -111,7 +111,7 @@ export class AppComponent implements OnInit {
   // Navegação e Modo do Editor
   readonly activeTab = signal<'studio' | 'testes' | 'simulador' | 'historico' | 'guia'>('studio');
   readonly editorMode = signal<'visual' | 'codigo' | 'dividido'>('visual');
-  readonly inspectorTab = signal<'schema' | 'memorial' | 'meta'>('schema');
+  readonly inspectorTab = signal<'schema' | 'passos' | 'meta'>('schema');
   readonly inspectorCollapsed = signal<boolean>(false);
 
   alternarInspetor(): void {

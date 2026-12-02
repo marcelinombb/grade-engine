@@ -506,7 +506,7 @@ th {
   line-height: 1.6;
 }
 
-/* Memorial de Cálculo (Execution Trace) */
+/* Passo a Passo do Cálculo (Execution Trace) */
 .trace-box {
   background: var(--surface-sunken);
   border: 1px solid var(--border);

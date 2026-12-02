@@ -27,7 +27,7 @@ import java.util.Optional;
 @RestController
 @CrossOrigin(origins = "*")
 @RequestMapping("/api/v1/formulas")
-@Tag(name = "Fórmulas Acadêmicas", description = "Gestão de fórmulas, versões, Test Harness, simulação com memorial, análise de meta e execução oficial")
+@Tag(name = "Fórmulas Acadêmicas", description = "Gestão de fórmulas, versões, Test Harness, simulação passo a passo, análise de meta e execução oficial")
 public class FormulaController {
 
     private final FormulaLifecycleService lifecycleService;

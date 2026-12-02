@@ -139,7 +139,7 @@ test("simulador de meta 'Quanto falta para passar?'", () => {
     assert.equal(impossivel.alcancavel, false);
 });
 
-test("memorial de cálculo registra variáveis e condições", () => {
+test("passo a passo do cálculo registra variáveis e condições", () => {
     const res = avaliarFormula("DEFINIR m = MEDIA(N1, N2)\nSE m >= 6 ENTAO m SENAO 0 FIM", { N1: 7, N2: 8 }, RP1);
     assert.ok(res.passos.some(p => p.tipo === "VARIAVEL" && p.expressao.startsWith("DEFINIR m")));
     assert.ok(res.passos.some(p => p.tipo === "CONDICAO"));

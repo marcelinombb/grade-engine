@@ -75,7 +75,7 @@ public interface Funcao {
     BigDecimal avaliarDecimal(List<Expr> args, ContextoDeCalculo contexto, StepDecimal step) throws ErroDeCalculo;
 
     /**
-     * Execução decimal com registro polimórfico opcional no Memorial de Cálculo (OCP).
+     * Execução decimal com registro polimórfico opcional no Passo a Passo do cálculo (OCP).
      */
     default BigDecimal avaliarDecimalComTrilha(
         Expr.Funcao chamada,
