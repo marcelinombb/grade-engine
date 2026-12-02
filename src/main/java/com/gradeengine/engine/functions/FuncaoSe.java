@@ -82,11 +82,6 @@ public final class FuncaoSe implements Funcao {
         return condicao ? step.avaliar(args.get(1)) : step.avaliar(args.get(2));
     }
 
-    @Override
-    public double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo {
-        boolean condicao = avaliarCondicaoDouble(args.get(0), step);
-        return condicao ? step.avaliar(args.get(1)) : step.avaliar(args.get(2));
-    }
 
     private boolean avaliarCondicaoDecimal(Expr condExpr, StepDecimal step) throws ErroDeCalculo {
         return switch (condExpr) {
@@ -103,18 +98,4 @@ public final class FuncaoSe implements Funcao {
         };
     }
 
-    private boolean avaliarCondicaoDouble(Expr condExpr, StepDouble step) throws ErroDeCalculo {
-        return switch (condExpr) {
-            case Expr.Maior m -> step.avaliar(m.esquerda()) > step.avaliar(m.direita());
-            case Expr.MaiorIgual m -> step.avaliar(m.esquerda()) >= step.avaliar(m.direita());
-            case Expr.Menor m -> step.avaliar(m.esquerda()) < step.avaliar(m.direita());
-            case Expr.MenorIgual m -> step.avaliar(m.esquerda()) <= step.avaliar(m.direita());
-            case Expr.Igual i -> step.avaliar(i.esquerda()) == step.avaliar(i.direita());
-            case Expr.Diferente d -> step.avaliar(d.esquerda()) != step.avaliar(d.direita());
-            case Expr.LogicoE e -> avaliarCondicaoDouble(e.esquerda(), step) && avaliarCondicaoDouble(e.direita(), step);
-            case Expr.LogicoOu o -> avaliarCondicaoDouble(o.esquerda(), step) || avaliarCondicaoDouble(o.direita(), step);
-            case Expr.LogicoNao n -> !avaliarCondicaoDouble(n.expr(), step);
-            default -> throw new ErroDeCalculo.FuncaoInvalida();
-        };
-    }
 }

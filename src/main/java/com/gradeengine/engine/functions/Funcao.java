@@ -69,11 +69,6 @@ public interface Funcao {
         BigDecimal avaliar(Expr expr) throws ErroDeCalculo;
     }
 
-    @FunctionalInterface
-    interface StepDouble {
-        double avaliar(Expr expr) throws ErroDeCalculo;
-    }
-
     /**
      * Execução com aritmética decimal exata (BigDecimal).
      */
@@ -98,9 +93,4 @@ public interface Funcao {
         }
         return resultado;
     }
-
-    /**
-     * Execução com tipo primitivo double (mantido para retrocompatibilidade).
-     */
-    double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo;
 }

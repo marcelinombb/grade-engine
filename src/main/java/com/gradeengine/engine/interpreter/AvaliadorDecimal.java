@@ -16,6 +16,10 @@ public final class AvaliadorDecimal {
     private AvaliadorDecimal() {
     }
 
+    public static BigDecimal avaliar(Expr expr, ContextoDeCalculo contexto) throws ErroDeCalculo {
+        return avaliar(expr, contexto, CatalogoDeFuncoes.padrao());
+    }
+
     public static BigDecimal avaliar(Expr expr, ContextoDeCalculo contexto, PoliticaArredondamento politica) throws ErroDeCalculo {
         return avaliar(expr, contexto, politica, CatalogoDeFuncoes.padrao());
     }
@@ -76,11 +80,11 @@ public final class AvaliadorDecimal {
                 yield res;
             }
             case Expr.Divisao d -> {
-                BigDecimal esq = avaliarInterno(d.esquerda(), contexto, catalogo, passos);
                 BigDecimal divisor = avaliarInterno(d.direita(), contexto, catalogo, passos);
                 if (divisor.compareTo(BigDecimal.ZERO) == 0) {
                     throw new ErroDeCalculo.DivisaoPorZero();
                 }
+                BigDecimal esq = avaliarInterno(d.esquerda(), contexto, catalogo, passos);
                 BigDecimal res = esq.divide(divisor, MathContext.DECIMAL64);
                 if (passos != null) {
                     passos.add(new PassoDeCalculo(formatarExpr(d), formatarNumero(res), "OPERACAO"));

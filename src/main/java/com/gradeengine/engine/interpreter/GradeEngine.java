@@ -41,7 +41,7 @@ public final class GradeEngine {
         Expr expressao = obterOuParsear(formula);
 
         try {
-            return Avaliador.avaliar(expressao, contexto, catalogo);
+            return AvaliadorDecimal.avaliar(expressao, contexto, catalogo).doubleValue();
         } catch (ErroDeCalculo erro) {
             throw ErroDoMotor.calculo(erro);
         }

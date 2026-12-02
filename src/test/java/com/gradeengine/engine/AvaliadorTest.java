@@ -1,11 +1,12 @@
 package com.gradeengine.engine;
 
 import com.gradeengine.engine.ast.Expr;
-import com.gradeengine.engine.interpreter.Avaliador;
+import com.gradeengine.engine.interpreter.AvaliadorDecimal;
 import com.gradeengine.engine.interpreter.ContextoDeCalculo;
 import com.gradeengine.engine.interpreter.ErroDeCalculo;
 import org.junit.jupiter.api.Test;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,23 +22,28 @@ public class AvaliadorTest {
         return new ContextoDeCalculo().adicionar(c1, n1).adicionar(c2, n2);
     }
 
+    private static void assertValor(double esperado, BigDecimal obtido) {
+        assertEquals(0, BigDecimal.valueOf(esperado).compareTo(obtido),
+            () -> "Esperado " + esperado + " mas obteve " + obtido);
+    }
+
     @Test
     void avaliaNumero() throws ErroDeCalculo {
         ContextoDeCalculo contexto = new ContextoDeCalculo();
-        assertEquals(7.0, Avaliador.avaliar(new Expr.Numero(7.0), contexto));
+        assertValor(7.0, AvaliadorDecimal.avaliar(new Expr.Numero(7.0), contexto));
     }
 
     @Test
     void avaliaVariavelExistente() throws ErroDeCalculo {
         ContextoDeCalculo contexto = contextoCom("P1", 8.5);
-        assertEquals(8.5, Avaliador.avaliar(new Expr.Variavel("P1"), contexto));
+        assertValor(8.5, AvaliadorDecimal.avaliar(new Expr.Variavel("P1"), contexto));
     }
 
     @Test
     void avaliaVariavelInexistenteRetornaErro() {
         ContextoDeCalculo contexto = new ContextoDeCalculo();
         var erro = assertThrows(ErroDeCalculo.VariavelInexistente.class,
-            () -> Avaliador.avaliar(new Expr.Variavel("P1"), contexto));
+            () -> AvaliadorDecimal.avaliar(new Expr.Variavel("P1"), contexto));
         assertEquals("P1", erro.variavel());
     }
 
@@ -46,7 +52,7 @@ public class AvaliadorTest {
         ContextoDeCalculo contexto = contextoCom("P1", 3.0, "P2", 4.0);
         Expr expr = new Expr.Soma(new Expr.Variavel("P1"), new Expr.Variavel("P2"));
 
-        assertEquals(7.0, Avaliador.avaliar(expr, contexto));
+        assertValor(7.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -54,7 +60,7 @@ public class AvaliadorTest {
         ContextoDeCalculo contexto = new ContextoDeCalculo();
         Expr expr = new Expr.Subtracao(new Expr.Numero(10.0), new Expr.Numero(4.0));
 
-        assertEquals(6.0, Avaliador.avaliar(expr, contexto));
+        assertValor(6.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -62,7 +68,7 @@ public class AvaliadorTest {
         ContextoDeCalculo contexto = new ContextoDeCalculo();
         Expr expr = new Expr.Multiplicacao(new Expr.Numero(3.0), new Expr.Numero(5.0));
 
-        assertEquals(15.0, Avaliador.avaliar(expr, contexto));
+        assertValor(15.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -70,7 +76,7 @@ public class AvaliadorTest {
         ContextoDeCalculo contexto = new ContextoDeCalculo();
         Expr expr = new Expr.Divisao(new Expr.Numero(10.0), new Expr.Numero(2.0));
 
-        assertEquals(5.0, Avaliador.avaliar(expr, contexto));
+        assertValor(5.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -78,7 +84,7 @@ public class AvaliadorTest {
         ContextoDeCalculo contexto = new ContextoDeCalculo();
         Expr expr = new Expr.Divisao(new Expr.Numero(10.0), new Expr.Numero(0.0));
 
-        assertThrows(ErroDeCalculo.DivisaoPorZero.class, () -> Avaliador.avaliar(expr, contexto));
+        assertThrows(ErroDeCalculo.DivisaoPorZero.class, () -> AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -86,7 +92,7 @@ public class AvaliadorTest {
         ContextoDeCalculo contexto = contextoCom("P1", 6.0, "P2", 10.0);
         Expr expr = new Expr.Funcao("media", List.of(new Expr.Variavel("P1"), new Expr.Variavel("P2")));
 
-        assertEquals(8.0, Avaliador.avaliar(expr, contexto));
+        assertValor(8.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -94,7 +100,7 @@ public class AvaliadorTest {
         ContextoDeCalculo contexto = contextoCom("P1", 6.0, "P2", 10.0);
         Expr expr = new Expr.Funcao("min", List.of(new Expr.Variavel("P1"), new Expr.Variavel("P2")));
 
-        assertEquals(6.0, Avaliador.avaliar(expr, contexto));
+        assertValor(6.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -102,7 +108,7 @@ public class AvaliadorTest {
         ContextoDeCalculo contexto = contextoCom("P1", 6.0, "P2", 10.0);
         Expr expr = new Expr.Funcao("max", List.of(new Expr.Variavel("P1"), new Expr.Variavel("P2")));
 
-        assertEquals(10.0, Avaliador.avaliar(expr, contexto));
+        assertValor(10.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -112,7 +118,7 @@ public class AvaliadorTest {
         ));
         ContextoDeCalculo contexto = new ContextoDeCalculo();
 
-        assertEquals(-10.0, Avaliador.avaliar(expr, contexto));
+        assertValor(-10.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -122,7 +128,7 @@ public class AvaliadorTest {
         ));
         ContextoDeCalculo contexto = new ContextoDeCalculo();
 
-        assertEquals(5.0, Avaliador.avaliar(expr, contexto));
+        assertValor(5.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -130,7 +136,7 @@ public class AvaliadorTest {
         ContextoDeCalculo contexto = new ContextoDeCalculo();
         Expr expr = new Expr.Funcao("desconhecida", List.of());
 
-        assertThrows(ErroDeCalculo.FuncaoInvalida.class, () -> Avaliador.avaliar(expr, contexto));
+        assertThrows(ErroDeCalculo.FuncaoInvalida.class, () -> AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -142,7 +148,7 @@ public class AvaliadorTest {
             new Expr.Numero(2.0)
         ));
 
-        assertEquals(10.0, Avaliador.avaliar(expr, contexto));
+        assertValor(10.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -154,7 +160,7 @@ public class AvaliadorTest {
             new Expr.Numero(2.0)
         ));
 
-        assertEquals(2.0, Avaliador.avaliar(expr, contexto));
+        assertValor(2.0, AvaliadorDecimal.avaliar(expr, contexto));
     }
 
     @Test
@@ -180,8 +186,8 @@ public class AvaliadorTest {
 
         for (Caso caso : casos) {
             Expr expr = new Expr.Funcao("if", List.of(caso.comparacao(), new Expr.Numero(1.0), new Expr.Numero(0.0)));
-            double resultado = Avaliador.avaliar(expr, contexto);
-            assertEquals(caso.esperado() ? 1.0 : 0.0, resultado);
+            BigDecimal resultado = AvaliadorDecimal.avaliar(expr, contexto);
+            assertValor(caso.esperado() ? 1.0 : 0.0, resultado);
         }
     }
 }

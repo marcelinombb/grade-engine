@@ -71,21 +71,4 @@ public final class FuncaoMediaPonderada implements Funcao {
         return somaPonderada.divide(somaPesos, MathContext.DECIMAL64);
     }
 
-    @Override
-    public double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo {
-        double somaPonderada = 0.0;
-        double somaPesos = 0.0;
-
-        for (int i = 0; i < args.size(); i += 2) {
-            double valor = step.avaliar(args.get(i));
-            double peso = step.avaliar(args.get(i + 1));
-            somaPonderada += valor * peso;
-            somaPesos += peso;
-        }
-
-        if (somaPesos == 0.0) {
-            throw new ErroDeCalculo.DivisaoPorZero();
-        }
-        return somaPonderada / somaPesos;
-    }
 }

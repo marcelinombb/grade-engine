@@ -53,16 +53,4 @@ public final class FuncaoSeVazio implements Funcao {
         return step.avaliar(primeiro);
     }
 
-    @Override
-    public double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo {
-        Expr primeiro = args.get(0);
-        if (primeiro instanceof Expr.Variavel v) {
-            Optional<Double> valor = contexto.buscar(v.nome());
-            if (valor.isPresent()) {
-                return valor.get();
-            }
-            return step.avaliar(args.get(1));
-        }
-        return step.avaliar(primeiro);
-    }
 }

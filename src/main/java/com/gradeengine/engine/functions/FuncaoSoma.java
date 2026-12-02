@@ -48,12 +48,4 @@ public final class FuncaoSoma implements Funcao {
         return total;
     }
 
-    @Override
-    public double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo {
-        double total = 0.0;
-        for (Expr expr : args) {
-            total += step.avaliar(expr);
-        }
-        return total;
-    }
 }

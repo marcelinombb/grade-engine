@@ -55,11 +55,4 @@ public final class FuncaoLimitar implements Funcao {
         return valor;
     }
 
-    @Override
-    public double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo {
-        double valor = step.avaliar(args.get(0));
-        double min = step.avaliar(args.get(1));
-        double max = step.avaliar(args.get(2));
-        return Math.max(min, Math.min(max, valor));
-    }
 }

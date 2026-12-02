@@ -43,12 +43,4 @@ public final class FuncaoMedia implements Funcao {
         return soma.divide(BigDecimal.valueOf(args.size()), MathContext.DECIMAL64);
     }
 
-    @Override
-    public double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo {
-        double soma = 0.0;
-        for (Expr expr : args) {
-            soma += step.avaliar(expr);
-        }
-        return soma / args.size();
-    }
 }

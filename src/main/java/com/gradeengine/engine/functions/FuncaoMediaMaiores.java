@@ -71,25 +71,4 @@ public final class FuncaoMediaMaiores implements Funcao {
         return soma.divide(BigDecimal.valueOf(n), MathContext.DECIMAL64);
     }
 
-    @Override
-    public double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo {
-        int quantidade = (int) Math.round(step.avaliar(args.get(0)));
-        int totalNotas = args.size() - 1;
-        if (quantidade <= 0) {
-            throw new ErroDeCalculo.FuncaoInvalida();
-        }
-        int n = Math.min(quantidade, totalNotas);
-
-        List<Double> valores = new ArrayList<>(totalNotas);
-        for (int i = 1; i < args.size(); i++) {
-            valores.add(step.avaliar(args.get(i)));
-        }
-        valores.sort(Comparator.reverseOrder());
-
-        double soma = 0.0;
-        for (int i = 0; i < n; i++) {
-            soma += valores.get(i);
-        }
-        return soma / n;
-    }
 }

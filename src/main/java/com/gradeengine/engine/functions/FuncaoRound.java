@@ -55,13 +55,4 @@ public final class FuncaoRound implements Funcao {
         return valor.setScale(casas, RoundingMode.HALF_UP);
     }
 
-    @Override
-    public double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo {
-        double valor = step.avaliar(args.get(0));
-        int casas = 0;
-        if (args.size() > 1) {
-            casas = (int) Math.round(step.avaliar(args.get(1)));
-        }
-        return BigDecimal.valueOf(valor).setScale(casas, RoundingMode.HALF_UP).doubleValue();
-    }
 }

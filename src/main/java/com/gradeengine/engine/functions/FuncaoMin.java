@@ -45,12 +45,4 @@ public final class FuncaoMin implements Funcao {
         return resultado;
     }
 
-    @Override
-    public double avaliarDouble(List<Expr> args, ContextoDeCalculo contexto, StepDouble step) throws ErroDeCalculo {
-        double resultado = step.avaliar(args.get(0));
-        for (int i = 1; i < args.size(); i++) {
-            resultado = Math.min(resultado, step.avaliar(args.get(i)));
-        }
-        return resultado;
-    }
 }

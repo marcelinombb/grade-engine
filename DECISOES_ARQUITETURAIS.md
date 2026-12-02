@@ -577,3 +577,21 @@ Após a consolidação das capacidades da DSL e da plataforma de governança, um
 5. **Suíte Nativa `validador.test.js` e Checagem de Sincronia no CI:**
    * Criada suíte de testes automatizados em `validador.test.js` com `node --test` (zero dependências externas), cobrindo paridade gramatical, aliases, Portugol (`DEFINIR`, `SE`, `RETORNAR`), políticas de arredondamento, simulador de meta, memorial de cálculo e proteção de profundidade máxima.
    * Incluída asserção automática de sincronia garantindo que `frontend/public/validador.js`, `src/main/resources/static/validador.js` e `docs/validador.js` sejam idênticos ao `validador.js` raiz, integrada ao workflow `.github/workflows/ci.yml`.
+
+---
+
+### ADR 028: Remoção do Motor Legado `double` (`Avaliador` / `avaliarDouble`)
+
+* **Data:** 02/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Como as APIs ainda não possuem consumidores externos legados, manter o avaliador paralelo em ponto flutuante (`Avaliador.java`, `Funcao.StepDouble` e `avaliarDouble` nas 10 implementações de funções) gerava duplicação de código em toda nova função adicionada à DSL.
+
+#### Decisão
+1. **Remoção Completa do Avaliador Legado `double`:**
+   * Removida a classe `Avaliador.java`, a interface `Funcao.StepDouble` e os métodos `avaliarDouble` / `avaliarCondicaoDouble` de todas as classes `Funcao*`.
+   * `GradeEngine.avaliar(...)` passa a delegar diretamente para `AvaliadorDecimal.avaliar(...)`, garantindo motor único e determinístico em `BigDecimal`.
+2. **Testes e Governança:**
+   * `AvaliadorTest` migrado para validar `AvaliadorDecimal` diretamente, preservando todos os 17 cenários de teste.
+   * Removida a diretriz de preservação de retrocompatibilidade de `AGENTS.md`.

@@ -61,8 +61,8 @@ Exemplos:
 * Entrada idêntica + fórmula idêntica = **exatamente o mesmo resultado**, em qualquer ambiente.
 
 ### 6.2. Precisão Decimal e Arredondamento Formal
-* O cálculo oficial de notas deve utilizar `BigDecimal` e respeitar a `PoliticaArredondamento` configurada.
-* O uso de primitivos `double` só é mantido para retrocompatibilidade com a API legada, nunca para cálculos oficiais de fechamento escolar.
+* O cálculo de notas deve utilizar `BigDecimal` (`AvaliadorDecimal`) e respeitar a `PoliticaArredondamento` configurada.
+* Sobrecargas que retornam `double` na fachada apenas convertem o resultado exato de `AvaliadorDecimal`, sem motor paralelo em ponto flutuante.
 
 ### 6.3. Princípio Aberto/Fechado (OCP) para Funções
 * Nenhuma função nova deve ser embutida diretamente como `switch-case` dentro do parser ou dos avaliadores.
@@ -72,9 +72,6 @@ Exemplos:
 ### 6.4. Proteção contra DoS e Expressões Maliciosas
 * O motor deve sempre manter proteções ativas contra travamento de thread e estouro de pilha (`PROFUNDIDADE_MAXIMA = 200` para aninhamento de parênteses/árvore).
 
-### 6.5. Preservação de Retrocompatibilidade
-* Métodos públicos existentes da `GradeEngine` não devem ser removidos ou alterados de forma a quebrar integrações existentes. Novas capacidades devem ser adicionadas por sobrecarga (*overloading*) ou novos métodos.
-
-### 6.6. Fronteira Ética e Segura da Inteligência Artificial
+### 6.5. Fronteira Ética e Segura da Inteligência Artificial
 * A IA atua exclusivamente como assistente (gerando rascunhos de fórmulas DSL, explicando regras e propondo testes).
 * **Nenhum cálculo de nota oficial pode delegar a decisão a um modelo de linguagem.** O motor determinístico é o único avaliador de notas.
