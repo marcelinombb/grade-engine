@@ -574,3 +574,6 @@ Após a consolidação das capacidades da DSL e da plataforma de governança, um
    * Aba de documentação extraída para o componente standalone `GuiaFormulasComponent` (`OnPush`, comunicação via `output<string>()`).
    * Estilos movidos de `app.component.css` para `styles.css` global, permitindo reuso pelos subcomponentes sem duplicação.
    * `app.component.spec.ts` (scaffold quebrado do CLI) substituído por testes reais do componente e dos três serviços.
+5. **Suíte Nativa `validador.test.js` e Checagem de Sincronia no CI:**
+   * Criada suíte de testes automatizados em `validador.test.js` com `node --test` (zero dependências externas), cobrindo paridade gramatical, aliases, Portugol (`DEFINIR`, `SE`, `RETORNAR`), políticas de arredondamento, simulador de meta, memorial de cálculo e proteção de profundidade máxima.
+   * Incluída asserção automática de sincronia garantindo que `frontend/public/validador.js`, `src/main/resources/static/validador.js` e `docs/validador.js` sejam idênticos ao `validador.js` raiz, integrada ao workflow `.github/workflows/ci.yml`.
