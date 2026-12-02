@@ -1,6 +1,8 @@
 package com.gradeengine.engine;
 
 import com.gradeengine.engine.ast.Expr;
+import com.gradeengine.engine.lexer.ErroLexico;
+import com.gradeengine.engine.lexer.Lexer;
 import com.gradeengine.engine.lexer.Token;
 import com.gradeengine.engine.parser.ErroDeParse;
 import com.gradeengine.engine.parser.Parser;
@@ -245,5 +247,36 @@ public class ParserTest {
         Parser parser = new Parser(tokens);
 
         assertThrows(ErroDeParse.ProfundidadeExcedida.class, parser::parse);
+    }
+
+    @Test
+    void deveParsearFormulaDeSituacaoComLiteralTextual() throws Exception {
+        String formula = """
+            SE FREQ < 75 ENTAO
+              RETORNAR "REPROVADO_FALTA"
+            SENAO
+              RETORNAR "APROVADO"
+            FIM
+            """;
+        Expr ast = new Parser(new Lexer(formula).tokens()).parse();
+        Expr esperado = new Expr.Funcao("se", List.of(
+            new Expr.Menor(new Expr.Variavel("FREQ"), new Expr.Numero(75.0)),
+            new Expr.Texto("REPROVADO_FALTA"),
+            new Expr.Texto("APROVADO")
+        ));
+        assertEquals(esperado, ast);
+    }
+
+    @Test
+    void deveParsearLiteralTextualComEscapeEDescrever() throws Exception {
+        Expr ast = new Parser(new Lexer("RETORNAR \"NOTA \\\"10\\\" \\\\ OK\"").tokens()).parse();
+        assertEquals(new Expr.Texto("NOTA \"10\" \\ OK"), ast);
+        assertEquals("Texto: \"NOTA \\\"10\\\" \\\\ OK\"", Expr.descrever(ast));
+    }
+
+    @Test
+    void deveRejeitarLiteralTextualInvalidoOuRetornarVazio() {
+        assertThrows(ErroLexico.TextoNaoFechado.class, () -> new Lexer("RETORNAR \"APROVADO").tokens());
+        assertThrows(ErroDeParse.ArgumentoInvalido.class, () -> new Parser(new Lexer("RETORNAR").tokens()).parse());
     }
 }

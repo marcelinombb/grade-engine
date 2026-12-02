@@ -72,6 +72,9 @@ public final class Lexer {
                 case '!' -> {
                     return Token.DIFERENTE;
                 }
+                case '"' -> {
+                    return consumeString();
+                }
                 default -> {
                     if (Character.isDigit(chr)) {
                         return consumeNumber(chr);
@@ -153,5 +156,32 @@ public final class Lexer {
             case "fim", "fim_se" -> Token.FIM;
             default -> Token.identificador(texto);
         };
+    }
+
+    private Token consumeString() throws ErroLexico {
+        StringBuilder sb = new StringBuilder();
+        while (cursor < input.length()) {
+            char c = input.charAt(cursor++);
+            if (c == '"') {
+                return Token.texto(sb.toString());
+            }
+            if (c == '\n' || c == '\r') {
+                throw new ErroLexico.TextoNaoFechado();
+            }
+            if (c == '\\') {
+                if (cursor >= input.length()) {
+                    throw new ErroLexico.TextoNaoFechado();
+                }
+                char prox = input.charAt(cursor++);
+                if (prox == '"' || prox == '\\') {
+                    sb.append(prox);
+                } else {
+                    throw new ErroLexico.CaractereInvalido("\\" + prox);
+                }
+            } else {
+                sb.append(c);
+            }
+        }
+        throw new ErroLexico.TextoNaoFechado();
     }
 }

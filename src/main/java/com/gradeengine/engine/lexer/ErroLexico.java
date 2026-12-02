@@ -23,4 +23,10 @@ public sealed class ErroLexico extends Exception {
             super("Número inválido na fórmula: " + mensagem);
         }
     }
+
+    public static final class TextoNaoFechado extends ErroLexico {
+        public TextoNaoFechado() {
+            super("Literal textual não fechado na fórmula");
+        }
+    }
 }

@@ -4,6 +4,7 @@ import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.stream.Collectors;
@@ -11,6 +12,11 @@ import java.util.stream.Collectors;
 public sealed interface Expr {
 
     record Numero(double valor) implements Expr {}
+    record Texto(String valor) implements Expr {
+        public Texto {
+            Objects.requireNonNull(valor, "valor não pode ser nulo");
+        }
+    }
     record Variavel(String nome) implements Expr {}
     record Soma(Expr esquerda, Expr direita) implements Expr {}
     record Subtracao(Expr esquerda, Expr direita) implements Expr {}
@@ -46,9 +52,14 @@ public sealed interface Expr {
         coletarVariaveis(expr, acumulador, new HashSet<>());
     }
 
+    static String escaparTexto(String valor) {
+        return valor.replace("\\", "\\\\").replace("\"", "\\\"");
+    }
+
     static void coletarVariaveis(Expr expr, Set<String> acumulador, Set<String> locais) {
         switch (expr) {
             case Numero n -> {}
+            case Texto t -> {}
             case Variavel v -> {
                 if (!locais.contains(v.nome().toLowerCase(Locale.ROOT))) {
                     acumulador.add(v.nome());
@@ -97,6 +108,7 @@ public sealed interface Expr {
     static String descrever(Expr expr) {
         return switch (expr) {
             case Numero n -> "Número: " + n.valor();
+            case Texto t -> "Texto: \"" + escaparTexto(t.valor()) + "\"";
             case Variavel v -> "Variável: " + v.nome();
             case Soma s -> descrever(s.esquerda()) + " + " + descrever(s.direita());
             case Subtracao s -> descrever(s.esquerda()) + " - " + descrever(s.direita());

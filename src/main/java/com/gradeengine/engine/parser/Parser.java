@@ -130,6 +130,11 @@ public final class Parser {
             return new Expr.Numero(atual.valorNumero());
         }
 
+        if (atual.is(TipoToken.TEXTO)) {
+            advance();
+            return new Expr.Texto(atual.texto());
+        }
+
         if (atual.is(TipoToken.IDENTIFICADOR)) {
             advance();
             String nome = atual.texto();

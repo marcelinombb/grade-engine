@@ -673,3 +673,30 @@ Com a evolução iterativa do Formula Studio, a interface acumulou múltiplas ba
 3. **Header e Aba Histórico Enxutos:**
    * Substituída a pílula textual de conexão por um botão compacto de ícone no cabeçalho e simplificados os rótulos das abas (`Studio`, `Testes`, `Histórico`, `Guia`).
    * Na aba `Histórico`, mantida apenas a tabela de versões registradas, removendo da UI o comparador `Shadow Run` e os painéis de exportação formal (preservando `GovernanceService`, `validador.js` e endpoints Java intactos).
+
+---
+
+### ADR 033: Saída Categórica (Texto/Status) e Invariante "Texto Apenas em Folha de Retorno"
+
+* **Data:** 02/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Até então, toda fórmula do Grade Engine produzia exclusivamente `BigDecimal`. Para representar reprovação por falta ou conversão em conceitos, o autor precisava distorcer a nota numérica (ex.: zerar a média quando `FREQ < 75`), misturando dois fatos distintos do histórico acadêmico: a **nota** apurada e a **situação/conceito** oficial.
+
+#### Decisão
+1. **Invariante da v1 — Texto Apenas em Folha de Retorno (`Expr.Texto`):**
+   * Adicionado literal textual entre aspas duplas (com escapes `\"` e `\\`) na DSL (`TipoToken.TEXTO`, `Expr.Texto(String)`).
+   * Texto é válido exclusivamente como resultado final de um ramo de retorno (`RETORNAR "APROVADO"`). Entradas (`ContextoDeCalculo`), declarações `DEFINIR`, argumentos de funções (exceto ramos do `SE`) e operandos de comparação/aritmética permanecem estritamente numéricos.
+   * Essa restrição torna completa e estática a verificação do catálogo opcional `allowedOutputs` em tempo de validação, sem alterar os contratos de entrada.
+2. **Inferência Estática de Tipo (`NUMERIC` | `TEXT`) e Contrato Declarado:**
+   * O motor infere o tipo da fórmula exclusivamente pela AST (`InferidorDeTipo`), rejeitando mistura de tipos entre ramos do `SE` e qualquer uso de texto em contexto numérico.
+   * `FormulaVersion` declara `outputType` (`NUMERIC` padrão para retrocompatibilidade, ou `CATEGORICAL`) e `allowedOutputs` opcional, validados contra a inferência da AST ao salvar e publicar.
+3. **Dois Caminhos de Avaliação com Único Motor Aritmético:**
+   * `AvaliadorDecimal` permanece o único avaliador aritmético em `BigDecimal`. O caminho categórico (`AvaliadorFormula` → `ValorFormula`) reutiliza `AvaliadorDecimal` para `DEFINIR` e um helper compartilhado (`AvaliadorCondicao`) para condições, avaliando apenas o ramo selecionado e sem aplicar arredondamento sobre texto.
+   * Persistência em `FormulaTestCase` e `FormulaExecution` utiliza colunas anuláveis (`expectedText` e `resultText`) com invariante XOR ao lado das colunas numéricas, mantendo API REST aditiva e paridade estrita no `validador.js`.
+
+#### Alternativas Descartadas
+* **Texto como valor de primeira classe** (`DEFINIR X = "A"`, comparação texto-a-texto, variáveis textuais): descartada na v1 por exigir `ContextoDeCalculo` polimórfico, sistema de tipos completo e inviabilizar verificação estática simples de `allowedOutputs`.
+* **Resultado composto `{ nota, situacao }` em uma única fórmula:** descartada porque acopla o cálculo da nota ao cálculo de situação, dificultando reutilização, auditoria separada e governança independente.
+* **Generalização invasiva de `AvaliadorDecimal` e `Funcao` para `ValorFormula`:** descartada por propagar um tipo união por todas as funções numéricas com risco desproporcional ao escopo.

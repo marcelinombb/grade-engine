@@ -118,6 +118,7 @@ public final class AvaliadorDecimal {
     public static String formatarExpr(Expr expr) {
         return switch (expr) {
             case Expr.Numero n -> formatarNumero(BigDecimal.valueOf(n.valor()));
+            case Expr.Texto t -> "\"" + Expr.escaparTexto(t.valor()) + "\"";
             case Expr.Variavel v -> v.nome();
             case Expr.Soma s -> formatarExpr(s.esquerda()) + " + " + formatarExpr(s.direita());
             case Expr.Subtracao s -> formatarExpr(s.esquerda()) + " - " + formatarExpr(s.direita());

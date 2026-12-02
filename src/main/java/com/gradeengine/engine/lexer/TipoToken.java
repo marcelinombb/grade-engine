@@ -2,6 +2,7 @@ package com.gradeengine.engine.lexer;
 
 public enum TipoToken {
     NUMERO,
+    TEXTO,
     IDENTIFICADOR,
     MAIS,
     MENOS,

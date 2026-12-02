@@ -116,4 +116,46 @@ public class LexerTest {
         assertEquals(Optional.of(Token.identificador("P2")), lexer.nextToken());
         assertEquals(Optional.empty(), lexer.nextToken());
     }
+
+    @Test
+    void deveReconhecerLiteralTextual() throws ErroLexico {
+        Lexer lexer = new Lexer("\"APROVADO\"");
+        assertEquals(Optional.of(Token.texto("APROVADO")), lexer.nextToken());
+        assertEquals(Optional.empty(), lexer.nextToken());
+    }
+
+    @Test
+    void deveReconhecerLiteralTextualVazioEEscapes() throws ErroLexico {
+        Lexer lexerVazio = new Lexer("\"\"");
+        assertEquals(Optional.of(Token.texto("")), lexerVazio.nextToken());
+
+        Lexer lexerEscapes = new Lexer("\"STATUS: \\\"OK\\\" \\\\ FINAL\"");
+        assertEquals(Optional.of(Token.texto("STATUS: \"OK\" \\ FINAL")), lexerEscapes.nextToken());
+    }
+
+    @Test
+    void deveReconhecerRetornarComLiteralTextual() throws ErroLexico {
+        Lexer lexer = new Lexer("RETORNAR \"REPROVADO_FALTA\"");
+        assertEquals(Optional.of(Token.RETORNAR), lexer.nextToken());
+        assertEquals(Optional.of(Token.texto("REPROVADO_FALTA")), lexer.nextToken());
+        assertEquals(Optional.empty(), lexer.nextToken());
+    }
+
+    @Test
+    void deveRejeitarLiteralTextualNaoFechado() {
+        Lexer lexer = new Lexer("\"APROVADO");
+        assertThrows(ErroLexico.TextoNaoFechado.class, lexer::nextToken);
+
+        Lexer lexerQuebra = new Lexer("\"APROVADO\n\"");
+        assertThrows(ErroLexico.TextoNaoFechado.class, lexerQuebra::nextToken);
+
+        Lexer lexerEscapeFinal = new Lexer("\"APROVADO\\");
+        assertThrows(ErroLexico.TextoNaoFechado.class, lexerEscapeFinal::nextToken);
+    }
+
+    @Test
+    void deveRejeitarEscapeInvalidoEmLiteralTextual() {
+        Lexer lexer = new Lexer("\"APROVADO\\n\"");
+        assertThrows(ErroLexico.CaractereInvalido.class, lexer::nextToken);
+    }
 }

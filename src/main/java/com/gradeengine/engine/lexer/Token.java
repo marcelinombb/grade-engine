@@ -61,6 +61,10 @@ public record Token(TipoToken tipo, String texto, double valorNumero) {
         return identificador(nome);
     }
 
+    public static Token texto(String valor) {
+        return new Token(TipoToken.TEXTO, valor, 0.0);
+    }
+
     public boolean is(TipoToken tipoDesejado) {
         return this.tipo == tipoDesejado;
     }
