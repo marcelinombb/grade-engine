@@ -1,0 +1,210 @@
+import {
+  AfterViewInit,
+  ChangeDetectionStrategy,
+  Component,
+  ElementRef,
+  OnDestroy,
+  ViewChild,
+  computed,
+  effect,
+  input,
+  output,
+  signal
+} from '@angular/core';
+import { CommonModule } from '@angular/common';
+import { FormsModule } from '@angular/forms';
+import * as Blockly from 'blockly';
+import { TrilhaExecucaoVisual } from '../../models/visual-formula.model';
+import {
+  criarTemaGradeEngine,
+  criarToolboxConfig,
+  registrarBlocosGradeEngine
+} from '../../blockly/grade-engine-blocks';
+import { gerarDslDoWorkspace } from '../../blockly/dsl-code-generator';
+import { astParaEstadoBlockly, extrairComentarioCabecalho } from '../../blockly/ast-to-blockly';
+
+@Component({
+  selector: 'app-blockly-formula-builder',
+  standalone: true,
+  imports: [CommonModule, FormsModule],
+  templateUrl: './blockly-formula-builder.component.html',
+  changeDetection: ChangeDetectionStrategy.OnPush
+})
+export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy {
+  @ViewChild('blocklyDiv', { static: true })
+  private blocklyDiv!: ElementRef<HTMLDivElement>;
+
+  readonly expression = input<string>('');
+  readonly schemaVariables = input<string[]>([]);
+  readonly trilha = input<TrilhaExecucaoVisual | null>(null);
+  readonly expressionChange = output<string>();
+
+  readonly comentarioCabecalho = signal<string>('');
+  readonly syncWarning = signal<string>('');
+
+  readonly variaveisAoVivo = computed<{ label: string; valor: string }[]>(() => {
+    const t = this.trilha();
+    if (!t) return [];
+    return Object.entries(t.variaveis).map(([path, valor]) => ({
+      label: path.replace(/^root\./, ''),
+      valor
+    }));
+  });
+
+  private workspace: Blockly.WorkspaceSvg | null = null;
+  private resizeObserver: ResizeObserver | null = null;
+  private isLoadingFromDsl = false;
+  private lastEmittedDsl: string | null = null;
+
+  constructor() {
+    effect(() => {
+      const expr = this.expression() || '';
+      if (!this.workspace) return;
+      if (this.lastEmittedDsl !== null && expr === this.lastEmittedDsl) return;
+      this.carregarDslNoWorkspace(expr);
+    });
+  }
+
+  ngAfterViewInit(): void {
+    registrarBlocosGradeEngine();
+    const container = this.blocklyDiv.nativeElement;
+
+    this.workspace = Blockly.inject(container, {
+      toolbox: criarToolboxConfig(),
+      renderer: 'zelos',
+      theme: criarTemaGradeEngine(),
+      grid: { spacing: 20, length: 3, colour: '#22333a', snap: true },
+      zoom: {
+        controls: true,
+        wheel: false,
+        startScale: 0.88,
+        maxScale: 1.8,
+        minScale: 0.45,
+        scaleSpeed: 1.15
+      },
+      trashcan: true,
+      sounds: false
+    });
+
+    this.workspace.registerToolboxCategoryCallback('GE_VARS', () => this.construirFlyoutVariaveis());
+
+    this.resizeObserver = new ResizeObserver(() => {
+      if (this.workspace) {
+        Blockly.svgResize(this.workspace);
+      }
+    });
+    this.resizeObserver.observe(container);
+
+    this.workspace.addChangeListener((event: Blockly.Events.Abstract) => {
+      if (this.isLoadingFromDsl || event.isUiEvent || !this.workspace || this.workspace.isDragging()) {
+        return;
+      }
+      if (
+        event.type === Blockly.Events.FINISHED_LOADING ||
+        event.type === Blockly.Events.VIEWPORT_CHANGE ||
+        event.type === Blockly.Events.TOOLBOX_ITEM_SELECT
+      ) {
+        return;
+      }
+      this.emitirDoWorkspace();
+    });
+
+    this.carregarDslNoWorkspace(this.expression() || '');
+  }
+
+  ngOnDestroy(): void {
+    this.resizeObserver?.disconnect();
+    this.workspace?.dispose();
+    this.workspace = null;
+  }
+
+  atualizarComentario(texto: string): void {
+    this.comentarioCabecalho.set(texto);
+    this.emitirDoWorkspace();
+  }
+
+  organizarBlocos(): void {
+    if (!this.workspace) return;
+    this.workspace.cleanUp();
+    this.workspace.scrollCenter();
+  }
+
+  private emitirDoWorkspace(): void {
+    if (!this.workspace) return;
+    const dsl = gerarDslDoWorkspace(this.workspace, this.comentarioCabecalho());
+    if (!dsl.trim() || dsl === this.lastEmittedDsl) return;
+    this.lastEmittedDsl = dsl;
+    this.syncWarning.set('');
+    this.expressionChange.emit(dsl);
+  }
+
+  private carregarDslNoWorkspace(expr: string): void {
+    if (!this.workspace) return;
+    const trimmed = expr.trim();
+    if (!trimmed) {
+      this.comentarioCabecalho.set('');
+      const primeira = this.schemaVariables()[0] || 'N1';
+      this.carregarEstadoSeguro({
+        blocks: {
+          languageVersion: 0,
+          blocks: [
+            {
+              type: 'ge_formula_root',
+              x: 24,
+              y: 24,
+              next: {
+                block: {
+                  type: 'ge_retornar',
+                  inputs: { VALUE: { block: { type: 'ge_variavel', fields: { NAME: primeira } } } }
+                }
+              }
+            }
+          ]
+        }
+      });
+      this.syncWarning.set('');
+      return;
+    }
+
+    const validador = window.validarFormula;
+    if (typeof validador !== 'function') return;
+    const res = validador(expr);
+    if (res.valida && res.ast) {
+      this.comentarioCabecalho.set(extrairComentarioCabecalho(expr));
+      this.carregarEstadoSeguro(astParaEstadoBlockly(res.ast));
+      this.syncWarning.set('');
+    } else {
+      this.syncWarning.set(
+        `Código DSL em edição possui erro de sintaxe (${res.erro || 'inválido'}). Exibindo última estrutura válida.`
+      );
+    }
+  }
+
+  private carregarEstadoSeguro(state: Record<string, unknown>): void {
+    if (!this.workspace) return;
+    try {
+      this.isLoadingFromDsl = true;
+      this.workspace.clear();
+      Blockly.serialization.workspaces.load(state, this.workspace);
+    } finally {
+      this.isLoadingFromDsl = false;
+    }
+  }
+
+  private construirFlyoutVariaveis(): Blockly.utils.toolbox.FlyoutItemInfoArray {
+    const nomes = new Set<string>(this.schemaVariables());
+    if (this.workspace) {
+      for (const blk of this.workspace.getBlocksByType('ge_definir', false)) {
+        const nome = ((blk.getFieldValue('NAME') as string) || '').trim();
+        if (nome) nomes.add(nome);
+      }
+    }
+    if (nomes.size === 0) nomes.add('N1');
+
+    return Array.from(nomes).map(nome => ({
+      kind: 'block',
+      type: 'ge_variavel',
+      fields: { NAME: nome }
+    }));
+  }
+}

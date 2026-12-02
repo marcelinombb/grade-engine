@@ -664,7 +664,7 @@ th {
 .toast-info { border-color: var(--accent); color: var(--accent); }
 
 
-/* ===== Construtor Visual de Fórmulas (Portugol Visual + Angular CDK) ===== */
+/* ===== Construtor Visual Estilo Scratch (Google Blockly) ===== */
 .mode-switcher {
   display: inline-flex;
   background: var(--surface-sunken);
@@ -693,7 +693,7 @@ th {
 
 .editor-split-grid {
   display: grid;
-  grid-template-columns: 1.15fr 0.85fr;
+  grid-template-columns: 1.2fr 0.8fr;
   gap: 14px;
   align-items: stretch;
 }
@@ -704,7 +704,7 @@ th {
 .vb-root {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 10px;
 }
 .vb-sync-warning {
   padding: 8px 12px;
@@ -715,6 +715,21 @@ th {
   font-size: 12px;
   font-weight: 600;
 }
+.vb-loading {
+  padding: 40px;
+  text-align: center;
+  color: var(--text-muted);
+  background: var(--surface-sunken);
+  border: 1px dashed var(--border);
+  border-radius: 10px;
+  font-size: 13px;
+}
+.blockly-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
 .vb-note-bar {
   display: flex;
   align-items: center;
@@ -722,7 +737,8 @@ th {
   background: var(--surface-sunken);
   border: 1px solid var(--border);
   border-radius: 8px;
-  padding: 6px 10px;
+  padding: 5px 10px;
+  min-width: 240px;
 }
 .vb-note-label {
   font-family: var(--font-mono);
@@ -730,256 +746,31 @@ th {
   color: var(--text-dim);
   white-space: nowrap;
 }
-.vb-note-input { flex: 1; }
-
-.vb-block {
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-}
-.vb-block-nested {
-  padding-left: 10px;
-  border-left: 2px dashed var(--border-light);
-}
-.vb-list {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.vb-def-row,
-.vb-return-row {
-  display: flex;
-  align-items: flex-start;
-  flex-wrap: wrap;
-  gap: 8px;
-  background: var(--surface-sunken);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px;
-}
-.vb-return-row {
-  border-color: var(--accent-border);
-  background: rgba(45, 212, 191, 0.04);
-}
-.vb-def-name {
-  width: 140px;
-  font-family: var(--font-mono);
-  font-weight: 600;
-  color: var(--accent) !important;
-}
-.vb-eq {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--text-muted);
-  padding-top: 6px;
-}
-
-.vb-kw {
-  font-family: var(--font-mono);
-  font-size: 11px;
-  font-weight: 700;
-  padding: 4px 8px;
-  border-radius: 6px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-.vb-kw-def { background: rgba(56, 189, 248, 0.14); color: #38bdf8; border: 1px solid rgba(56, 189, 248, 0.3); }
-.vb-kw-ret { background: var(--accent-tint); color: var(--accent); border: 1px solid var(--accent-border); }
-.vb-kw-se { background: rgba(168, 85, 247, 0.14); color: #c084fc; border: 1px solid rgba(168, 85, 247, 0.35); }
-.vb-kw-senao { background: var(--surface-raised); color: var(--text-muted); border: 1px solid var(--border-light); }
-
-.vb-branch {
-  background: var(--surface-sunken);
-  border: 1px solid var(--border);
-  border-radius: 10px;
-  padding: 12px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  transition: border-color 0.15s ease, opacity 0.15s ease, background 0.15s ease;
-}
-.vb-branch-active {
-  border-color: var(--success);
-  background: rgba(16, 185, 129, 0.06);
-  box-shadow: 0 0 0 1px rgba(16, 185, 129, 0.2);
-}
-.vb-branch-inactive { opacity: 0.58; }
-
-.vb-branch-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-.vb-branch-status {
-  font-size: 11px;
-  font-weight: 700;
-  padding: 2px 8px;
-  border-radius: 12px;
-}
-.vb-branch-status.ok { background: var(--success-tint); color: var(--success); }
-.vb-branch-status.off { background: var(--surface-raised); color: var(--text-dim); }
-
-.vb-branch-entao {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.vb-entao-label {
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  font-weight: 700;
-  color: var(--text-dim);
-  letter-spacing: 0.06em;
-}
-
-.vb-expr {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 6px 8px;
-}
-.vb-expr-compact { padding: 4px 6px; }
-.vb-expr-head {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-
-.vb-kind-select,
-.vb-input,
-.vb-op-select,
-.vb-cmp-select,
-.vb-logic-select {
-  background: var(--surface-sunken);
+.vb-input {
+  background: transparent;
   color: var(--text);
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  padding: 4px 8px;
+  border: none;
+  outline: none;
   font-size: 12.5px;
   font-family: var(--font-sans);
 }
-.vb-kind-select {
-  color: var(--text-muted);
-  font-size: 11.5px;
-  font-weight: 600;
-}
-.vb-var-select,
-.vb-fn-select,
-.vb-free-input {
-  font-family: var(--font-mono);
-  flex: 1;
-  min-width: 110px;
-}
-.vb-num-group { display: inline-flex; align-items: center; gap: 4px; }
-.vb-num-input { width: 84px; font-family: var(--font-mono); }
-.vb-pct-btn,
-.vb-nao-btn {
+.vb-note-input { flex: 1; }
+
+.blockly-live-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 6px 10px;
   background: var(--surface-sunken);
-  color: var(--text-muted);
-  border: 1px solid var(--border-light);
-  border-radius: 6px;
-  padding: 4px 8px;
-  font-size: 11.5px;
-  font-weight: 700;
-  font-family: var(--font-mono);
-  cursor: pointer;
+  border: 1px solid var(--border);
+  border-radius: 8px;
 }
-.vb-pct-btn.active,
-.vb-nao-btn.active {
-  background: var(--accent-tint);
-  color: var(--accent);
-  border-color: var(--accent-border);
-}
-
-.vb-op-body {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.vb-op-select,
-.vb-cmp-select,
-.vb-logic-select {
-  font-family: var(--font-mono);
-  font-weight: 700;
-  color: var(--accent);
-}
-.vb-fn-body,
-.vb-labeled-args {
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-.vb-labeled-row,
-.vb-pair-row,
-.vb-arg-row,
-.vb-clause-row {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
-}
-.vb-slot-label {
-  font-size: 11.5px;
-  color: var(--text-muted);
-  font-weight: 600;
-  min-width: 64px;
-}
-
-.vb-cond { display: flex; flex-direction: column; gap: 8px; }
-.vb-cond-free { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
-.vb-cond-actions,
-.vb-block-toolbar {
-  display: flex;
-  gap: 8px;
-  flex-wrap: wrap;
-  align-items: center;
-}
-
-.vb-add-btn {
-  background: var(--surface-raised);
-  color: var(--accent);
-  border: 1px dashed var(--accent-border);
-  border-radius: 6px;
-  padding: 4px 10px;
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-.vb-add-btn:hover { background: var(--accent-tint); }
-.vb-add-muted { color: var(--text-muted); border-color: var(--border-light); }
-
-.vb-icon-btn {
-  background: transparent;
-  color: var(--text-dim);
-  border: 1px solid transparent;
-  border-radius: 6px;
-  padding: 2px 7px;
-  font-size: 15px;
-  cursor: pointer;
-}
-.vb-icon-btn:hover { color: var(--error); background: var(--error-tint); }
-
-.vb-drag-handle {
-  cursor: grab;
-  color: var(--text-dim);
-  font-size: 13px;
-  padding: 2px 4px;
-  user-select: none;
-}
-.vb-drag-handle:active { cursor: grabbing; }
-
 .vb-live-badge {
   font-family: var(--font-mono);
   font-size: 11.5px;
   font-weight: 700;
-  padding: 3px 8px;
+  padding: 2px 8px;
   border-radius: 12px;
   background: var(--success-tint);
   color: var(--success);
@@ -987,11 +778,15 @@ th {
   white-space: nowrap;
 }
 
-.cdk-drag-preview {
-  box-sizing: border-box;
-  border-radius: 8px;
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-  opacity: 0.95;
+.blockly-canvas {
+  width: 100%;
+  height: 520px;
+  min-height: 460px;
+  border-radius: 10px;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  background: #10191c;
 }
-.cdk-drag-placeholder { opacity: 0.25; }
-.cdk-drag-animating { transition: transform 200ms cubic-bezier(0, 0, 0.2, 1); }
+.blocklySvg { font-family: var(--font-sans) !important; }
+.blocklyToolboxDiv { border-right: 1px solid var(--border); }
+.blocklyTreeLabel { font-size: 12.5px !important; font-weight: 600 !important; }

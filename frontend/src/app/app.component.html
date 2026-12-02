@@ -174,12 +174,16 @@
           </div>
 
           @if (editorMode() === 'visual') {
-            <app-formula-visual-builder
-              [expression]="expression()"
-              [schemaVariables]="schemaKeys()"
-              [trilha]="liveTrace()"
-              (expressionChange)="aoMudarExpressao($event)">
-            </app-formula-visual-builder>
+            @defer (on immediate) {
+              <app-blockly-formula-builder
+                [expression]="expression()"
+                [schemaVariables]="schemaKeys()"
+                [trilha]="liveTrace()"
+                (expressionChange)="aoMudarExpressao($event)">
+              </app-blockly-formula-builder>
+            } @placeholder {
+              <div class="vb-loading">Carregando blocos visuais estilo Scratch...</div>
+            }
           }
 
           @if (editorMode() === 'codigo') {
@@ -213,12 +217,16 @@
           @if (editorMode() === 'dividido') {
             <div class="editor-split-grid">
               <div>
-                <app-formula-visual-builder
-                  [expression]="expression()"
-                  [schemaVariables]="schemaKeys()"
-                  [trilha]="liveTrace()"
-                  (expressionChange)="aoMudarExpressao($event)">
-                </app-formula-visual-builder>
+                @defer (on immediate) {
+                  <app-blockly-formula-builder
+                    [expression]="expression()"
+                    [schemaVariables]="schemaKeys()"
+                    [trilha]="liveTrace()"
+                    (expressionChange)="aoMudarExpressao($event)">
+                  </app-blockly-formula-builder>
+                } @placeholder {
+                  <div class="vb-loading">Carregando blocos visuais...</div>
+                }
               </div>
               <div style="display: flex; flex-direction: column;">
                 <div class="editor-toolbar">

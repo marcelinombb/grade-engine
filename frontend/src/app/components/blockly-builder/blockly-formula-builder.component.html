@@ -1,0 +1,33 @@
+<div class="vb-root">
+  @if (syncWarning()) {
+    <div class="vb-sync-warning">
+      {{ syncWarning() }}
+    </div>
+  }
+
+  <div class="blockly-toolbar">
+    <div class="vb-note-bar" style="flex: 1;">
+      <span class="vb-note-label">// Nota / Portaria</span>
+      <input
+        type="text"
+        class="vb-input vb-note-input"
+        [ngModel]="comentarioCabecalho()"
+        (ngModelChange)="atualizarComentario($event)"
+        placeholder="Opcional: ex. Resolução Consuni 14/2026 - Fechamento semestral">
+    </div>
+    <button type="button" class="btn-secondary btn-sm" (click)="organizarBlocos()">
+      Organizar blocos
+    </button>
+  </div>
+
+  @if (variaveisAoVivo().length > 0) {
+    <div class="blockly-live-bar">
+      <span style="font-size: 11px; color: var(--text-muted); font-weight: 700;">Etapas calculadas:</span>
+      @for (item of variaveisAoVivo(); track item.label) {
+        <span class="vb-live-badge">{{ item.label }} = {{ item.valor }}</span>
+      }
+    </div>
+  }
+
+  <div #blocklyDiv class="blockly-canvas"></div>
+</div>

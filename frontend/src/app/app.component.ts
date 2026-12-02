@@ -16,7 +16,7 @@ import { ToastService, ToastTipo } from './services/toast.service';
 import { OfflineStoreService } from './services/offline-store.service';
 import { GovernanceService, ShadowRunSummary } from './services/governance.service';
 import { GuiaFormulasComponent } from './components/guia-formulas/guia-formulas.component';
-import { FormulaVisualBuilderComponent } from './components/visual-builder/formula-visual-builder.component';
+import { BlocklyFormulaBuilderComponent } from './components/blockly-builder/blockly-formula-builder.component';
 import { AstNode, TrilhaExecucaoVisual } from './models/visual-formula.model';
 
 declare global {
@@ -54,7 +54,7 @@ declare global {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, GuiaFormulasComponent, FormulaVisualBuilderComponent],
+  imports: [CommonModule, FormsModule, GuiaFormulasComponent, BlocklyFormulaBuilderComponent],
   templateUrl: './app.component.html'
 })
 export class AppComponent implements OnInit {

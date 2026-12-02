@@ -613,3 +613,22 @@ Embora a sintaxe Portugol tenha aproximado a DSL de coordenadores pedagógicos, 
 2. **Editor Híbrido no Formula Studio (`Visual | Código DSL | Lado a Lado`):**
    * Implementados os componentes standalone `FormulaVisualBuilderComponent`, `VisualBlockEditorComponent`, `VisualConditionEditorComponent` e `VisualExprEditorComponent` com Angular 20 Signals (`OnPush`) e `@angular/cdk/drag-drop` (alça dedicada `cdkDragHandle`) para reordenar etapas `DEFINIR`, ramos `SENAO SE`, cláusulas lógicas e argumentos/pares de funções.
    * Cada bloco exibe ao vivo os valores intermediários calculados e destaca em verde o ramo executado na simulação atual.
+
+---
+
+### ADR 030: Substituição do Construtor de Formulários pelo Google Blockly (`zelos`, estilo Scratch)
+
+* **Data:** 02/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+O construtor visual anterior baseado em formulários/dropdowns aninhados gerava excesso de controles simultâneos na tela ("dropdown soup") em fórmulas com funções compostas. A experiência desejada é uma interface estilo **Scratch**, onde o próprio formato físico dos blocos impede erros de sintaxe e torna a leitura imediata.
+
+#### Decisão
+1. **Google Blockly com Renderer `zelos` e Tema Escuro (`gradeEngineDark`):**
+   * Substituído `@angular/cdk` e os componentes de dropdowns por `blockly` utilizando o renderer `zelos` (blocos arredondados padrão Scratch 3.0) e paleta escura integrada ao Formula Studio.
+   * Definidos 18 blocos customizados (`ge_formula_root`, `ge_definir`, `ge_retornar`, `ge_se_senao`, `ge_variavel`, `ge_numero`, `ge_porcentagem`, `ge_aritmetica`, `ge_comparacao`, `ge_logico_bin`, `ge_logico_nao`, `ge_fn_*`, `ge_expr_livre`) com shapes distintos para valores arredondados, condições hexagonais e fluxo em pilha/"C".
+   * A categoria **Entradas** da toolbox é populada dinamicamente com as variáveis do Schema e as etapas `DEFINIR` declaradas no workspace.
+2. **Round-trip Bidirecional sobre AST e Carregamento Sob Demanda (`@defer`):**
+   * `ast-to-blockly.ts` e `dsl-code-generator.ts` convertem bidirecionalmente `AST ↔ Blockly JSON ↔ DSL Portugol` mantendo a string DSL como fonte única da verdade.
+   * `BlocklyFormulaBuilderComponent` é carregado via `@defer (on immediate)` no Angular 20, isolando a biblioteca em um *lazy chunk* separado para preservar a leveza do bundle inicial no GitHub Pages.
