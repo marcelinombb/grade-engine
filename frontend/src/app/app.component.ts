@@ -111,6 +111,12 @@ export class AppComponent implements OnInit {
   // Navegação e Modo do Editor
   readonly activeTab = signal<'studio' | 'testes' | 'simulador' | 'historico' | 'guia'>('studio');
   readonly editorMode = signal<'visual' | 'codigo' | 'dividido'>('visual');
+  readonly inspectorTab = signal<'schema' | 'memorial' | 'meta'>('schema');
+  readonly inspectorCollapsed = signal<boolean>(false);
+
+  alternarInspetor(): void {
+    this.inspectorCollapsed.update(v => !v);
+  }
 
   // Modais (Signals)
   readonly modalNovaFormula = signal<boolean>(false);

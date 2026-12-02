@@ -37,7 +37,9 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
   readonly expression = input<string>('');
   readonly schemaVariables = input<string[]>([]);
   readonly trilha = input<TrilhaExecucaoVisual | null>(null);
+  readonly expanded = input<boolean>(false);
   readonly expressionChange = output<string>();
+  readonly toggleExpand = output<void>();
 
   readonly comentarioCabecalho = signal<string>('');
   readonly syncWarning = signal<string>('');
@@ -73,11 +75,11 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
       toolbox: criarToolboxConfig(),
       renderer: 'zelos',
       theme: criarTemaGradeEngine(),
-      grid: { spacing: 20, length: 3, colour: '#22333a', snap: true },
+      grid: { spacing: 20, length: 3, colour: '#1b2936', snap: true },
       zoom: {
         controls: true,
         wheel: false,
-        startScale: 0.88,
+        startScale: 0.95,
         maxScale: 1.8,
         minScale: 0.45,
         scaleSpeed: 1.15

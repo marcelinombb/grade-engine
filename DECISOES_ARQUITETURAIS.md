@@ -632,3 +632,22 @@ O construtor visual anterior baseado em formulários/dropdowns aninhados gerava 
 2. **Round-trip Bidirecional sobre AST e Carregamento Sob Demanda (`@defer`):**
    * `ast-to-blockly.ts` e `dsl-code-generator.ts` convertem bidirecionalmente `AST ↔ Blockly JSON ↔ DSL Portugol` mantendo a string DSL como fonte única da verdade.
    * `BlocklyFormulaBuilderComponent` é carregado via `@defer (on immediate)` no Angular 20, isolando a biblioteca em um *lazy chunk* separado para preservar a leveza do bundle inicial no GitHub Pages.
+
+---
+
+### ADR 031: Workbench Full-Viewport Estilo Scratch Acadêmico no Formula Studio
+
+* **Data:** 02/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Com a adoção do Blockly (`zelos`), o layout anterior em cards centralizados (`max-width: 1400px` com coluna lateral de 380px e simulador abaixo) deixava o canvas de blocos estreito e com pouca altura útil.
+
+#### Decisão
+1. **Layout Workbench Full-Viewport (`studio-workbench`):**
+   * Header e abas compactados em uma única faixa superior para liberar ~80px verticais extras.
+   * A aba **Studio & Blocos** ocupa 100% da largura da tela (`1fr 370px`, recolhível para `1fr` via botão *Tela Cheia*), colocando o workspace Blockly à esquerda/centro com altura flexível (`calc(100vh - 96px)`) e barra de status inferior estilo IDE.
+   * O painel direito funciona como **Palco & Inspetor** (semelhante ao *Stage* do Scratch): Simulador ao Vivo fixo no topo + abas `Schema & Regra`, `Memorial` e `Meta` abaixo.
+   * As demais abas (`Harness de Testes`, `Histórico & Auditoria`, `Guia`) preservam o container centralizado `.page-container`.
+2. **Paleta Acadêmica Sóbria:**
+   * Ajustados o tema escuro (`#0d141b` / `#111a22`) e as cores das categorias de blocos (`#8f6720`, `#1e5684`, `#4a3f8c`, `#116964`, `#9a5024`, `#673b7d`, `#1e6650`, `#1e5f74`) para um visual institucional sóbrio e de alto contraste.

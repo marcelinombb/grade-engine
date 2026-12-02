@@ -40,13 +40,13 @@ export function criarTemaGradeEngine(): Blockly.Theme {
     base: Blockly.Themes.Zelos,
     startHats: true,
     componentStyles: {
-      workspaceBackgroundColour: '#10191c',
-      toolboxBackgroundColour: '#172226',
-      toolboxForegroundColour: '#e8f0f2',
-      flyoutBackgroundColour: '#1a262b',
-      flyoutForegroundColour: '#e8f0f2',
+      workspaceBackgroundColour: '#0d141b',
+      toolboxBackgroundColour: '#111a22',
+      toolboxForegroundColour: '#dce6ee',
+      flyoutBackgroundColour: '#15202a',
+      flyoutForegroundColour: '#dce6ee',
       flyoutOpacity: 0.98,
-      scrollbarColour: '#364b54',
+      scrollbarColour: '#2d3f50',
       insertionMarkerColour: '#2dd4bf',
       insertionMarkerOpacity: 0.45,
       cursorColour: '#2dd4bf'
@@ -69,9 +69,9 @@ export function registrarBlocosGradeEngine(): void {
   Blockly.common.defineBlocksWithJsonArray([
     {
       type: 'ge_formula_root',
-      message0: '📐 Calcular Nota',
+      message0: 'Σ  Fórmula de Cálculo',
       nextStatement: 'Stmt',
-      colour: '#d97706',
+      colour: '#8f6720',
       tooltip: 'Início da regra de cálculo de nota'
     },
     {
@@ -84,7 +84,7 @@ export function registrarBlocosGradeEngine(): void {
       inputsInline: true,
       previousStatement: 'Stmt',
       nextStatement: 'Stmt',
-      colour: '#0284c7',
+      colour: '#1e5684',
       tooltip: 'Cria uma variável intermediária reutilizável'
     },
     {
@@ -93,7 +93,7 @@ export function registrarBlocosGradeEngine(): void {
       args0: [{ type: 'input_value', name: 'VALUE', check: 'Number' }],
       inputsInline: true,
       previousStatement: 'Stmt',
-      colour: '#0d9488',
+      colour: '#116964',
       tooltip: 'Devolve o resultado final deste bloco'
     },
     {
@@ -101,7 +101,7 @@ export function registrarBlocosGradeEngine(): void {
       message0: '%1',
       args0: [{ type: 'field_input', name: 'NAME', text: 'N1' }],
       output: 'Number',
-      colour: '#ea580c',
+      colour: '#9a5024',
       tooltip: 'Variável de entrada (Schema) ou etapa DEFINIR'
     },
     {
@@ -109,7 +109,7 @@ export function registrarBlocosGradeEngine(): void {
       message0: '%1',
       args0: [{ type: 'field_number', name: 'VALUE', value: 0 }],
       output: 'Number',
-      colour: '#059669',
+      colour: '#1e6650',
       tooltip: 'Valor numérico'
     },
     {
@@ -117,7 +117,7 @@ export function registrarBlocosGradeEngine(): void {
       message0: '%1 %%',
       args0: [{ type: 'field_number', name: 'VALUE', value: 30 }],
       output: 'Number',
-      colour: '#059669',
+      colour: '#1e6650',
       tooltip: 'Porcentagem literal (ex: 30% = 0.30)'
     },
     {
@@ -139,7 +139,7 @@ export function registrarBlocosGradeEngine(): void {
       ],
       inputsInline: true,
       output: 'Number',
-      colour: '#16a34a',
+      colour: '#235e4a',
       tooltip: 'Operação aritmética'
     },
     {
@@ -163,7 +163,7 @@ export function registrarBlocosGradeEngine(): void {
       ],
       inputsInline: true,
       output: 'Boolean',
-      colour: '#0891b2',
+      colour: '#1e5f74',
       tooltip: 'Comparação lógica entre dois valores'
     },
     {
@@ -183,7 +183,7 @@ export function registrarBlocosGradeEngine(): void {
       ],
       inputsInline: true,
       output: 'Boolean',
-      colour: '#0891b2',
+      colour: '#1e5f74',
       tooltip: 'Combina duas condições (E / OU)'
     },
     {
@@ -192,7 +192,7 @@ export function registrarBlocosGradeEngine(): void {
       args0: [{ type: 'input_value', name: 'A', check: 'Boolean' }],
       inputsInline: true,
       output: 'Boolean',
-      colour: '#0891b2',
+      colour: '#1e5f74',
       tooltip: 'Inverte uma condição lógica'
     },
     {
@@ -204,7 +204,7 @@ export function registrarBlocosGradeEngine(): void {
       ],
       inputsInline: true,
       output: 'Number',
-      colour: '#9333ea',
+      colour: '#673b7d',
       tooltip: 'SE_VAZIO(valor, padrao): evita erro caso uma prova opcional não seja informada'
     },
     {
@@ -217,7 +217,7 @@ export function registrarBlocosGradeEngine(): void {
       ],
       inputsInline: true,
       output: 'Number',
-      colour: '#9333ea',
+      colour: '#673b7d',
       tooltip: 'LIMITAR(valor, min, max): garante piso e teto da nota'
     },
     {
@@ -229,7 +229,7 @@ export function registrarBlocosGradeEngine(): void {
       ],
       inputsInline: true,
       output: 'Number',
-      colour: '#9333ea',
+      colour: '#673b7d',
       tooltip: 'ARRED(valor, casas): arredondamento formal'
     },
     {
@@ -237,7 +237,7 @@ export function registrarBlocosGradeEngine(): void {
       message0: 'Expr %1',
       args0: [{ type: 'field_input', name: 'CODE', text: '0' }],
       output: 'Number',
-      colour: '#64748b',
+      colour: '#475569',
       tooltip: 'Expressão DSL livre'
     }
   ]);
@@ -246,7 +246,7 @@ export function registrarBlocosGradeEngine(): void {
   Blockly.Blocks['ge_se_senao'] = {
     init(this: SeSenaoBlock) {
       this.elseIfCount_ = 0;
-      this.setColour('#7c3aed');
+      this.setColour('#4a3f8c');
       this.setPreviousStatement(true, 'Stmt');
       this.setTooltip('Estrutura condicional SE ... ENTAO ... SENAO SE ... SENAO ... FIM');
       this.updateShape_!();
@@ -322,7 +322,7 @@ export function registrarBlocosGradeEngine(): void {
       this.itemCount_ = 2;
       this.setOutput(true, 'Number');
       this.setInputsInline(true);
-      this.setColour('#9333ea');
+      this.setColour('#673b7d');
       this.setTooltip('Função agregadora com quantidade flexível de termos');
       this.updateShape_!();
     },
@@ -393,7 +393,7 @@ export function registrarBlocosGradeEngine(): void {
       this.itemCount_ = 2;
       this.setOutput(true, 'Number');
       this.setInputsInline(false);
-      this.setColour('#9333ea');
+      this.setColour('#673b7d');
       this.setTooltip('MEDIA_PONDERADA(nota1, peso1, nota2, peso2, ...)');
       this.updateShape_!();
     },
@@ -455,7 +455,7 @@ export function registrarBlocosGradeEngine(): void {
       this.itemCount_ = 3;
       this.setOutput(true, 'Number');
       this.setInputsInline(true);
-      this.setColour('#9333ea');
+      this.setColour('#673b7d');
       this.setTooltip('MEDIA_MAIORES(qtd, nota1, nota2, ...): média das N maiores notas');
       this.updateShape_!();
     },
@@ -528,13 +528,13 @@ export function criarToolboxConfig(): Blockly.utils.toolbox.ToolboxDefinition {
       {
         kind: 'category',
         name: 'Entradas',
-        colour: '#ea580c',
+        colour: '#9a5024',
         custom: 'GE_VARS'
       },
       {
         kind: 'category',
         name: 'Funções',
-        colour: '#9333ea',
+        colour: '#673b7d',
         contents: [
           {
             kind: 'block',
@@ -606,7 +606,7 @@ export function criarToolboxConfig(): Blockly.utils.toolbox.ToolboxDefinition {
       {
         kind: 'category',
         name: 'Matemática',
-        colour: '#16a34a',
+        colour: '#1e6650',
         contents: [
           { kind: 'block', type: 'ge_numero', fields: { VALUE: 6 } },
           { kind: 'block', type: 'ge_porcentagem', fields: { VALUE: 30 } },
@@ -627,7 +627,7 @@ export function criarToolboxConfig(): Blockly.utils.toolbox.ToolboxDefinition {
       {
         kind: 'category',
         name: 'Condições',
-        colour: '#0891b2',
+        colour: '#1e5f74',
         contents: [
           {
             kind: 'block',
@@ -643,7 +643,7 @@ export function criarToolboxConfig(): Blockly.utils.toolbox.ToolboxDefinition {
       {
         kind: 'category',
         name: 'Fluxo',
-        colour: '#7c3aed',
+        colour: '#4a3f8c',
         contents: [
           {
             kind: 'block',
