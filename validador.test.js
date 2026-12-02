@@ -32,8 +32,7 @@ test("sincronia: cópias distribuídas do validador são idênticas à fonte", (
     const fonte = fs.readFileSync(path.join(__dirname, "validador.js"), "utf8");
     const copias = [
         "frontend/public/validador.js",
-        "src/main/resources/static/validador.js",
-        "docs/validador.js"
+        "src/main/resources/static/validador.js"
     ];
     for (const rel of copias) {
         const conteudo = fs.readFileSync(path.join(__dirname, rel), "utf8");

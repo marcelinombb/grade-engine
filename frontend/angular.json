@@ -58,7 +58,7 @@
             },
             "gh-pages": {
               "outputPath": {
-                "base": "../docs",
+                "base": "dist/gh-pages",
                 "browser": ""
               },
               "baseHref": "./",

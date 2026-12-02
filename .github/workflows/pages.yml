@@ -5,7 +5,6 @@ on:
     branches: [main]
     paths:
       - 'frontend/**'
-      - 'docs/**'
       - 'validador.js'
       - '.github/workflows/pages.yml'
   workflow_dispatch:
@@ -44,12 +43,12 @@ jobs:
         working-directory: frontend
         run: npm ci
 
-      - name: Compilar Angular 20 para GitHub Pages (docs/)
+      - name: Compilar Angular 20 para GitHub Pages
         working-directory: frontend
         run: npm run build:gh-pages
 
-      - name: Garantir .nojekyll em docs/
-        run: touch docs/.nojekyll
+      - name: Garantir .nojekyll no artefato
+        run: touch frontend/dist/gh-pages/.nojekyll
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
@@ -57,7 +56,7 @@ jobs:
       - name: Empacotar artefato do Pages
         uses: actions/upload-pages-artifact@v3
         with:
-          path: docs
+          path: frontend/dist/gh-pages
 
       - name: Publicar no GitHub Pages
         id: deployment
