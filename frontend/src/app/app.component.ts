@@ -25,6 +25,8 @@ declare global {
       erro?: string;
       variaveis?: string[];
       ast?: AstNode;
+      tipoSaida?: 'NUMERIC' | 'TEXT';
+      literaisTexto?: string[];
     };
     avaliarFormula?: (
       formula: string,
@@ -32,7 +34,10 @@ declare global {
       roundingPolicy?: { precision?: number; mode?: string }
     ) => {
       ok: boolean;
-      resultado?: number;
+      tipoSaida?: 'NUMERIC' | 'TEXT';
+      resultType?: 'NUMERIC' | 'CATEGORICAL';
+      resultado?: number | null;
+      resultadoTexto?: string | null;
       passos?: PassoDeCalculo[];
       trilha?: TrilhaExecucaoVisual;
       erro?: string;
@@ -69,10 +74,12 @@ export class AppComponent implements OnInit {
   readonly versions = signal<FormulaVersion[]>([]);
   readonly selectedVersionNumber = signal<string>('');
 
-  // Editor DSL e Arredondamento
+  // Editor DSL, Contrato de Saída e Arredondamento
   readonly expression = signal<string>('');
   readonly roundPrecision = signal<number>(1);
   readonly roundMode = signal<string>('HALF_UP');
+  readonly outputType = signal<'NUMERIC' | 'CATEGORICAL'>('NUMERIC');
+  readonly allowedOutputsInput = signal<string>('');
 
   // Test Harness
   readonly testCases = signal<FormulaTestCase[]>([]);
@@ -81,6 +88,8 @@ export class AppComponent implements OnInit {
   // Simulador & Passo a Passo
   readonly simInputs = signal<Record<string, number>>({});
   readonly simResult = signal<number | null>(null);
+  readonly simResultText = signal<string | null>(null);
+  readonly simResultType = signal<'NUMERIC' | 'CATEGORICAL'>('NUMERIC');
   readonly simError = signal<string>('');
   readonly simSteps = signal<PassoDeCalculo[]>([]);
 
@@ -130,6 +139,7 @@ export class AppComponent implements OnInit {
   readonly novoTesteDesc = signal<string>('');
   readonly novoTesteInputs = signal<Record<string, number>>({});
   readonly novoTesteExp = signal<number>(7.5);
+  readonly novoTesteExpText = signal<string>('APROVADO');
 
   // ==========================================
   // COMPUTED SIGNALS (Reatividade Derivada)
@@ -152,16 +162,25 @@ export class AppComponent implements OnInit {
     return v?.inputsSchema ? Object.keys(v.inputsSchema) : [];
   });
 
+  readonly allowedOutputs = computed<string[]>(() =>
+    this.allowedOutputsInput()
+      .split(',')
+      .map(s => s.trim())
+      .filter((s, idx, arr) => s.length > 0 && arr.indexOf(s) === idx)
+  );
+
+  readonly isCategorical = computed<boolean>(() => this.outputType() === 'CATEGORICAL');
+
   readonly validationResult = computed(() => {
     const expr = (this.expression() || '').trim();
     if (!expr) {
-      return { valida: true, descricao: 'Digite uma fórmula para validar.', variaveis: [] };
+      return { valida: true, descricao: 'Digite uma fórmula para validar.', variaveis: [], tipoSaida: 'NUMERIC' as const, literaisTexto: [] as string[] };
     }
     const validador = window.validarFormula;
     if (typeof validador === 'function') {
       return validador(expr);
     }
-    return { valida: true, descricao: 'Validador carregando...', variaveis: [] };
+    return { valida: true, descricao: 'Validador carregando...', variaveis: [], tipoSaida: 'NUMERIC' as const, literaisTexto: [] as string[] };
   });
 
   readonly syntaxValid = computed(() => this.validationResult().valida);
@@ -176,15 +195,40 @@ export class AppComponent implements OnInit {
     return res.variaveis.filter(v => !schemaKeysSet.has(v.toUpperCase()));
   });
 
-  readonly contractValid = computed(() => this.unmappedVariables().length === 0);
+  readonly outputContractError = computed<string>(() => {
+    const res = this.validationResult();
+    if (!res.valida || !(this.expression() || '').trim()) return '';
+    const inferido = res.tipoSaida || 'NUMERIC';
+    if (this.outputType() === 'CATEGORICAL' && inferido !== 'TEXT') {
+      return 'Contrato CATEGORICAL exige que todos os ramos retornem texto.';
+    }
+    if (this.outputType() === 'NUMERIC' && inferido !== 'NUMERIC') {
+      return 'Contrato NUMERIC não aceita retorno textual.';
+    }
+    if (this.outputType() === 'CATEGORICAL') {
+      const cat = this.allowedOutputs();
+      if (cat.length > 0) {
+        const fora = (res.literaisTexto || []).filter(lit => !cat.includes(lit));
+        if (fora.length > 0) {
+          return `Literal(is) fora do catálogo permitido: ${fora.join(', ')}.`;
+        }
+      }
+    }
+    return '';
+  });
+
+  readonly contractValid = computed(() => this.unmappedVariables().length === 0 && !this.outputContractError());
 
   readonly contractMessage = computed(() => {
+    if (this.outputContractError()) {
+      return this.outputContractError();
+    }
     const unmapped = this.unmappedVariables();
     if (unmapped.length > 0) {
       const lista = unmapped.join(', ');
       return `Contrato incompleto: ${unmapped.length} variável(is) sem definição no schema (${lista}).`;
     }
-    return 'Contrato válido: todas as variáveis estão declaradas no schema de entradas.';
+    return 'Contrato válido: todas as variáveis e tipo de saída estão consistentes.';
   });
 
   // ==========================================
@@ -294,16 +338,21 @@ export class AppComponent implements OnInit {
     this.expression.set(v.expression || '');
     this.roundPrecision.set(v.roundingPolicy?.precision ?? 1);
     this.roundMode.set(v.roundingPolicy?.mode || 'HALF_UP');
+    this.outputType.set(v.outputType || 'NUMERIC');
+    this.allowedOutputsInput.set((v.allowedOutputs || []).join(', '));
     this.testReport.set(null);
 
     const inputs: Record<string, number> = {};
     const schema = v.inputsSchema || {};
     const keys = Object.keys(schema);
     for (const k of keys) {
-      inputs[k] = 7.0;
+      const max = schema[k]?.max ?? 10;
+      inputs[k] = max > 10 ? Math.round(max * 0.8) : 7.0;
     }
     this.simInputs.set(inputs);
     this.simResult.set(null);
+    this.simResultText.set(null);
+    this.simResultType.set(v.outputType || 'NUMERIC');
     this.simSteps.set([]);
     this.simError.set('');
     this.blocklyCanUndo.set(false);
@@ -364,6 +413,26 @@ export class AppComponent implements OnInit {
     if (this.syntaxValid()) {
       this.simularCalculo();
     }
+  }
+
+  aoMudarOutputType(novoTipo: 'NUMERIC' | 'CATEGORICAL'): void {
+    this.outputType.set(novoTipo);
+    if (this.syntaxValid()) {
+      this.simularCalculo();
+    }
+  }
+
+  aoMudarAllowedOutputs(texto: string): void {
+    this.allowedOutputsInput.set(texto);
+  }
+
+  badgeSituacaoClass(texto: string | null | undefined): string {
+    const val = (texto || '').trim().toUpperCase();
+    if (!val) return 'status-cat-neutral';
+    if (['APROVADO', 'SS', 'MS', 'MM', 'A', 'B'].includes(val)) return 'status-cat-ok';
+    if (['EXAME', 'REC', 'RECUPERACAO', 'C'].includes(val)) return 'status-cat-warn';
+    if (val.startsWith('REPROVADO') || ['SR', 'MI', 'II', 'D', 'F'].includes(val)) return 'status-cat-err';
+    return 'status-cat-neutral';
   }
 
   inserirFuncao(snippet: string): void {
@@ -449,7 +518,9 @@ export class AppComponent implements OnInit {
       rounding_policy: {
         precision: Number(this.roundPrecision()),
         mode: this.roundMode()
-      }
+      },
+      output_type: this.outputType(),
+      allowed_outputs: this.allowedOutputs()
     };
 
     this.formulaService.updateVersion(f.code, v.version, payload).subscribe({
@@ -471,14 +542,18 @@ export class AppComponent implements OnInit {
       roundingPolicy: {
         precision: Number(this.roundPrecision()),
         mode: this.roundMode()
-      }
+      },
+      outputType: this.outputType(),
+      allowedOutputs: this.allowedOutputs()
     };
 
     const payload = {
       version: versaoAtualizada.version,
       expression: versaoAtualizada.expression,
       inputs_schema: versaoAtualizada.inputsSchema,
-      rounding_policy: versaoAtualizada.roundingPolicy
+      rounding_policy: versaoAtualizada.roundingPolicy,
+      output_type: versaoAtualizada.outputType,
+      allowed_outputs: versaoAtualizada.allowedOutputs
     };
 
     if (this.apiOnline()) {
@@ -542,33 +617,65 @@ export class AppComponent implements OnInit {
     const avaliador = window.avaliarFormula;
     const casos = this.testCases();
     const itens = casos.map(tc => {
+      const ehCategorico = this.isCategorical() || (tc.expectedText !== undefined && tc.expectedText !== null);
       if (typeof avaliador !== 'function') {
         return {
           testCaseId: tc.id,
           descricao: tc.description,
           passou: false,
-          saidaEsperada: tc.expectedOutput,
-          saidaObtida: NaN,
+          saidaEsperada: tc.expectedOutput ?? null,
+          saidaObtida: null,
+          esperadoTexto: tc.expectedText ?? null,
+          obtidoTexto: null,
           mensagemErro: 'Avaliador client-side indisponível'
         };
       }
       const res = avaliador(expr, tc.inputs, rp);
-      if (!res.ok || res.resultado === undefined) {
+      if (!res.ok) {
         return {
           testCaseId: tc.id,
           descricao: tc.description,
           passou: false,
-          saidaEsperada: tc.expectedOutput,
-          saidaObtida: NaN,
+          saidaEsperada: tc.expectedOutput ?? null,
+          saidaObtida: null,
+          esperadoTexto: tc.expectedText ?? null,
+          obtidoTexto: null,
           mensagemErro: res.erro || 'Erro ao avaliar'
         };
       }
-      const passou = Math.abs(res.resultado - tc.expectedOutput) < 1e-6;
+      if (ehCategorico) {
+        const obtidoTexto = res.resultadoTexto ?? (res.resultado !== null && res.resultado !== undefined ? String(res.resultado) : null);
+        const esperadoTexto = tc.expectedText ?? null;
+        const passou = esperadoTexto !== null && res.resultType === 'CATEGORICAL' && obtidoTexto === esperadoTexto;
+        return {
+          testCaseId: tc.id,
+          descricao: tc.description,
+          passou,
+          saidaEsperada: null,
+          saidaObtida: null,
+          esperadoTexto,
+          obtidoTexto
+        };
+      }
+      if (res.resultado === null || res.resultado === undefined) {
+        return {
+          testCaseId: tc.id,
+          descricao: tc.description,
+          passou: false,
+          saidaEsperada: tc.expectedOutput ?? null,
+          saidaObtida: null,
+          esperadoTexto: null,
+          obtidoTexto: res.resultadoTexto ?? null,
+          mensagemErro: 'Fórmula retornou texto para caso de teste numérico'
+        };
+      }
+      const esperadoNum = tc.expectedOutput ?? 0;
+      const passou = Math.abs(res.resultado - esperadoNum) < 1e-6;
       return {
         testCaseId: tc.id,
         descricao: tc.description,
         passou,
-        saidaEsperada: tc.expectedOutput,
+        saidaEsperada: esperadoNum,
         saidaObtida: res.resultado
       };
     });
@@ -622,6 +729,8 @@ export class AppComponent implements OnInit {
         ...v,
         expression: this.expression(),
         roundingPolicy: { precision: Number(this.roundPrecision()), mode: this.roundMode() },
+        outputType: this.outputType(),
+        allowedOutputs: this.allowedOutputs(),
         status: 'PUBLISHED',
         publishedAt: new Date().toISOString(),
         publishedBy: 'studio_standalone'
@@ -663,6 +772,8 @@ export class AppComponent implements OnInit {
     const expr = (this.expression() || '').trim();
     if (!expr) {
       this.simResult.set(null);
+      this.simResultText.set(null);
+      this.simResultType.set(this.outputType());
       this.simSteps.set([]);
       this.simError.set('');
       return;
@@ -676,12 +787,16 @@ export class AppComponent implements OnInit {
     if (this.apiOnline()) {
       this.formulaService.simulate(f.code, v.version, this.simInputs(), expr, rp).subscribe({
         next: (res) => {
-          this.simResult.set(res.result);
+          const tipo = res.resultType === 'CATEGORICAL' ? 'CATEGORICAL' : 'NUMERIC';
+          this.simResultType.set(tipo);
+          this.simResult.set(tipo === 'NUMERIC' ? res.result : null);
+          this.simResultText.set(tipo === 'CATEGORICAL' ? (res.resultText ?? null) : null);
           this.simSteps.set(res.steps || []);
           this.simError.set('');
         },
         error: (err) => {
           this.simResult.set(null);
+          this.simResultText.set(null);
           this.simSteps.set([]);
           this.simError.set(err.error?.error || err.message || 'Erro ao simular');
         }
@@ -690,17 +805,22 @@ export class AppComponent implements OnInit {
       const avaliador = window.avaliarFormula;
       if (typeof avaliador === 'function') {
         const res = avaliador(expr, this.simInputs(), rp);
-        if (res.ok && res.resultado !== undefined) {
-          this.simResult.set(res.resultado);
+        if (res.ok) {
+          const tipo = res.resultType === 'CATEGORICAL' || res.tipoSaida === 'TEXT' ? 'CATEGORICAL' : 'NUMERIC';
+          this.simResultType.set(tipo);
+          this.simResult.set(tipo === 'NUMERIC' ? (res.resultado ?? null) : null);
+          this.simResultText.set(tipo === 'CATEGORICAL' ? (res.resultadoTexto ?? null) : null);
           this.simSteps.set(res.passos || []);
           this.simError.set('');
         } else {
           this.simResult.set(null);
+          this.simResultText.set(null);
           this.simSteps.set([]);
           this.simError.set(res.erro || 'Verifique os valores de entrada');
         }
       } else {
         this.simResult.set(null);
+        this.simResultText.set(null);
         this.simSteps.set([]);
         this.simError.set('');
       }
@@ -770,7 +890,9 @@ export class AppComponent implements OnInit {
         version: vNum,
         expression: this.expression(),
         inputs_schema: this.currentVersion()?.inputsSchema || {},
-        rounding_policy: { precision: Number(this.roundPrecision()), mode: this.roundMode() }
+        rounding_policy: { precision: Number(this.roundPrecision()), mode: this.roundMode() },
+        output_type: this.outputType(),
+        allowed_outputs: this.allowedOutputs()
       };
       this.formulaService.createVersion(f.code, payload).subscribe({
         next: () => {
@@ -786,6 +908,8 @@ export class AppComponent implements OnInit {
         expression: this.expression(),
         inputsSchema: { ...(this.currentVersion()?.inputsSchema || {}) },
         roundingPolicy: { precision: Number(this.roundPrecision()), mode: this.roundMode() },
+        outputType: this.outputType(),
+        allowedOutputs: this.allowedOutputs(),
         status: 'DRAFT',
         createdAt: new Date().toISOString()
       };
@@ -843,11 +967,15 @@ export class AppComponent implements OnInit {
   abrirModalNovoTeste(): void {
     this.novoTesteDesc.set('');
     const inputs: Record<string, number> = {};
+    const schema = this.currentVersion()?.inputsSchema || {};
     for (const k of this.schemaKeys()) {
-      inputs[k] = 7.0;
+      const max = schema[k]?.max ?? 10;
+      inputs[k] = max > 10 ? Math.round(max * 0.8) : 7.0;
     }
     this.novoTesteInputs.set(inputs);
     this.novoTesteExp.set(7.5);
+    const cat = this.allowedOutputs();
+    this.novoTesteExpText.set(cat.length > 0 ? cat[0] : 'APROVADO');
     this.modalNovoTeste.set(true);
   }
 
@@ -861,11 +989,21 @@ export class AppComponent implements OnInit {
     const desc = this.novoTesteDesc().trim();
     if (!f || !v || !desc) return;
 
-    const payload = {
-      description: desc,
-      inputs: this.novoTesteInputs(),
-      expected_output: Number(this.novoTesteExp())
-    };
+    const ehCat = this.isCategorical();
+    const expectedText = this.novoTesteExpText().trim();
+    if (ehCat && !expectedText) return;
+
+    const payload = ehCat
+      ? {
+          description: desc,
+          inputs: this.novoTesteInputs(),
+          expected_text: expectedText
+        }
+      : {
+          description: desc,
+          inputs: this.novoTesteInputs(),
+          expected_output: Number(this.novoTesteExp())
+        };
 
     if (this.apiOnline()) {
       this.formulaService.addTest(f.code, v.version, payload).subscribe({
@@ -879,7 +1017,7 @@ export class AppComponent implements OnInit {
         id: 't_' + Date.now(),
         description: desc,
         inputs: { ...payload.inputs },
-        expectedOutput: payload.expected_output
+        ...(ehCat ? { expectedText } : { expectedOutput: Number(this.novoTesteExp()) })
       };
       const novaLista = [...this.testCases(), novoCaso];
       this.testCases.set(novaLista);

@@ -14,12 +14,13 @@ import {
 import { CommonModule } from '@angular/common';
 import * as Blockly from 'blockly';
 import {
+  configurarTipoSaidaWorkspace,
   criarTemaGradeEngine,
   criarToolboxConfig,
   registrarBlocosGradeEngine
 } from '../../blockly/grade-engine-blocks';
 import { gerarDslDoWorkspace } from '../../blockly/dsl-code-generator';
-import { astParaEstadoBlockly, extrairComentarioCabecalho } from '../../blockly/ast-to-blockly';
+import { astParaEstadoBlocklyComAvisos, extrairComentarioCabecalho } from '../../blockly/ast-to-blockly';
 
 @Component({
   selector: 'app-blockly-formula-builder',
@@ -34,6 +35,8 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
 
   readonly expression = input<string>('');
   readonly schemaVariables = input<string[]>([]);
+  readonly outputType = input<'NUMERIC' | 'CATEGORICAL'>('NUMERIC');
+  readonly allowedOutputs = input<string[]>([]);
   readonly command = input<{ type: 'undo' | 'redo' | 'organize'; seq: number } | null>(null);
   readonly expressionChange = output<string>();
   readonly undoRedoState = output<{ canUndo: boolean; canRedo: boolean }>();
@@ -58,6 +61,14 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     });
 
     effect(() => {
+      const ot = this.outputType();
+      const cat = this.allowedOutputs();
+      if (!this.workspace) return;
+      this.workspace.updateToolbox(criarToolboxConfig(ot, cat));
+      configurarTipoSaidaWorkspace(this.workspace, ot, cat);
+    });
+
+    effect(() => {
       const cmd = this.command();
       if (!cmd || cmd.seq === this.lastCommandSeq || !this.workspace) return;
       this.lastCommandSeq = cmd.seq;
@@ -76,7 +87,7 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     const container = this.blocklyDiv.nativeElement;
 
     this.workspace = Blockly.inject(container, {
-      toolbox: criarToolboxConfig(),
+      toolbox: criarToolboxConfig(this.outputType(), this.allowedOutputs()),
       renderer: 'zelos',
       theme: criarTemaGradeEngine(),
       grid: { spacing: 20, length: 3, colour: '#1b2936', snap: true },
@@ -237,9 +248,10 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     const res = validador(expr);
     if (res.valida && res.ast) {
       this.comentarioCabecalho = extrairComentarioCabecalho(expr);
-      this.carregarEstadoSeguro(astParaEstadoBlockly(res.ast));
+      const { state, warnings } = astParaEstadoBlocklyComAvisos(res.ast, this.allowedOutputs());
+      this.carregarEstadoSeguro(state);
       this.lastEmittedDsl = expr;
-      this.syncWarning.set('');
+      this.syncWarning.set(warnings.join(' '));
     } else {
       this.syncWarning.set(
         `Código DSL em edição possui erro de sintaxe (${res.erro || 'inválido'}). Exibindo última estrutura válida.`
@@ -255,6 +267,7 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
       if (wasEnabled) Blockly.Events.disable();
       this.workspace.clear();
       Blockly.serialization.workspaces.load(state, this.workspace);
+      configurarTipoSaidaWorkspace(this.workspace, this.outputType(), this.allowedOutputs());
       this.workspace.clearUndo();
     } finally {
       if (wasEnabled) Blockly.Events.enable();

@@ -199,6 +199,12 @@ export class OfflineStoreService {
           name: 'Prova Substitutiva (3 Maiores de 4)',
           description: 'Calcula a média das 3 maiores notas entre P1, P2, P3 e SUB (substitui automaticamente a menor se SUB for maior).',
           category: 'ENSINO_SUPERIOR'
+        },
+        {
+          code: 'SITUACAO_SEMESTRAL',
+          name: 'Situação Semestral (Nota e Frequência)',
+          description: 'Decide a situação oficial do aluno sem distorcer a nota numérica (REPROVADO_FALTA, APROVADO, EXAME ou REPROVADO_NOTA).',
+          category: 'EDUCACAO_BASICA'
         }
       ],
       versions: {
@@ -373,6 +379,35 @@ export class OfflineStoreService {
             status: 'DRAFT',
             createdAt: now
           }
+        ],
+        SITUACAO_SEMESTRAL: [
+          {
+            id: 'demo_v1_situacao_semestral',
+            formulaCode: 'SITUACAO_SEMESTRAL',
+            version: '1.0',
+            expression:
+              '// Regra oficial de situação semestral (Frequência mínima 75%)\n' +
+              'DEFINIR media = MEDIA(N1, N2)\n' +
+              'SE FREQ < 75 ENTAO\n' +
+              '  RETORNAR "REPROVADO_FALTA"\n' +
+              'SENAO SE media >= 7 ENTAO\n' +
+              '  RETORNAR "APROVADO"\n' +
+              'SENAO SE media >= 4 ENTAO\n' +
+              '  RETORNAR "EXAME"\n' +
+              'SENAO\n' +
+              '  RETORNAR "REPROVADO_NOTA"\n' +
+              'FIM',
+            inputsSchema: {
+              N1: inp('N1', 10, true, 'Nota do 1º Semestre'),
+              N2: inp('N2', 10, true, 'Nota do 2º Semestre'),
+              FREQ: inp('FREQ', 100, true, 'Frequência (%)')
+            },
+            roundingPolicy: { precision: 1, mode: 'HALF_UP' },
+            outputType: 'CATEGORICAL',
+            allowedOutputs: ['APROVADO', 'EXAME', 'REPROVADO_NOTA', 'REPROVADO_FALTA'],
+            status: 'DRAFT',
+            createdAt: now
+          }
         ]
       },
       tests: {
@@ -416,6 +451,12 @@ export class OfflineStoreService {
           { id: 't21', description: 'SUB 9,0 descarta P2 = 3,0', inputs: { P1: 8.0, P2: 3.0, P3: 7.0, SUB: 9.0 }, expectedOutput: 8.0 },
           { id: 't22', description: 'Sem SUB informada considera apenas P1, P2 e P3', inputs: { P1: 7.0, P2: 8.0, P3: 9.0 }, expectedOutput: 8.0 },
           { id: 't23', description: 'SUB menor que todas as provas é descartada', inputs: { P1: 7.0, P2: 8.0, P3: 9.0, SUB: 4.0 }, expectedOutput: 8.0 }
+        ],
+        'SITUACAO_SEMESTRAL::1.0': [
+          { id: 't24', description: 'Frequência insuficiente mesmo com média alta', inputs: { N1: 9.0, N2: 9.0, FREQ: 60.0 }, expectedText: 'REPROVADO_FALTA' },
+          { id: 't25', description: 'Aprovado direto por média e frequência', inputs: { N1: 8.0, N2: 7.0, FREQ: 85.0 }, expectedText: 'APROVADO' },
+          { id: 't26', description: 'Encaminhado para exame final', inputs: { N1: 5.0, N2: 5.0, FREQ: 80.0 }, expectedText: 'EXAME' },
+          { id: 't27', description: 'Reprovado por nota insuficiente', inputs: { N1: 2.0, N2: 3.0, FREQ: 90.0 }, expectedText: 'REPROVADO_NOTA' }
         ]
       }
     };

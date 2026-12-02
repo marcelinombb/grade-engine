@@ -1,5 +1,6 @@
 export type AstNode =
   | { tipo: 'Numero'; valor: number; porcentagem?: boolean }
+  | { tipo: 'Texto'; valor: string }
   | { tipo: 'Variavel'; nome: string }
   | { tipo: 'Soma'; esquerda: AstNode; direita: AstNode }
   | { tipo: 'Subtracao'; esquerda: AstNode; direita: AstNode }

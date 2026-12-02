@@ -13,6 +13,10 @@ function wrapIfNeeded(code: string, order: number, parentOrder: number): string 
   return order > parentOrder ? `(${code})` : code;
 }
 
+function escaparTextoDsl(val: string): string {
+  return val.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
 function evalValue(block: Blockly.Block | null, parentOrder: number): string {
   if (!block) return '0';
 
@@ -24,6 +28,10 @@ function evalValue(block: Blockly.Block | null, parentOrder: number): string {
     case 'ge_numero': {
       const val = Number(block.getFieldValue('VALUE') ?? 0);
       return wrapIfNeeded(String(Number.isFinite(val) ? val : 0), ORDER_ATOMIC, parentOrder);
+    }
+    case 'ge_status': {
+      const val = String(block.getFieldValue('VALUE') ?? '');
+      return wrapIfNeeded(`"${escaparTextoDsl(val)}"`, ORDER_ATOMIC, parentOrder);
     }
     case 'ge_porcentagem': {
       const val = Number(block.getFieldValue('VALUE') ?? 0);

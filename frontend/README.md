@@ -12,9 +12,42 @@ Interface web interativa para modelagem, validação, simulação e governança 
   - Dicionário de Entradas (*Schema*) com criação/remoção imutável e detecção automática de variáveis não mapeadas.
   - Editor DSL com atalhos de funções e validação léxica/sintática instantânea.
   - Simulador interativo em tempo real integrado abaixo do editor, reagindo a cada alteração de fórmula, nota ou política de arredondamento.
-- **Harness de Testes & Qualidade:** cadastro de cenários esperados, execução da bateria completa e **Quality Gate** visual para liberação de publicação.
+- **Harness de Testes & Qualidade:** cadastro de cenários esperados (numéricos ou textuais exatos), execução da bateria completa e **Quality Gate** visual para liberação de publicação.
+- **Fórmulas Categóricas (Situação & Menções):** suporte a `outputType: 'CATEGORICAL'`, catálogo opcional de saídas permitidas, bloco `ge_status` no Blockly e badge semântico no simulador.
 - **Histórico & Auditoria:** visualização de versões e especificação formal da fórmula.
 - **Guia de Fórmulas & Funções:** referência completa de operadores, catálogo de funções e receitas prontas com botão de carregamento direto no editor.
+
+### Exemplos de Fórmulas Categóricas (Situação e Menções)
+
+```text
+// Regra oficial de situação semestral (Frequência mínima 75%)
+DEFINIR media = MEDIA(N1, N2)
+SE FREQ < 75 ENTAO
+  RETORNAR "REPROVADO_FALTA"
+SENAO SE media >= 7 ENTAO
+  RETORNAR "APROVADO"
+SENAO SE media >= 4 ENTAO
+  RETORNAR "EXAME"
+SENAO
+  RETORNAR "REPROVADO_NOTA"
+FIM
+```
+
+```text
+SE FREQ < 75 ENTAO
+  RETORNAR "SR"
+SENAO SE MEDIA_FINAL >= 9 ENTAO
+  RETORNAR "SS"
+SENAO SE MEDIA_FINAL >= 7 ENTAO
+  RETORNAR "MS"
+SENAO SE MEDIA_FINAL >= 5 ENTAO
+  RETORNAR "MM"
+SENAO SE MEDIA_FINAL >= 3 ENTAO
+  RETORNAR "MI"
+SENAO
+  RETORNAR "II"
+FIM
+```
 
 ---
 

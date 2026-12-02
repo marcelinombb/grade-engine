@@ -1,6 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
-import { Observable, catchError, of } from 'rxjs';
+import { Observable, map } from 'rxjs';
 
 export interface Formula {
   code: string;
@@ -34,6 +34,8 @@ export interface FormulaVersion {
   expression: string;
   inputsSchema: Record<string, DefinicaoInput>;
   roundingPolicy: RoundingPolicy;
+  outputType?: 'NUMERIC' | 'CATEGORICAL';
+  allowedOutputs?: string[];
   status: 'DRAFT' | 'PUBLISHED' | 'ARCHIVED';
   createdAt?: string;
   publishedAt?: string;
@@ -45,15 +47,18 @@ export interface FormulaTestCase {
   versionId?: string;
   description: string;
   inputs: Record<string, number>;
-  expectedOutput: number;
+  expectedOutput?: number | null;
+  expectedText?: string | null;
 }
 
 export interface ItemRelatorioTeste {
   testCaseId: string;
   descricao: string;
   passou: boolean;
-  saidaEsperada: number;
-  saidaObtida: number;
+  saidaEsperada?: number | null;
+  saidaObtida?: number | null;
+  esperadoTexto?: string | null;
+  obtidoTexto?: string | null;
   mensagemErro?: string;
 }
 
@@ -73,7 +78,9 @@ export interface PassoDeCalculo {
 }
 
 export interface SimulacaoResponse {
-  result: number;
+  result: number | null;
+  resultType?: 'NUMERIC' | 'CATEGORICAL';
+  resultText?: string | null;
   steps?: PassoDeCalculo[];
 }
 
@@ -187,7 +194,25 @@ export class FormulaService {
   }
 
   runTests(code: string, version: string): Observable<RelatorioTestes> {
-    return this.http.post<RelatorioTestes>(`${this.apiUrl}/${code}/versions/${version}/run-tests`, {});
+    return this.http.post<any>(`${this.apiUrl}/${code}/versions/${version}/run-tests`, {}).pipe(
+      map((res) => ({
+        total: res.total ?? 0,
+        sucessos: res.sucessos ?? res.passou ?? 0,
+        falhas: res.falhas ?? res.falhou ?? 0,
+        todosPassaram: Boolean(res.todosPassaram),
+        tempoExecucaoMs: res.tempoExecucaoMs ?? 0,
+        itens: (res.itens || []).map((item: any) => ({
+          testCaseId: item.testCaseId ?? item.testId ?? '',
+          descricao: item.descricao ?? '',
+          passou: Boolean(item.passou),
+          saidaEsperada: item.saidaEsperada ?? item.esperado ?? null,
+          saidaObtida: item.saidaObtida ?? item.obtido ?? null,
+          esperadoTexto: item.esperadoTexto ?? null,
+          obtidoTexto: item.obtidoTexto ?? null,
+          mensagemErro: item.mensagemErro ?? undefined
+        }))
+      }))
+    );
   }
 
   publishVersion(code: string, version: string, publishedBy: string = 'coordenacao_angular'): Observable<FormulaVersion> {

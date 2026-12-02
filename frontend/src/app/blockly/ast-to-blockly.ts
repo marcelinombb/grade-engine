@@ -59,12 +59,18 @@ function precisaParenteses(filhoTipo: string, paiOp: string, ehDireita: boolean)
   return false;
 }
 
+function escaparTextoDsl(val: string): string {
+  return val.replace(/\\/g, '\\\\').replace(/"/g, '\\"');
+}
+
 function formatarAstTexto(node: AstNode, paiOp?: string, ehDireita = false): string {
   switch (node.tipo) {
     case 'Numero':
       return node.porcentagem
         ? `${Number((node.valor * 100).toPrecision(12))}%`
         : String(node.valor);
+    case 'Texto':
+      return `"${escaparTextoDsl(node.valor)}"`;
     case 'Variavel':
       return node.nome;
     case 'Soma':
@@ -113,6 +119,9 @@ function converterExpr(node: AstNode): BlockJson {
         };
       }
       return { type: 'ge_numero', fields: { VALUE: node.valor } };
+
+    case 'Texto':
+      return { type: 'ge_status', fields: { VALUE: node.valor } };
 
     case 'Variavel':
       return { type: 'ge_variavel', fields: { NAME: node.nome } };
@@ -290,6 +299,7 @@ function converterCadeiaStatements(node: AstNode): BlockJson {
   } else {
     terminal = {
       type: 'ge_retornar',
+      ...(alvo.tipo === 'Texto' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
       inputs: {
         VALUE: { block: converterExpr(alvo) }
       }
@@ -308,6 +318,57 @@ function converterCadeiaStatements(node: AstNode): BlockJson {
     };
   }
   return cadeia;
+}
+
+function coletarAvisosTexto(node: AstNode, allowedOutputs: string[], warnings: string[]): void {
+  switch (node.tipo) {
+    case 'Texto':
+      if (/[\r\n\0]/.test(node.valor)) {
+        warnings.push(`O literal "${node.valor}" contém quebra de linha ou caractere de controle não representável com segurança no bloco.`);
+      } else if (allowedOutputs.length > 0 && !allowedOutputs.includes(node.valor)) {
+        warnings.push(`O literal "${node.valor}" não pertence ao catálogo de saídas permitidas (${allowedOutputs.join(', ')}).`);
+      }
+      break;
+    case 'Bloco':
+      node.declaracoes.forEach(d => coletarAvisosTexto(d.valor, allowedOutputs, warnings));
+      coletarAvisosTexto(node.resultado, allowedOutputs, warnings);
+      break;
+    case 'LogicoNao':
+      coletarAvisosTexto(node.expr, allowedOutputs, warnings);
+      break;
+    case 'Funcao':
+      node.args.forEach(a => coletarAvisosTexto(a, allowedOutputs, warnings));
+      break;
+    case 'Soma':
+    case 'Subtracao':
+    case 'Multiplicacao':
+    case 'Divisao':
+    case 'Maior':
+    case 'Menor':
+    case 'MaiorIgual':
+    case 'MenorIgual':
+    case 'Igual':
+    case 'Diferente':
+    case 'LogicoE':
+    case 'LogicoOu':
+      coletarAvisosTexto(node.esquerda, allowedOutputs, warnings);
+      coletarAvisosTexto(node.direita, allowedOutputs, warnings);
+      break;
+    default:
+      break;
+  }
+}
+
+export function astParaEstadoBlocklyComAvisos(
+  ast: AstNode,
+  allowedOutputs: string[] = []
+): { state: Record<string, unknown>; warnings: string[] } {
+  const warnings: string[] = [];
+  coletarAvisosTexto(ast, allowedOutputs, warnings);
+  return {
+    state: astParaEstadoBlockly(ast),
+    warnings
+  };
 }
 
 export function astParaEstadoBlockly(ast: AstNode): Record<string, unknown> {

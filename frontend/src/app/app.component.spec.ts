@@ -5,8 +5,11 @@ import { AppComponent } from './app.component';
 import { ToastService } from './services/toast.service';
 import { OfflineStoreService } from './services/offline-store.service';
 import { GovernanceService } from './services/governance.service';
-import { astParaEstadoBlockly, extrairComentarioCabecalho } from './blockly/ast-to-blockly';
+import { astParaEstadoBlockly, astParaEstadoBlocklyComAvisos, extrairComentarioCabecalho } from './blockly/ast-to-blockly';
+import { gerarDslDoWorkspace } from './blockly/dsl-code-generator';
+import { configurarTipoSaidaWorkspace, registrarBlocosGradeEngine } from './blockly/grade-engine-blocks';
 import { AstNode } from './models/visual-formula.model';
+import * as Blockly from 'blockly';
 
 describe('AppComponent', () => {
   beforeEach(async () => {
@@ -114,5 +117,46 @@ describe('Blockly AST Mapper', () => {
     expect(root.next?.block.type).toBe('ge_definir');
     expect(root.next?.block.next?.block.type).toBe('ge_se_senao');
     expect(root.next?.block.next?.block.extraState?.elseIfCount).toBe(1);
+  });
+
+  it('deve fazer round-trip de literal textual com escape AST -> Blockly -> DSL', () => {
+    registrarBlocosGradeEngine();
+    const ast: AstNode = {
+      tipo: 'Funcao',
+      nome: 'se',
+      args: [
+        { tipo: 'Menor', esquerda: { tipo: 'Variavel', nome: 'FREQ' }, direita: { tipo: 'Numero', valor: 75 } },
+        { tipo: 'Texto', valor: 'REPROVADO_FALTA' },
+        { tipo: 'Texto', valor: 'STATUS "OK" \\ FIM' }
+      ]
+    };
+    const { state, warnings } = astParaEstadoBlocklyComAvisos(ast, []);
+    expect(warnings.length).toBe(0);
+
+    const ws = new Blockly.Workspace();
+    Blockly.serialization.workspaces.load(state, ws);
+    configurarTipoSaidaWorkspace(ws, 'CATEGORICAL', []);
+    const dsl = gerarDslDoWorkspace(ws);
+    expect(dsl).toContain('"REPROVADO_FALTA"');
+    expect(dsl).toContain('"STATUS \\"OK\\" \\\\ FIM"');
+    ws.dispose();
+  });
+
+  it('deve configurar ge_status como dropdown com catálogo e texto livre sem catálogo, e restringir ge_retornar por tipo', () => {
+    registrarBlocosGradeEngine();
+    const ws = new Blockly.Workspace();
+    const ret = ws.newBlock('ge_retornar');
+    const status = ws.newBlock('ge_status');
+
+    configurarTipoSaidaWorkspace(ws, 'NUMERIC', []);
+    expect(ret.getInput('VALUE')?.connection?.getCheck()).toEqual(['Number']);
+
+    configurarTipoSaidaWorkspace(ws, 'CATEGORICAL', ['APROVADO', 'EXAME']);
+    expect(ret.getInput('VALUE')?.connection?.getCheck()).toEqual(['Number', 'String']);
+    expect(status.getField('VALUE') instanceof Blockly.FieldDropdown).toBeTrue();
+
+    configurarTipoSaidaWorkspace(ws, 'CATEGORICAL', []);
+    expect(status.getField('VALUE') instanceof Blockly.FieldTextInput).toBeTrue();
+    ws.dispose();
   });
 });

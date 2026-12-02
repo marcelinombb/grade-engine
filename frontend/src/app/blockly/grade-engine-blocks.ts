@@ -120,15 +120,6 @@ export function registrarBlocosGradeEngine(): void {
       tooltip: 'Cria uma variável intermediária reutilizável'
     },
     {
-      type: 'ge_retornar',
-      message0: 'RETORNAR %1',
-      args0: [{ type: 'input_value', name: 'VALUE', check: 'Number' }],
-      inputsInline: true,
-      previousStatement: 'Stmt',
-      colour: '#116964',
-      tooltip: 'Devolve o resultado final deste bloco'
-    },
-    {
       type: 'ge_variavel',
       message0: '%1',
       args0: [{ type: 'field_input', name: 'NAME', text: 'N1' }],
@@ -273,6 +264,36 @@ export function registrarBlocosGradeEngine(): void {
       tooltip: 'Expressão DSL livre'
     }
   ]);
+
+  Blockly.Blocks['ge_retornar'] = {
+    init(this: Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }) {
+      this.outputType_ = 'NUMERIC';
+      this.setColour('#116964');
+      this.setPreviousStatement(true, 'Stmt');
+      this.setInputsInline(true);
+      this.setTooltip('Devolve o resultado final deste bloco');
+      this.appendValueInput('VALUE').setCheck('Number').appendField('RETORNAR');
+    },
+    saveExtraState(this: Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }) {
+      return { outputType: this.outputType_ ?? 'NUMERIC' };
+    },
+    loadExtraState(this: Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }, state: { outputType?: 'NUMERIC' | 'CATEGORICAL' }) {
+      this.outputType_ = state?.outputType === 'CATEGORICAL' ? 'CATEGORICAL' : 'NUMERIC';
+      this.getInput('VALUE')?.setCheck(this.outputType_ === 'CATEGORICAL' ? ['Number', 'String'] : 'Number');
+    }
+  };
+
+  Blockly.Blocks['ge_status'] = {
+    init(this: Blockly.Block) {
+      this.setOutput(true, 'String');
+      this.setInputsInline(true);
+      this.setColour('#7c3aed');
+      this.setTooltip('Status ou conceito textual retornado pela fórmula categórica');
+      this.appendDummyInput('BODY')
+        .appendField('Status')
+        .appendField(new Blockly.FieldTextInput('APROVADO'), 'VALUE');
+    }
+  };
 
   // Bloco dinâmico: SE / SENAO SE* / SENAO
   Blockly.Blocks['ge_se_senao'] = {
@@ -605,10 +626,73 @@ function shadowVar(nome: string): Record<string, unknown> {
   return { shadow: { type: 'ge_variavel', fields: { NAME: nome } } };
 }
 
-export function criarToolboxConfig(): Blockly.utils.toolbox.ToolboxDefinition {
+export function configurarBlocoStatus(block: Blockly.Block, allowedOutputs: string[] = []): void {
+  if (block.type !== 'ge_status') return;
+  const body = block.getInput('BODY');
+  if (!body) return;
+
+  const valorAtual = String(block.getFieldValue('VALUE') ?? '');
+  const catalogo = (allowedOutputs || []).filter(Boolean);
+  const usarDropdown = catalogo.length > 0 && (valorAtual === '' || catalogo.includes(valorAtual));
+
+  const fieldAtual = block.getField('VALUE');
+  const ehDropdownAtual = fieldAtual instanceof Blockly.FieldDropdown;
+
+  if (usarDropdown) {
+    const opcoes: [string, string][] = catalogo.map(item => [item, item]);
+    const alvo = catalogo.includes(valorAtual) ? valorAtual : catalogo[0];
+    semEventos(() => {
+      body.removeField('VALUE', true);
+      body.appendField(new Blockly.FieldDropdown(opcoes), 'VALUE');
+      block.setFieldValue(alvo, 'VALUE');
+    });
+  } else if (ehDropdownAtual || !fieldAtual) {
+    const alvo = valorAtual || 'APROVADO';
+    semEventos(() => {
+      if (fieldAtual) body.removeField('VALUE', true);
+      body.appendField(new Blockly.FieldTextInput(alvo), 'VALUE');
+    });
+  }
+}
+
+export function configurarTipoSaidaWorkspace(
+  workspace: Blockly.Workspace,
+  outputType: 'NUMERIC' | 'CATEGORICAL',
+  allowedOutputs: string[] = []
+): void {
+  const checkTipo: string | string[] = outputType === 'CATEGORICAL' ? ['Number', 'String'] : 'Number';
+  semEventos(() => {
+    for (const blk of workspace.getBlocksByType('ge_retornar', false)) {
+      (blk as Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }).outputType_ = outputType;
+      blk.getInput('VALUE')?.setCheck(checkTipo);
+    }
+    for (const blk of workspace.getBlocksByType('ge_status', false)) {
+      configurarBlocoStatus(blk, allowedOutputs);
+    }
+  });
+}
+
+export function criarToolboxConfig(
+  outputType: 'NUMERIC' | 'CATEGORICAL' = 'NUMERIC',
+  allowedOutputs: string[] = []
+): Blockly.utils.toolbox.ToolboxDefinition {
+  const statusInicial = allowedOutputs.length > 0 ? allowedOutputs[0] : 'APROVADO';
+  const categoriaStatus: Blockly.utils.toolbox.ToolboxItemInfo[] =
+    outputType === 'CATEGORICAL'
+      ? [
+          {
+            kind: 'category',
+            name: 'Status',
+            colour: '#7c3aed',
+            contents: [{ kind: 'block', type: 'ge_status', fields: { VALUE: statusInicial } }]
+          }
+        ]
+      : [];
+
   return {
     kind: 'categoryToolbox',
     contents: [
+      ...categoriaStatus,
       {
         kind: 'category',
         name: 'Entradas',

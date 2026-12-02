@@ -403,6 +403,50 @@ FIM</pre>
 MEDIA_MAIORES(3, P1, P2, P3, SE_VAZIO(SUB, 0))</pre>
       </div>
 
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>17. Situação Semestral Categórica (Nota e Frequência)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('// Regra oficial de situação semestral (Frequência mínima 75%)\nDEFINIR media = MEDIA(N1, N2)\nSE FREQ < 75 ENTAO\n  RETORNAR &quot;REPROVADO_FALTA&quot;\nSENAO SE media >= 7 ENTAO\n  RETORNAR &quot;APROVADO&quot;\nSENAO SE media >= 4 ENTAO\n  RETORNAR &quot;EXAME&quot;\nSENAO\n  RETORNAR &quot;REPROVADO_NOTA&quot;\nFIM')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Fórmula com saída textual (<code>CATEGORICAL</code>): decide a situação sem alterar a nota numérica. Texto só pode aparecer como folha de <code>RETORNAR</code>.
+        </div>
+        <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// Regra oficial de situação semestral (Frequência mínima 75%)
+DEFINIR media = MEDIA(N1, N2)
+SE FREQ &lt; 75 ENTAO
+  RETORNAR "REPROVADO_FALTA"
+SENAO SE media &gt;= 7 ENTAO
+  RETORNAR "APROVADO"
+SENAO SE media &gt;= 4 ENTAO
+  RETORNAR "EXAME"
+SENAO
+  RETORNAR "REPROVADO_NOTA"
+FIM</pre>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>18. Conversão em Menções / Conceitos (SS, MS, MM, MI, II, SR)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('SE FREQ < 75 ENTAO\n  RETORNAR &quot;SR&quot;\nSENAO SE MEDIA_FINAL >= 9 ENTAO\n  RETORNAR &quot;SS&quot;\nSENAO SE MEDIA_FINAL >= 7 ENTAO\n  RETORNAR &quot;MS&quot;\nSENAO SE MEDIA_FINAL >= 5 ENTAO\n  RETORNAR &quot;MM&quot;\nSENAO SE MEDIA_FINAL >= 3 ENTAO\n  RETORNAR &quot;MI&quot;\nSENAO\n  RETORNAR &quot;II&quot;\nFIM')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Converte <code>MEDIA_FINAL</code> e <code>FREQ</code> em menções acadêmicas oficiais.
+        </div>
+        <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">SE FREQ &lt; 75 ENTAO
+  RETORNAR "SR"
+SENAO SE MEDIA_FINAL &gt;= 9 ENTAO
+  RETORNAR "SS"
+SENAO SE MEDIA_FINAL &gt;= 7 ENTAO
+  RETORNAR "MS"
+SENAO SE MEDIA_FINAL &gt;= 5 ENTAO
+  RETORNAR "MM"
+SENAO SE MEDIA_FINAL &gt;= 3 ENTAO
+  RETORNAR "MI"
+SENAO
+  RETORNAR "II"
+FIM</pre>
+      </div>
+
     </div>
   </div>
 
