@@ -46,6 +46,7 @@
 
     const TIPO = Object.freeze({
         NUMBER: "NUMBER",
+        STRING: "STRING",
         IDENT: "IDENT",
         PLUS: "PLUS",
         MINUS: "MINUS",
@@ -153,6 +154,8 @@
                     case "&":
                         if (this.peek() === "&") this.advance();
                         return token(TIPO.AND);
+                    case '"':
+                        return this.consumeStringChars();
                     default:
                         if (isComparacao(ch)) return this.consumeComparationChars(ch);
                         if (isDigit(ch)) return this.consumeNumberChars(ch);
@@ -243,6 +246,32 @@
                     return token(TIPO.NOT_EQUAL);
                 default:
                     throw new ErroDeFormula(`caractere inválido: ${ch}`);
+            }
+        }
+
+        consumeStringChars() {
+            let texto = "";
+            for (;;) {
+                const ch = this.advance();
+                if (ch === null || ch === "\n" || ch === "\r") {
+                    throw new ErroDeFormula("Literal textual não fechado na fórmula");
+                }
+                if (ch === '"') {
+                    return token(TIPO.STRING, texto);
+                }
+                if (ch === "\\") {
+                    const prox = this.advance();
+                    if (prox === null) {
+                        throw new ErroDeFormula("Literal textual não fechado na fórmula");
+                    }
+                    if (prox === '"' || prox === "\\") {
+                        texto += prox;
+                    } else {
+                        throw new ErroDeFormula(`Caractere inválido na fórmula: '\\${prox}'`);
+                    }
+                } else {
+                    texto += ch;
+                }
             }
         }
     }
@@ -395,6 +424,11 @@
             if (atual && atual.tipo === TIPO.NUMBER) {
                 this.advance();
                 return expr("Numero", atual.porcentagem ? { valor: atual.valor, porcentagem: true } : { valor: atual.valor });
+            }
+
+            if (atual && atual.tipo === TIPO.STRING) {
+                this.advance();
+                return expr("Texto", { valor: atual.valor });
             }
 
             if (atual && atual.tipo === TIPO.IDENT) {
@@ -669,10 +703,16 @@
         LogicoOu: "OU",
     };
 
+    function escaparTexto(valor) {
+        return String(valor).replace(/\\/g, "\\\\").replace(/"/g, '\\"');
+    }
+
     function descrever(node) {
         switch (node.tipo) {
             case "Numero":
                 return `Número: ${node.valor}`;
+            case "Texto":
+                return `Texto: "${escaparTexto(node.valor)}"`;
             case "Variavel":
                 return `Variável: ${node.nome}`;
             case "Bloco": {
@@ -698,6 +738,7 @@
         if (!node) return;
         switch (node.tipo) {
             case "Numero":
+            case "Texto":
                 break;
             case "Variavel":
                 if (!locais.has(node.nome.toLowerCase())) {
@@ -724,6 +765,104 @@
                 if (node.direita) coletarVariaveis(node.direita, acumulador, locais);
                 break;
         }
+    }
+
+    function inferirTipo(node) {
+        if (!node) return "NUMERIC";
+        switch (node.tipo) {
+            case "Numero":
+            case "Variavel":
+                return "NUMERIC";
+            case "Texto":
+                return "TEXT";
+            case "Soma":
+            case "Subtracao":
+            case "Multiplicacao":
+            case "Divisao":
+                if (inferirTipo(node.esquerda) !== "NUMERIC" || inferirTipo(node.direita) !== "NUMERIC") {
+                    throw new ErroDeFormula("Operação aritmética exige valores numéricos");
+                }
+                return "NUMERIC";
+            case "Maior":
+            case "Menor":
+            case "MaiorIgual":
+            case "MenorIgual":
+            case "Igual":
+            case "Diferente":
+                if (inferirTipo(node.esquerda) !== "NUMERIC" || inferirTipo(node.direita) !== "NUMERIC") {
+                    throw new ErroDeFormula("Comparação exige valores numéricos");
+                }
+                return "NUMERIC";
+            case "LogicoE":
+            case "LogicoOu":
+                if (inferirTipo(node.esquerda) !== "NUMERIC" || inferirTipo(node.direita) !== "NUMERIC") {
+                    throw new ErroDeFormula("Operação lógica exige expressão numérica ou de comparação");
+                }
+                return "NUMERIC";
+            case "LogicoNao":
+                if (inferirTipo(node.expr) !== "NUMERIC") {
+                    throw new ErroDeFormula("Operação lógica exige expressão numérica ou de comparação");
+                }
+                return "NUMERIC";
+            case "Bloco": {
+                for (const attr of node.declaracoes) {
+                    if (inferirTipo(attr.valor) !== "NUMERIC") {
+                        throw new ErroDeFormula(`Declaração 'DEFINIR ${attr.nome}' exige valor numérico`);
+                    }
+                }
+                return inferirTipo(node.resultado);
+            }
+            case "Funcao": {
+                const fn = node.nome.toLowerCase();
+                if (fn === "se" || fn === "if") {
+                    if (inferirTipo(node.args[0]) !== "NUMERIC") {
+                        throw new ErroDeFormula("Comparação exige valores numéricos");
+                    }
+                    const ramoV = inferirTipo(node.args[1]);
+                    const ramoF = inferirTipo(node.args[2]);
+                    if (ramoV !== ramoF) {
+                        throw new ErroDeFormula(
+                            "Os ramos de SE devem retornar o mesmo tipo (não é permitido misturar texto e número)"
+                        );
+                    }
+                    return ramoV;
+                }
+                for (const arg of node.args) {
+                    if (inferirTipo(arg) !== "NUMERIC") {
+                        throw new ErroDeFormula(`A função '${node.nome}' exige argumentos numéricos`);
+                    }
+                }
+                return "NUMERIC";
+            }
+            default:
+                return "NUMERIC";
+        }
+    }
+
+    function coletarLiteraisTexto(node, acumulador = new Set()) {
+        if (!node) return Array.from(acumulador);
+        switch (node.tipo) {
+            case "Texto":
+                acumulador.add(node.valor);
+                break;
+            case "Bloco":
+                for (const attr of node.declaracoes) {
+                    coletarLiteraisTexto(attr.valor, acumulador);
+                }
+                coletarLiteraisTexto(node.resultado, acumulador);
+                break;
+            case "LogicoNao":
+                coletarLiteraisTexto(node.expr, acumulador);
+                break;
+            case "Funcao":
+                node.args.forEach(arg => coletarLiteraisTexto(arg, acumulador));
+                break;
+            default:
+                if (node.esquerda) coletarLiteraisTexto(node.esquerda, acumulador);
+                if (node.direita) coletarLiteraisTexto(node.direita, acumulador);
+                break;
+        }
+        return Array.from(acumulador);
     }
 
     // ---------------------------------------------------------------
@@ -796,6 +935,8 @@
         switch (node.tipo) {
             case "Numero":
                 return String(node.valor);
+            case "Texto":
+                return `"${escaparTexto(node.valor)}"`;
             case "Variavel":
                 return node.nome;
             case "Bloco":
@@ -816,6 +957,15 @@
     function avaliarNo(node, inputs, passos, trilha = null, caminho = "root") {
         switch (node.tipo) {
             case "Numero":
+                return node.valor;
+            case "Texto":
+                if (passos) {
+                    passos.push({
+                        expressao: "Retorno",
+                        resultado: `"${escaparTexto(node.valor)}"`,
+                        tipo: "RETORNO"
+                    });
+                }
                 return node.valor;
             case "Variavel":
                 return resolverVariavel(node.nome, inputs);
@@ -976,13 +1126,16 @@
         try {
             const tokens = new Lexer(formula).tokens();
             const ast = new Parser(tokens).parse();
+            const tipoSaida = inferirTipo(ast);
             const variaveis = new Set();
             coletarVariaveis(ast, variaveis);
             return {
                 valida: true,
                 descricao: descrever(ast),
                 variaveis: Array.from(variaveis),
-                ast
+                ast,
+                tipoSaida,
+                literaisTexto: coletarLiteraisTexto(ast)
             };
         } catch (erro) {
             if (erro instanceof ErroDeFormula) {
@@ -996,9 +1149,24 @@
         try {
             const tokens = new Lexer(formula).tokens();
             const ast = new Parser(tokens).parse();
+            const tipoSaida = inferirTipo(ast);
             const passos = [];
             const trilha = { variaveis: {}, condicoes: {}, caminhosAtivos: [] };
             const bruto = avaliarNo(ast, inputs || {}, passos, trilha, "root");
+            if (tipoSaida === "TEXT") {
+                if (typeof bruto !== "string") {
+                    throw new ErroDeFormula("A expressão não resultou em um valor textual válido");
+                }
+                return {
+                    ok: true,
+                    tipoSaida: "TEXT",
+                    resultType: "CATEGORICAL",
+                    resultado: null,
+                    resultadoTexto: bruto,
+                    passos,
+                    trilha
+                };
+            }
             if (typeof bruto !== "number" || !Number.isFinite(bruto)) {
                 throw new ErroDeFormula("A expressão não resultou em um valor numérico válido");
             }
@@ -1014,7 +1182,10 @@
             }
             return {
                 ok: true,
+                tipoSaida: "NUMERIC",
+                resultType: "NUMERIC",
                 resultado: finalVal,
+                resultadoTexto: null,
                 passos,
                 trilha
             };
@@ -1030,6 +1201,9 @@
         try {
             const tokens = new Lexer(formula).tokens();
             const ast = new Parser(tokens).parse();
+            if (inferirTipo(ast) === "TEXT") {
+                throw new ErroDeFormula("A fórmula produz saída textual e não pode ser avaliada como valor numérico");
+            }
             const min = minVal !== undefined && minVal !== null ? Number(minVal) : 0;
             const max = maxVal !== undefined && maxVal !== null ? Number(maxVal) : 10;
             const meta = Number(targetGrade);

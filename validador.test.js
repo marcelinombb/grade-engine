@@ -175,3 +175,76 @@ test("avaliarFormula retorna trilha estruturada por caminho da AST", () => {
     assert.equal(r.trilha.condicoes["root.res.f"], false);
     assert.deepEqual(r.trilha.caminhosAtivos, ["root.res.f", "root.res.f.f"]);
 });
+
+test("literal textual, escapes e erro de literal não fechado", () => {
+    const v = validarFormula('RETORNAR "STATUS: \\"OK\\" \\\\ FIM"');
+    assert.equal(v.valida, true);
+    assert.equal(v.tipoSaida, "TEXT");
+    assert.equal(v.ast.tipo, "Texto");
+    assert.equal(v.ast.valor, 'STATUS: "OK" \\ FIM');
+    assert.equal(v.descricao, 'Texto: "STATUS: \\"OK\\" \\\\ FIM"');
+
+    const av = avaliarFormula('RETORNAR "STATUS: \\"OK\\" \\\\ FIM"', {}, RP1);
+    assert.equal(av.ok, true);
+    assert.equal(av.resultadoTexto, 'STATUS: "OK" \\ FIM');
+    assert.equal(av.passos[0].resultado, '"STATUS: \\"OK\\" \\\\ FIM"');
+
+    assert.equal(invalida('RETORNAR "APROVADO'), "Literal textual não fechado na fórmula");
+    assert.equal(invalida('RETORNAR "APROVADO\n"'), "Literal textual não fechado na fórmula");
+    assert.match(invalida('RETORNAR "APROVADO\\n"'), /Caractere inválido/);
+});
+
+test("inferência estática de tipo e rejeição de contexto numérico inválido", () => {
+    assert.equal(validarFormula("MEDIA(N1, N2)").tipoSaida, "NUMERIC");
+
+    const misto = invalida('SE N1 >= 6 ENTAO RETORNAR "APROVADO" SENAO RETORNAR 0 FIM');
+    assert.equal(
+        misto,
+        "Os ramos de SE devem retornar o mesmo tipo (não é permitido misturar texto e número)"
+    );
+
+    assert.equal(invalida('"APROVADO" + 1'), "Operação aritmética exige valores numéricos");
+    assert.equal(invalida('DEFINIR x = "APROVADO"\nRETORNAR 1'), "Declaração 'DEFINIR x' exige valor numérico");
+    assert.equal(invalida('MEDIA("APROVADO", 7)'), "A função 'MEDIA' exige argumentos numéricos");
+    assert.equal(invalida('SE N1 = "APROVADO" ENTAO "A" SENAO "B" FIM'), "Comparação exige valores numéricos");
+});
+
+test("avaliação categórica com trilha, curto-circuito e sem arredondamento", () => {
+    const situacao = `
+        // Regra oficial de situação semestral (Frequência mínima 75%)
+        DEFINIR media = MEDIA(N1, N2)
+        SE FREQ < 75 ENTAO
+          RETORNAR "REPROVADO_FALTA"
+        SENAO SE media >= 7 ENTAO
+          RETORNAR "APROVADO"
+        SENAO SE media >= 4 ENTAO
+          RETORNAR "EXAME"
+        SENAO
+          RETORNAR "REPROVADO_NOTA"
+        FIM`;
+
+    const v = validarFormula(situacao);
+    assert.equal(v.valida, true, v.erro);
+    assert.equal(v.tipoSaida, "TEXT");
+    assert.deepEqual(v.literaisTexto, ["REPROVADO_FALTA", "APROVADO", "EXAME", "REPROVADO_NOTA"]);
+
+    const rFalta = avaliarFormula(situacao, { N1: 9, N2: 9, FREQ: 60 }, { precision: 2, mode: "DOWN" });
+    assert.equal(rFalta.ok, true);
+    assert.equal(rFalta.resultType, "CATEGORICAL");
+    assert.equal(rFalta.resultado, null);
+    assert.equal(rFalta.resultadoTexto, "REPROVADO_FALTA");
+    assert.equal(rFalta.trilha.condicoes["root.res"], true);
+    assert.deepEqual(rFalta.trilha.caminhosAtivos, ["root.res.t"]);
+    assert.ok(rFalta.passos.some(p => p.tipo === "VARIAVEL"));
+    assert.ok(rFalta.passos.some(p => p.tipo === "CONDICAO"));
+    assert.ok(rFalta.passos.some(p => p.tipo === "RETORNO"));
+    assert.ok(!rFalta.passos.some(p => p.tipo === "ARREDONDAMENTO"));
+
+    assert.equal(avaliarFormula(situacao, { N1: 8, N2: 7, FREQ: 80 }, RP1).resultadoTexto, "APROVADO");
+    assert.equal(avaliarFormula(situacao, { N1: 5, N2: 5, FREQ: 80 }, RP1).resultadoTexto, "EXAME");
+    assert.equal(avaliarFormula(situacao, { N1: 2, N2: 3, FREQ: 80 }, RP1).resultadoTexto, "REPROVADO_NOTA");
+
+    const meta = calcularNotaNecessaria(situacao, { N1: 5, FREQ: 80 }, "N2", 7, 0, 10, RP1);
+    assert.equal(meta.alcancavel, false);
+    assert.match(meta.mensagem, /saída textual/);
+});
