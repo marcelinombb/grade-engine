@@ -307,6 +307,102 @@ SENAO
 FIM</pre>
       </div>
 
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>10. Média Bimestral Simples (4 Bimestres — Padrão LDB)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('MEDIA(B1, B2, B3, B4)')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Média aritmética clássica dos 4 bimestres do ano letivo, padrão em redes estaduais e municipais.
+        </div>
+        <code>MEDIA(B1, B2, B3, B4)</code>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>11. Média Trimestral com Pesos Crescentes (1, 2, 3)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('MEDIA_PONDERADA(T1, 1, T2, 2, T3, 3)')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Valoriza a evolução ao longo do ano (T1 peso 1, T2 peso 2, T3 peso 3), comum em colégios particulares, IFs e ETECs.
+        </div>
+        <code>MEDIA_PONDERADA(T1, 1, T2, 2, T3, 3)</code>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>12. Soma Acumulada Anual (0 a 100 pontos)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('LIMITAR(SOMA(B1, B2, B3, B4), 0, 100)')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Soma os pontos distribuídos nos 4 bimestres garantindo o teto máximo de 100 pontos (comum em redes estaduais como MG e PR).
+        </div>
+        <code>LIMITAR(SOMA(B1, B2, B3, B4), 0, 100)</code>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>13. Recuperação Paralela Substitutiva por Etapa</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('// Em cada semestre prevalece a maior nota entre a regular e a recuperação paralela\nDEFINIR s1 = MAIOR(N1, SE_VAZIO(REC1, 0))\nDEFINIR s2 = MAIOR(N2, SE_VAZIO(REC2, 0))\nRETORNAR MEDIA(s1, s2)')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Em cada etapa prevalece a maior nota entre a avaliação regular e a recuperação paralela, sem risco de reduzir a nota já obtida.
+        </div>
+        <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// Em cada semestre prevalece a maior nota entre a regular e a recuperação paralela
+DEFINIR s1 = MAIOR(N1, SE_VAZIO(REC1, 0))
+DEFINIR s2 = MAIOR(N2, SE_VAZIO(REC2, 0))
+RETORNAR MEDIA(s1, s2)</pre>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>14. Recuperação com Teto Máximo (6,0)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('// Recuperação com teto máximo 6,0 (nunca reduz a média original)\nDEFINIR media = MEDIA(N1, N2)\nSE media >= 6 ENTAO\n  RETORNAR media\nSENAO\n  RETORNAR MAIOR(media, MENOR(SE_VAZIO(REC, 0), 6))\nFIM')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Trava a nota de recuperação no teto <code>6,0</code> (muito comum em colégios particulares), preservando a média anterior se for maior.
+        </div>
+        <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// Recuperação com teto máximo 6,0 (nunca reduz a média original)
+DEFINIR media = MEDIA(N1, N2)
+SE media &gt;= 6 ENTAO
+  RETORNAR media
+SENAO
+  RETORNAR MAIOR(media, MENOR(SE_VAZIO(REC, 0), 6))
+FIM</pre>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>15. Fechamento com Exame Final Ponderado (60/40)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('// Aprovado >= 7 | Exame 60/40 entre 4 e 6,9 | Reprovado < 4\nDEFINIR media = MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)\nSE media >= 7 ENTAO\n  RETORNAR media\nSENAO SE media >= 4 ENTAO\n  DEFINIR pos_exame = MEDIA_PONDERADA(media, 6, SE_VAZIO(EXAME, 0), 4)\n  RETORNAR MAIOR(media, pos_exame)\nSENAO\n  RETORNAR media\nFIM')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Padrão de ensino médio e superior: &gt;= 7 passa direto, entre 4 e 6,9 faz exame final com peso 40% e &lt; 4 reprova direto.
+        </div>
+        <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// Aprovado &gt;= 7 | Exame 60/40 entre 4 e 6,9 | Reprovado &lt; 4
+DEFINIR media = MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)
+SE media &gt;= 7 ENTAO
+  RETORNAR media
+SENAO SE media &gt;= 4 ENTAO
+  DEFINIR pos_exame = MEDIA_PONDERADA(media, 6, SE_VAZIO(EXAME, 0), 4)
+  RETORNAR MAIOR(media, pos_exame)
+SENAO
+  RETORNAR media
+FIM</pre>
+      </div>
+
+      <div style="background: var(--surface-sunken); border: 1px solid var(--border); border-radius: 8px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center;">
+          <strong>16. Prova Substitutiva (3 Maiores Notas de 4)</strong>
+          <button class="btn-secondary btn-sm" (click)="receita.emit('// SUB substitui automaticamente a menor entre P1, P2 e P3 se for maior\nMEDIA_MAIORES(3, P1, P2, P3, SE_VAZIO(SUB, 0))')">Carregar no Editor</button>
+        </div>
+        <div style="font-size: 13px; color: var(--text-muted); margin: 6px 0 10px;">
+          Padrão universitário (USP, Mackenzie, PUC, FGV): calcula a média das 3 melhores notas entre as 3 provas regulares e a substitutiva.
+        </div>
+        <pre style="margin: 0; font-family: var(--font-mono); font-size: 12.5px; color: var(--accent); white-space: pre-wrap;">// SUB substitui automaticamente a menor entre P1, P2 e P3 se for maior
+MEDIA_MAIORES(3, P1, P2, P3, SE_VAZIO(SUB, 0))</pre>
+      </div>
+
     </div>
   </div>
 

@@ -63,14 +63,34 @@ function criarPillBotao(
   });
 }
 
+function semEventos(fn: () => void): void {
+  const wasEnabled = Blockly.Events.isEnabled();
+  if (wasEnabled) Blockly.Events.disable();
+  try {
+    fn();
+  } finally {
+    if (wasEnabled) Blockly.Events.enable();
+  }
+}
+
 function aplicarMutacao(blk: Blockly.Block, mutar: () => void): void {
   const b = blk as Blockly.Block & { saveExtraState?: () => unknown; updateShape_?: () => void };
-  const oldState = b.saveExtraState ? b.saveExtraState() : null;
-  mutar();
-  b.updateShape_?.();
-  const newState = b.saveExtraState ? b.saveExtraState() : null;
-  if (Blockly.Events.isEnabled()) {
-    Blockly.Events.fire(new Blockly.Events.BlockChange(blk, 'mutation', null, oldState, newState));
+  const existingGroup = Blockly.Events.getGroup();
+  if (!existingGroup) {
+    Blockly.Events.setGroup(true);
+  }
+  try {
+    const oldState = b.saveExtraState ? JSON.stringify(b.saveExtraState()) : null;
+    mutar();
+    b.updateShape_?.();
+    const newState = b.saveExtraState ? JSON.stringify(b.saveExtraState()) : null;
+    if (Blockly.Events.isEnabled() && oldState !== newState) {
+      Blockly.Events.fire(new Blockly.Events.BlockChange(blk, 'mutation', null, oldState, newState));
+    }
+  } finally {
+    if (!existingGroup) {
+      Blockly.Events.setGroup(false);
+    }
   }
 }
 
@@ -273,10 +293,19 @@ export function registrarBlocosGradeEngine(): void {
     updateShape_(this: SeSenaoBlock) {
       const targetElseIf = this.elseIfCount_ ?? 0;
 
-      // Salva conexões existentes antes de reconstruir os inputs
+      // Desconecta apenas ramos que estão sendo removidos (permite Undo reconectá-los)
+      for (let i = targetElseIf + 1; ; i++) {
+        const ci = this.getInput(`COND${i}`);
+        const di = this.getInput(`DO${i}`);
+        if (!ci && !di) break;
+        if (ci?.connection?.targetConnection) ci.connection.disconnect();
+        if (di?.connection?.targetConnection) di.connection.disconnect();
+      }
+
+      // Salva conexões preservadas antes de reconstruir os inputs
       const condConns: (Blockly.Connection | null)[] = [];
       const doConns: (Blockly.Connection | null)[] = [];
-      for (let i = 0; i <= targetElseIf + 5; i++) {
+      for (let i = 0; i <= targetElseIf; i++) {
         const ci = this.getInput(`COND${i}`);
         const di = this.getInput(`DO${i}`);
         if (ci) condConns[i] = ci.connection?.targetConnection ?? null;
@@ -284,49 +313,51 @@ export function registrarBlocosGradeEngine(): void {
       }
       const elseConn = this.getInput('ELSE')?.connection?.targetConnection ?? null;
 
-      while (this.inputList.length > 0) {
-        this.removeInput(this.inputList[0].name, true);
-      }
+      semEventos(() => {
+        while (this.inputList.length > 0) {
+          this.removeInput(this.inputList[0].name, true);
+        }
 
-      this.appendValueInput('COND0').setCheck('Boolean').appendField('SE');
-      this.appendStatementInput('DO0').setCheck('Stmt').appendField('ENTÃO');
+        this.appendValueInput('COND0').setCheck('Boolean').appendField('SE');
+        this.appendStatementInput('DO0').setCheck('Stmt').appendField('ENTÃO');
 
-      for (let i = 1; i <= targetElseIf; i++) {
-        this.appendValueInput(`COND${i}`).setCheck('Boolean').appendField('SENÃO SE');
-        this.appendStatementInput(`DO${i}`).setCheck('Stmt').appendField('ENTÃO');
-      }
+        for (let i = 1; i <= targetElseIf; i++) {
+          this.appendValueInput(`COND${i}`).setCheck('Boolean').appendField('SENÃO SE');
+          this.appendStatementInput(`DO${i}`).setCheck('Stmt').appendField('ENTÃO');
+        }
 
-      this.appendStatementInput('ELSE').setCheck('Stmt').appendField('SENÃO');
+        this.appendStatementInput('ELSE').setCheck('Stmt').appendField('SENÃO');
 
-      const ctrl = this.appendDummyInput('CTRL');
-      ctrl.appendField(
-        criarPillBotao('+ Condição', 82, 'add', (blk: Blockly.Block) => {
-          aplicarMutacao(blk, () => {
-            const b = blk as SeSenaoBlock;
-            b.elseIfCount_ = (b.elseIfCount_ ?? 0) + 1;
-          });
-        })
-      );
-      if (targetElseIf > 0) {
+        const ctrl = this.appendDummyInput('CTRL');
         ctrl.appendField(
-          criarPillBotao('− Remover ramo', 106, 'remove', (blk: Blockly.Block) => {
+          criarPillBotao('+ Condição', 82, 'add', (blk: Blockly.Block) => {
             aplicarMutacao(blk, () => {
               const b = blk as SeSenaoBlock;
-              b.elseIfCount_ = Math.max(0, (b.elseIfCount_ ?? 0) - 1);
+              b.elseIfCount_ = (b.elseIfCount_ ?? 0) + 1;
             });
           })
         );
-      }
+        if (targetElseIf > 0) {
+          ctrl.appendField(
+            criarPillBotao('− Remover ramo', 106, 'remove', (blk: Blockly.Block) => {
+              aplicarMutacao(blk, () => {
+                const b = blk as SeSenaoBlock;
+                b.elseIfCount_ = Math.max(0, (b.elseIfCount_ ?? 0) - 1);
+              });
+            })
+          );
+        }
 
-      // Restaura conexões preservadas
-      for (let i = 0; i <= targetElseIf; i++) {
-        const ci = this.getInput(`COND${i}`)?.connection;
-        if (ci && condConns[i]) ci.connect(condConns[i]!);
-        const di = this.getInput(`DO${i}`)?.connection;
-        if (di && doConns[i]) di.connect(doConns[i]!);
-      }
-      const ei = this.getInput('ELSE')?.connection;
-      if (ei && elseConn) ei.connect(elseConn);
+        // Restaura conexões preservadas
+        for (let i = 0; i <= targetElseIf; i++) {
+          const ci = this.getInput(`COND${i}`)?.connection;
+          if (ci && condConns[i]) ci.connect(condConns[i]!);
+          const di = this.getInput(`DO${i}`)?.connection;
+          if (di && doConns[i]) di.connect(doConns[i]!);
+        }
+        const ei = this.getInput('ELSE')?.connection;
+        if (ei && elseConn) ei.connect(elseConn);
+      });
     }
   };
 
@@ -350,56 +381,65 @@ export function registrarBlocosGradeEngine(): void {
     updateShape_(this: CountBlock) {
       const fnAtual = (this.getFieldValue('FN') as string) || 'MEDIA';
       const count = Math.max(1, this.itemCount_ ?? 2);
+
+      for (let i = count; ; i++) {
+        const inp = this.getInput(`ARG${i}`);
+        if (!inp) break;
+        if (inp.connection?.targetConnection) inp.connection.disconnect();
+      }
+
       const conns: (Blockly.Connection | null)[] = [];
-      for (let i = 0; i < count + 5; i++) {
+      for (let i = 0; i < count; i++) {
         const inp = this.getInput(`ARG${i}`);
         if (inp) conns[i] = inp.connection?.targetConnection ?? null;
       }
 
-      while (this.inputList.length > 0) {
-        this.removeInput(this.inputList[0].name, true);
-      }
+      semEventos(() => {
+        while (this.inputList.length > 0) {
+          this.removeInput(this.inputList[0].name, true);
+        }
 
-      const head = this.appendValueInput('ARG0').setCheck('Number');
-      head.appendField(
-        new Blockly.FieldDropdown([
-          ['Média de', 'MEDIA'],
-          ['Maior de', 'MAIOR'],
-          ['Menor de', 'MENOR'],
-          ['Soma de', 'SOMA']
-        ]),
-        'FN'
-      );
-      this.setFieldValue(fnAtual, 'FN');
+        const head = this.appendValueInput('ARG0').setCheck('Number');
+        head.appendField(
+          new Blockly.FieldDropdown([
+            ['Média de', 'MEDIA'],
+            ['Maior de', 'MAIOR'],
+            ['Menor de', 'MENOR'],
+            ['Soma de', 'SOMA']
+          ]),
+          'FN'
+        );
+        this.setFieldValue(fnAtual, 'FN');
 
-      for (let i = 1; i < count; i++) {
-        this.appendValueInput(`ARG${i}`).setCheck('Number').appendField(',');
-      }
+        for (let i = 1; i < count; i++) {
+          this.appendValueInput(`ARG${i}`).setCheck('Number').appendField(',');
+        }
 
-      const ctrl = this.appendDummyInput('CTRL');
-      ctrl.appendField(
-        criarPillBotao('+ Termo', 64, 'add', (blk: Blockly.Block) => {
-          aplicarMutacao(blk, () => {
-            const b = blk as CountBlock;
-            b.itemCount_ = (b.itemCount_ ?? 2) + 1;
-          });
-        })
-      );
-      if (count > 1) {
+        const ctrl = this.appendDummyInput('CTRL');
         ctrl.appendField(
-          criarPillBotao('−', 26, 'remove', (blk: Blockly.Block) => {
+          criarPillBotao('+ Termo', 64, 'add', (blk: Blockly.Block) => {
             aplicarMutacao(blk, () => {
               const b = blk as CountBlock;
-              b.itemCount_ = Math.max(1, (b.itemCount_ ?? 2) - 1);
+              b.itemCount_ = (b.itemCount_ ?? 2) + 1;
             });
           })
         );
-      }
+        if (count > 1) {
+          ctrl.appendField(
+            criarPillBotao('−', 26, 'remove', (blk: Blockly.Block) => {
+              aplicarMutacao(blk, () => {
+                const b = blk as CountBlock;
+                b.itemCount_ = Math.max(1, (b.itemCount_ ?? 2) - 1);
+              });
+            })
+          );
+        }
 
-      for (let i = 0; i < count; i++) {
-        const inp = this.getInput(`ARG${i}`)?.connection;
-        if (inp && conns[i]) inp.connect(conns[i]!);
-      }
+        for (let i = 0; i < count; i++) {
+          const inp = this.getInput(`ARG${i}`)?.connection;
+          if (inp && conns[i]) inp.connect(conns[i]!);
+        }
+      });
     }
   };
 
@@ -422,52 +462,63 @@ export function registrarBlocosGradeEngine(): void {
     },
     updateShape_(this: CountBlock) {
       const count = Math.max(1, this.itemCount_ ?? 2);
+
+      for (let i = count; ; i++) {
+        const ni = this.getInput(`NOTA_${i}`);
+        const pi = this.getInput(`PESO_${i}`);
+        if (!ni && !pi) break;
+        if (ni?.connection?.targetConnection) ni.connection.disconnect();
+        if (pi?.connection?.targetConnection) pi.connection.disconnect();
+      }
+
       const notas: (Blockly.Connection | null)[] = [];
       const pesos: (Blockly.Connection | null)[] = [];
-      for (let i = 0; i < count + 5; i++) {
+      for (let i = 0; i < count; i++) {
         notas[i] = this.getInput(`NOTA_${i}`)?.connection?.targetConnection ?? null;
         pesos[i] = this.getInput(`PESO_${i}`)?.connection?.targetConnection ?? null;
       }
 
-      while (this.inputList.length > 0) {
-        this.removeInput(this.inputList[0].name, true);
-      }
+      semEventos(() => {
+        while (this.inputList.length > 0) {
+          this.removeInput(this.inputList[0].name, true);
+        }
 
-      const head = this.appendDummyInput('HEAD').appendField('Média Ponderada');
-      head.appendField(
-        criarPillBotao('+ Par', 50, 'add', (blk: Blockly.Block) => {
-          aplicarMutacao(blk, () => {
-            const b = blk as CountBlock;
-            b.itemCount_ = (b.itemCount_ ?? 2) + 1;
-          });
-        })
-      );
-      if (count > 1) {
+        const head = this.appendDummyInput('HEAD').appendField('Média Ponderada');
         head.appendField(
-          criarPillBotao('− Par', 50, 'remove', (blk: Blockly.Block) => {
+          criarPillBotao('+ Par', 50, 'add', (blk: Blockly.Block) => {
             aplicarMutacao(blk, () => {
               const b = blk as CountBlock;
-              b.itemCount_ = Math.max(1, (b.itemCount_ ?? 2) - 1);
+              b.itemCount_ = (b.itemCount_ ?? 2) + 1;
             });
           })
         );
-      }
-      this.appendEndRowInput('HEAD_END');
-
-      for (let i = 0; i < count; i++) {
-        this.appendValueInput(`NOTA_${i}`).setCheck('Number').appendField(`Nota ${i + 1}`);
-        this.appendValueInput(`PESO_${i}`).setCheck('Number').appendField('peso');
-        if (i < count - 1) {
-          this.appendEndRowInput(`ROW_END_${i}`);
+        if (count > 1) {
+          head.appendField(
+            criarPillBotao('− Par', 50, 'remove', (blk: Blockly.Block) => {
+              aplicarMutacao(blk, () => {
+                const b = blk as CountBlock;
+                b.itemCount_ = Math.max(1, (b.itemCount_ ?? 2) - 1);
+              });
+            })
+          );
         }
-      }
+        this.appendEndRowInput('HEAD_END');
 
-      for (let i = 0; i < count; i++) {
-        const nc = this.getInput(`NOTA_${i}`)?.connection;
-        if (nc && notas[i]) nc.connect(notas[i]!);
-        const pc = this.getInput(`PESO_${i}`)?.connection;
-        if (pc && pesos[i]) pc.connect(pesos[i]!);
-      }
+        for (let i = 0; i < count; i++) {
+          this.appendValueInput(`NOTA_${i}`).setCheck('Number').appendField(`Nota ${i + 1}`);
+          this.appendValueInput(`PESO_${i}`).setCheck('Number').appendField('peso');
+          if (i < count - 1) {
+            this.appendEndRowInput(`ROW_END_${i}`);
+          }
+        }
+
+        for (let i = 0; i < count; i++) {
+          const nc = this.getInput(`NOTA_${i}`)?.connection;
+          if (nc && notas[i]) nc.connect(notas[i]!);
+          const pc = this.getInput(`PESO_${i}`)?.connection;
+          if (pc && pesos[i]) pc.connect(pesos[i]!);
+        }
+      });
     }
   };
 
@@ -490,49 +541,58 @@ export function registrarBlocosGradeEngine(): void {
     },
     updateShape_(this: CountBlock) {
       const count = Math.max(1, this.itemCount_ ?? 3);
+
+      for (let i = count; ; i++) {
+        const inp = this.getInput(`ARG${i}`);
+        if (!inp) break;
+        if (inp.connection?.targetConnection) inp.connection.disconnect();
+      }
+
       const qtdConn = this.getInput('QTD')?.connection?.targetConnection ?? null;
       const conns: (Blockly.Connection | null)[] = [];
-      for (let i = 0; i < count + 5; i++) {
+      for (let i = 0; i < count; i++) {
         conns[i] = this.getInput(`ARG${i}`)?.connection?.targetConnection ?? null;
       }
 
-      while (this.inputList.length > 0) {
-        this.removeInput(this.inputList[0].name, true);
-      }
+      semEventos(() => {
+        while (this.inputList.length > 0) {
+          this.removeInput(this.inputList[0].name, true);
+        }
 
-      this.appendValueInput('QTD').setCheck('Number').appendField('Média das');
-      for (let i = 0; i < count; i++) {
-        this.appendValueInput(`ARG${i}`)
-          .setCheck('Number')
-          .appendField(i === 0 ? 'maiores de' : ',');
-      }
+        this.appendValueInput('QTD').setCheck('Number').appendField('Média das');
+        for (let i = 0; i < count; i++) {
+          this.appendValueInput(`ARG${i}`)
+            .setCheck('Number')
+            .appendField(i === 0 ? 'maiores de' : ',');
+        }
 
-      const ctrl = this.appendDummyInput('CTRL');
-      ctrl.appendField(
-        criarPillBotao('+ Nota', 58, 'add', (blk: Blockly.Block) => {
-          aplicarMutacao(blk, () => {
-            const b = blk as CountBlock;
-            b.itemCount_ = (b.itemCount_ ?? 3) + 1;
-          });
-        })
-      );
-      if (count > 1) {
+        const ctrl = this.appendDummyInput('CTRL');
         ctrl.appendField(
-          criarPillBotao('−', 26, 'remove', (blk: Blockly.Block) => {
+          criarPillBotao('+ Nota', 58, 'add', (blk: Blockly.Block) => {
             aplicarMutacao(blk, () => {
               const b = blk as CountBlock;
-              b.itemCount_ = Math.max(1, (b.itemCount_ ?? 3) - 1);
+              b.itemCount_ = (b.itemCount_ ?? 3) + 1;
             });
           })
         );
-      }
+        if (count > 1) {
+          ctrl.appendField(
+            criarPillBotao('−', 26, 'remove', (blk: Blockly.Block) => {
+              aplicarMutacao(blk, () => {
+                const b = blk as CountBlock;
+                b.itemCount_ = Math.max(1, (b.itemCount_ ?? 3) - 1);
+              });
+            })
+          );
+        }
 
-      const qc = this.getInput('QTD')?.connection;
-      if (qc && qtdConn) qc.connect(qtdConn);
-      for (let i = 0; i < count; i++) {
-        const ac = this.getInput(`ARG${i}`)?.connection;
-        if (ac && conns[i]) ac.connect(conns[i]!);
-      }
+        const qc = this.getInput('QTD')?.connection;
+        if (qc && qtdConn) qc.connect(qtdConn);
+        for (let i = 0; i < count; i++) {
+          const ac = this.getInput(`ARG${i}`)?.connection;
+          if (ac && conns[i]) ac.connect(conns[i]!);
+        }
+      });
     }
   };
 }

@@ -3,6 +3,7 @@ import {
   ChangeDetectionStrategy,
   Component,
   ElementRef,
+  HostListener,
   OnDestroy,
   ViewChild,
   computed,
@@ -43,6 +44,8 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
 
   readonly comentarioCabecalho = signal<string>('');
   readonly syncWarning = signal<string>('');
+  readonly canUndo = signal<boolean>(false);
+  readonly canRedo = signal<boolean>(false);
 
   readonly variaveisAoVivo = computed<{ label: string; valor: string }[]>(() => {
     const t = this.trilha();
@@ -98,7 +101,11 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     this.resizeObserver.observe(container);
 
     this.workspace.addChangeListener((event: Blockly.Events.Abstract) => {
-      if (this.isLoadingFromDsl || event.isUiEvent || !this.workspace || this.workspace.isDragging()) {
+      if (this.isLoadingFromDsl || !this.workspace) {
+        return;
+      }
+      this.atualizarEstadoUndoRedo();
+      if (event.isUiEvent || this.workspace.isDragging()) {
         return;
       }
       if (
@@ -135,6 +142,62 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     this.workspace?.zoomToFit();
   }
 
+  desfazer(): void {
+    if (!this.workspace || this.workspace.isDragging()) return;
+    if (this.workspace.getUndoStack().length === 0) return;
+    this.workspace.hideChaff();
+    this.workspace.undo(false);
+    this.atualizarEstadoUndoRedo();
+    this.emitirDoWorkspace();
+  }
+
+  refazer(): void {
+    if (!this.workspace || this.workspace.isDragging()) return;
+    if (this.workspace.getRedoStack().length === 0) return;
+    this.workspace.hideChaff();
+    this.workspace.undo(true);
+    this.atualizarEstadoUndoRedo();
+    this.emitirDoWorkspace();
+  }
+
+  @HostListener('window:keydown', ['$event'])
+  aoPressionarTecla(event: KeyboardEvent): void {
+    if (event.defaultPrevented || !this.workspace || this.workspace.isDragging()) {
+      return;
+    }
+    const alvo = event.target as HTMLElement | null;
+    if (
+      alvo &&
+      (alvo.tagName === 'INPUT' ||
+        alvo.tagName === 'TEXTAREA' ||
+        alvo.tagName === 'SELECT' ||
+        alvo.isContentEditable)
+    ) {
+      return;
+    }
+    if (!(event.ctrlKey || event.metaKey) || event.altKey) {
+      return;
+    }
+    const key = event.key.toLowerCase();
+    if (key === 'z' && !event.shiftKey) {
+      event.preventDefault();
+      this.desfazer();
+    } else if (key === 'y' || (key === 'z' && event.shiftKey)) {
+      event.preventDefault();
+      this.refazer();
+    }
+  }
+
+  private atualizarEstadoUndoRedo(): void {
+    if (!this.workspace) {
+      this.canUndo.set(false);
+      this.canRedo.set(false);
+      return;
+    }
+    this.canUndo.set(this.workspace.getUndoStack().length > 0);
+    this.canRedo.set(this.workspace.getRedoStack().length > 0);
+  }
+
   private emitirDoWorkspace(): void {
     if (!this.workspace) return;
     const dsl = gerarDslDoWorkspace(this.workspace, this.comentarioCabecalho());
@@ -168,6 +231,7 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
           ]
         }
       });
+      this.lastEmittedDsl = expr;
       this.syncWarning.set('');
       return;
     }
@@ -178,6 +242,7 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     if (res.valida && res.ast) {
       this.comentarioCabecalho.set(extrairComentarioCabecalho(expr));
       this.carregarEstadoSeguro(astParaEstadoBlockly(res.ast));
+      this.lastEmittedDsl = expr;
       this.syncWarning.set('');
     } else {
       this.syncWarning.set(
@@ -188,12 +253,17 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
 
   private carregarEstadoSeguro(state: Record<string, unknown>): void {
     if (!this.workspace) return;
+    const wasEnabled = Blockly.Events.isEnabled();
     try {
       this.isLoadingFromDsl = true;
+      if (wasEnabled) Blockly.Events.disable();
       this.workspace.clear();
       Blockly.serialization.workspaces.load(state, this.workspace);
+      this.workspace.clearUndo();
     } finally {
+      if (wasEnabled) Blockly.Events.enable();
       this.isLoadingFromDsl = false;
+      this.atualizarEstadoUndoRedo();
     }
   }
 

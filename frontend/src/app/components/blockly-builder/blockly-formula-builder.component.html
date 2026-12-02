@@ -25,6 +25,12 @@
     }
 
     <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
+      <button type="button" class="btn-secondary btn-sm" [disabled]="!canUndo()" (click)="desfazer()" title="Desfazer (Ctrl+Z)">
+        ↶ Desfazer
+      </button>
+      <button type="button" class="btn-secondary btn-sm" [disabled]="!canRedo()" (click)="refazer()" title="Refazer (Ctrl+Y)">
+        ↷ Refazer
+      </button>
       <button type="button" class="btn-secondary btn-sm" (click)="organizarBlocos()" title="Alinhar blocos no canvas">
         Organizar
       </button>
