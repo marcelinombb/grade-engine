@@ -695,6 +695,8 @@ Até então, toda fórmula do Grade Engine produzia exclusivamente `BigDecimal`.
 3. **Dois Caminhos de Avaliação com Único Motor Aritmético:**
    * `AvaliadorDecimal` permanece o único avaliador aritmético em `BigDecimal`. O caminho categórico (`AvaliadorFormula` → `ValorFormula`) reutiliza `AvaliadorDecimal` para `DEFINIR` e um helper compartilhado (`AvaliadorCondicao`) para condições, avaliando apenas o ramo selecionado e sem aplicar arredondamento sobre texto.
    * Persistência em `FormulaTestCase` e `FormulaExecution` utiliza colunas anuláveis (`expectedText` e `resultText`) com invariante XOR ao lado das colunas numéricas, mantendo API REST aditiva e paridade estrita no `validador.js`.
+4. **Bloco Inicial Dedicado no Formula Studio (`ge_formula_root_categorica`):**
+   * No editor Blockly, em vez de selecionar o tipo de saída em um `<select>`, o usuário escolhe o bloco inicial (*hat block*) da regra: `Σ Fórmula de Cálculo` (`ge_formula_root`, retorno estritamente numérico) ou `⚑ Fórmula de Situação` (`ge_formula_root_categorica`, retorno sempre categórico/textual com bloco `ge_status` e catálogo opcional).
 
 #### Alternativas Descartadas
 * **Texto como valor de primeira classe** (`DEFINIR X = "A"`, comparação texto-a-texto, variáveis textuais): descartada na v1 por exigir `ContextoDeCalculo` polimórfico, sistema de tipos completo e inviabilizar verificação estática simples de `allowedOutputs`.

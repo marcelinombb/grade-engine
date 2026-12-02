@@ -78,16 +78,6 @@
           <button type="button" class="mode-btn" [class.active]="editorMode() === 'codigo'" (click)="editorMode.set('codigo')">Código</button>
         </div>
 
-        <select
-          class="btn-secondary btn-sm"
-          style="padding: 4px 8px; font-size: 12px;"
-          [ngModel]="outputType()"
-          (ngModelChange)="aoMudarOutputType($event)"
-          title="Tipo de saída da fórmula">
-          <option value="NUMERIC">Saída: Numérica</option>
-          <option value="CATEGORICAL">Saída: Categórica (Status)</option>
-        </select>
-
         <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
           @if (editorMode() === 'visual') {
             <button type="button" class="btn-secondary btn-sm" [disabled]="!blocklyCanUndo()" (click)="executarComandoBlockly('undo')" title="Desfazer (Ctrl+Z)">
@@ -118,6 +108,7 @@
               [allowedOutputs]="allowedOutputs()"
               [command]="blocklyCommand()"
               (undoRedoState)="aoMudarUndoRedoBlockly($event)"
+              (outputTypeChange)="aoMudarOutputType($event)"
               (expressionChange)="aoMudarExpressao($event)">
             </app-blockly-formula-builder>
           } @placeholder {
@@ -161,11 +152,11 @@
             <span style="color: var(--error); font-size: 11.5px; font-weight: 600;">✕ {{ outputContractError() }}</span>
             @if (outputType() === 'NUMERIC' && validationResult().tipoSaida === 'TEXT') {
               <button type="button" class="chip" style="padding: 2px 8px; font-size: 11px;" (click)="aoMudarOutputType('CATEGORICAL')">
-                Mudar para CATEGORICAL
+                Usar ⚑ Fórmula de Situação
               </button>
             } @else if (outputType() === 'CATEGORICAL' && validationResult().tipoSaida === 'NUMERIC') {
               <button type="button" class="chip" style="padding: 2px 8px; font-size: 11px;" (click)="aoMudarOutputType('NUMERIC')">
-                Mudar para NUMERIC
+                Usar Σ Fórmula de Cálculo
               </button>
             }
           </div>
@@ -266,13 +257,12 @@
               }
 
               <div style="border-top: 1px solid var(--border); padding-top: 12px;">
-                <div style="font-size: 12px; font-weight: 700; margin-bottom: 8px;">Contrato de Saída</div>
-                <div class="form-group" style="margin-bottom: 8px;">
-                  <label style="font-size: 11px;">Tipo de Saída</label>
-                  <select style="padding: 6px 8px; font-size: 12px;" [ngModel]="outputType()" (ngModelChange)="aoMudarOutputType($event)">
-                    <option value="NUMERIC">Numérica (Nota Decimal)</option>
-                    <option value="CATEGORICAL">Categórica (Situação / Conceito)</option>
-                  </select>
+                <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+                  <span style="font-size: 12px; font-weight: 700;">Contrato de Saída</span>
+                  <span class="badge-tag">{{ isCategorical() ? '⚑ Categórica (Situação)' : 'Σ Numérica' }}</span>
+                </div>
+                <div style="font-size: 11px; color: var(--text-dim); margin-bottom: 8px;">
+                  Definido pelo bloco inicial no workspace (<code>Σ Fórmula de Cálculo</code> ou <code>⚑ Fórmula de Situação</code>).
                 </div>
                 @if (isCategorical()) {
                   <div class="form-group">

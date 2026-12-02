@@ -7,7 +7,13 @@ import { OfflineStoreService } from './services/offline-store.service';
 import { GovernanceService } from './services/governance.service';
 import { astParaEstadoBlockly, astParaEstadoBlocklyComAvisos, extrairComentarioCabecalho } from './blockly/ast-to-blockly';
 import { gerarDslDoWorkspace } from './blockly/dsl-code-generator';
-import { configurarTipoSaidaWorkspace, definirConfigWorkspace, registrarBlocosGradeEngine } from './blockly/grade-engine-blocks';
+import {
+  atualizarChecksRetornarPorRaiz,
+  configurarTipoSaidaWorkspace,
+  definirConfigWorkspace,
+  detectarTipoSaidaDoWorkspace,
+  registrarBlocosGradeEngine
+} from './blockly/grade-engine-blocks';
 import { AstNode } from './models/visual-formula.model';
 import * as Blockly from 'blockly';
 
@@ -160,21 +166,33 @@ describe('Blockly AST Mapper', () => {
     ws.dispose();
   });
 
-  it('deve permitir encaixe de ge_status em novo ge_retornar apenas em workspace CATEGORICAL', () => {
+  it('deve usar bloco inicial ge_formula_root_categorica para retorno exclusivamente categórico e ge_formula_root para numérico', () => {
     registrarBlocosGradeEngine();
     const ws = new Blockly.Workspace();
 
-    definirConfigWorkspace(ws, 'CATEGORICAL', ['APROVADO', 'EXAME']);
+    const rootCat = ws.newBlock('ge_formula_root_categorica');
     const retCat = ws.newBlock('ge_retornar');
-    const stCat = ws.newBlock('ge_status');
-    expect(stCat.getField('VALUE') instanceof Blockly.FieldDropdown).toBeTrue();
-    expect(stCat.outputConnection?.connect(retCat.getInput('VALUE')!.connection!)).toBeTrue();
+    rootCat.nextConnection!.connect(retCat.previousConnection!);
+    atualizarChecksRetornarPorRaiz(ws);
 
-    definirConfigWorkspace(ws, 'NUMERIC', []);
+    const stCat = ws.newBlock('ge_status');
+    const numCat = ws.newBlock('ge_numero');
+    expect(detectarTipoSaidaDoWorkspace(ws)).toBe('CATEGORICAL');
+    expect(ws.connectionChecker.canConnect(stCat.outputConnection!, retCat.getInput('VALUE')!.connection!, false)).toBeTrue();
+    expect(ws.connectionChecker.canConnect(numCat.outputConnection!, retCat.getInput('VALUE')!.connection!, false)).toBeFalse();
+
+    ws.clear();
+    const rootNum = ws.newBlock('ge_formula_root');
     const retNum = ws.newBlock('ge_retornar');
+    rootNum.nextConnection!.connect(retNum.previousConnection!);
+    atualizarChecksRetornarPorRaiz(ws);
+
     const stNum = ws.newBlock('ge_status');
-    const checker = ws.connectionChecker;
-    expect(checker.canConnect(stNum.outputConnection!, retNum.getInput('VALUE')!.connection!, false)).toBeFalse();
+    const numNum = ws.newBlock('ge_numero');
+    expect(detectarTipoSaidaDoWorkspace(ws)).toBe('NUMERIC');
+    expect(ws.connectionChecker.canConnect(numNum.outputConnection!, retNum.getInput('VALUE')!.connection!, false)).toBeTrue();
+    expect(ws.connectionChecker.canConnect(stNum.outputConnection!, retNum.getInput('VALUE')!.connection!, false)).toBeFalse();
+
     ws.dispose();
   });
 });

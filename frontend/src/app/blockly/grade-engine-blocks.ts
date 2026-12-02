@@ -136,7 +136,14 @@ export function registrarBlocosGradeEngine(): void {
       message0: 'Σ  Fórmula de Cálculo',
       nextStatement: 'Stmt',
       colour: '#8f6720',
-      tooltip: 'Início da regra de cálculo de nota'
+      tooltip: 'Início da regra de cálculo de nota (retorno numérico)'
+    },
+    {
+      type: 'ge_formula_root_categorica',
+      message0: '⚑  Fórmula de Situação',
+      nextStatement: 'Stmt',
+      colour: '#7c3aed',
+      tooltip: 'Início da regra de situação/conceito (retorno sempre categórico/textual)'
     },
     {
       type: 'ge_definir',
@@ -306,7 +313,7 @@ export function registrarBlocosGradeEngine(): void {
       this.setInputsInline(true);
       this.setTooltip('Devolve o resultado final deste bloco');
       this.appendValueInput('VALUE')
-        .setCheck(this.outputType_ === 'CATEGORICAL' ? ['Number', 'String'] : 'Number')
+        .setCheck(this.outputType_ === 'CATEGORICAL' ? 'String' : 'Number')
         .appendField('RETORNAR');
     },
     saveExtraState(this: Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }) {
@@ -314,7 +321,7 @@ export function registrarBlocosGradeEngine(): void {
     },
     loadExtraState(this: Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }, state: { outputType?: 'NUMERIC' | 'CATEGORICAL' }) {
       this.outputType_ = state?.outputType === 'CATEGORICAL' ? 'CATEGORICAL' : 'NUMERIC';
-      this.getInput('VALUE')?.setCheck(this.outputType_ === 'CATEGORICAL' ? ['Number', 'String'] : 'Number');
+      this.getInput('VALUE')?.setCheck(this.outputType_ === 'CATEGORICAL' ? 'String' : 'Number');
     }
   };
 
@@ -695,6 +702,43 @@ export function configurarBlocoStatus(block: Blockly.Block, allowedOutputs: stri
   }
 }
 
+export function detectarTipoSaidaDoWorkspace(workspace: Blockly.Workspace): 'NUMERIC' | 'CATEGORICAL' {
+  const tops = workspace.getTopBlocks(true);
+  const temCatComFilhos = tops.some(b => b.type === 'ge_formula_root_categorica' && b.getNextBlock() !== null);
+  if (temCatComFilhos) return 'CATEGORICAL';
+  const temNumComFilhos = tops.some(b => b.type === 'ge_formula_root' && b.getNextBlock() !== null);
+  if (temNumComFilhos) return 'NUMERIC';
+  if (tops.some(b => b.type === 'ge_formula_root_categorica')) return 'CATEGORICAL';
+  return 'NUMERIC';
+}
+
+export function atualizarChecksRetornarPorRaiz(
+  workspace: Blockly.Workspace,
+  preservarConectados = false
+): void {
+  const fallbackTipo = obterConfigWorkspace(workspace).outputType;
+  semEventos(() => {
+    for (const blk of workspace.getBlocksByType('ge_retornar', false)) {
+      const raiz = blk.getRootBlock();
+      const tipo: 'NUMERIC' | 'CATEGORICAL' =
+        raiz.type === 'ge_formula_root_categorica'
+          ? 'CATEGORICAL'
+          : raiz.type === 'ge_formula_root'
+            ? 'NUMERIC'
+            : fallbackTipo;
+      const target = blk.getInputTargetBlock('VALUE');
+      if (preservarConectados && tipo === 'NUMERIC' && target?.type === 'ge_status') {
+        continue;
+      }
+      if (preservarConectados && tipo === 'CATEGORICAL' && target && target.type !== 'ge_status') {
+        continue;
+      }
+      (blk as Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }).outputType_ = tipo;
+      blk.getInput('VALUE')?.setCheck(tipo === 'CATEGORICAL' ? 'String' : 'Number');
+    }
+  });
+}
+
 export function configurarTipoSaidaWorkspace(
   workspace: Blockly.Workspace,
   outputType: 'NUMERIC' | 'CATEGORICAL',
@@ -702,16 +746,8 @@ export function configurarTipoSaidaWorkspace(
   preservarConectados = false
 ): void {
   definirConfigWorkspace(workspace, outputType, allowedOutputs);
-  const checkTipo: string | string[] = outputType === 'CATEGORICAL' ? ['Number', 'String'] : 'Number';
+  atualizarChecksRetornarPorRaiz(workspace, preservarConectados);
   semEventos(() => {
-    for (const blk of workspace.getBlocksByType('ge_retornar', false)) {
-      const target = blk.getInputTargetBlock('VALUE');
-      if (preservarConectados && outputType === 'NUMERIC' && target?.type === 'ge_status') {
-        continue;
-      }
-      (blk as Blockly.Block & { outputType_?: 'NUMERIC' | 'CATEGORICAL' }).outputType_ = outputType;
-      blk.getInput('VALUE')?.setCheck(checkTipo);
-    }
     for (const blk of workspace.getBlocksByType('ge_status', false)) {
       configurarBlocoStatus(blk, allowedOutputs);
     }
@@ -742,6 +778,15 @@ export function criarToolboxConfig(
   return {
     kind: 'categoryToolbox',
     contents: [
+      {
+        kind: 'category',
+        name: 'Início',
+        colour: '#8f6720',
+        contents: [
+          { kind: 'block', type: 'ge_formula_root' },
+          { kind: 'block', type: 'ge_formula_root_categorica' }
+        ]
+      },
       ...categoriaStatus,
       {
         kind: 'category',
@@ -944,8 +989,7 @@ export function criarToolboxConfig(
             type: 'ge_retornar',
             ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
             inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(statusInicial) : shadowNum(0) }
-          },
-          { kind: 'block', type: 'ge_formula_root' }
+          }
         ]
       }
     ]

@@ -177,7 +177,10 @@ export function gerarDslDoWorkspace(workspace: Blockly.Workspace, comentarioCabe
   const topBlocks = workspace.getTopBlocks(true);
   if (topBlocks.length === 0) return '';
 
-  const root = topBlocks.find(b => b.type === 'ge_formula_root');
+  const isRoot = (b: Blockly.Block) => b.type === 'ge_formula_root' || b.type === 'ge_formula_root_categorica';
+  const root =
+    topBlocks.find(b => isRoot(b) && b.getNextBlock() !== null) ||
+    topBlocks.find(isRoot);
   const firstStmt = root ? root.getNextBlock() : topBlocks[0];
   if (!firstStmt) return '';
 

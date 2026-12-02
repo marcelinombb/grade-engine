@@ -14,10 +14,12 @@ import {
 import { CommonModule } from '@angular/common';
 import * as Blockly from 'blockly';
 import {
+  atualizarChecksRetornarPorRaiz,
   configurarTipoSaidaWorkspace,
   criarTemaGradeEngine,
   criarToolboxConfig,
   definirConfigWorkspace,
+  detectarTipoSaidaDoWorkspace,
   registrarBlocosGradeEngine
 } from '../../blockly/grade-engine-blocks';
 import { gerarDslDoWorkspace } from '../../blockly/dsl-code-generator';
@@ -40,6 +42,7 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
   readonly allowedOutputs = input<string[]>([]);
   readonly command = input<{ type: 'undo' | 'redo' | 'organize'; seq: number } | null>(null);
   readonly expressionChange = output<string>();
+  readonly outputTypeChange = output<'NUMERIC' | 'CATEGORICAL'>();
   readonly undoRedoState = output<{ canUndo: boolean; canRedo: boolean }>();
 
   readonly syncWarning = signal<string>('');
@@ -67,7 +70,11 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
       if (!this.workspace) return;
       definirConfigWorkspace(this.workspace, ot, cat);
       this.workspace.updateToolbox(criarToolboxConfig(ot, cat));
-      configurarTipoSaidaWorkspace(this.workspace, ot, cat, false);
+      if (!this.isLoadingFromDsl && detectarTipoSaidaDoWorkspace(this.workspace) !== ot) {
+        this.carregarDslNoWorkspace(this.expression() || '', ot);
+      } else {
+        configurarTipoSaidaWorkspace(this.workspace, ot, cat, true);
+      }
     });
 
     effect(() => {
@@ -130,6 +137,20 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
         event.type === Blockly.Events.TOOLBOX_ITEM_SELECT
       ) {
         return;
+      }
+      if (
+        event.type === Blockly.Events.BLOCK_CREATE ||
+        event.type === Blockly.Events.BLOCK_DELETE ||
+        event.type === Blockly.Events.BLOCK_MOVE
+      ) {
+        atualizarChecksRetornarPorRaiz(this.workspace, true);
+        const novoTipo = detectarTipoSaidaDoWorkspace(this.workspace);
+        if (novoTipo !== this.outputType()) {
+          definirConfigWorkspace(this.workspace, novoTipo, this.allowedOutputs());
+          this.workspace.updateToolbox(criarToolboxConfig(novoTipo, this.allowedOutputs()));
+          configurarTipoSaidaWorkspace(this.workspace, novoTipo, this.allowedOutputs(), true);
+          this.outputTypeChange.emit(novoTipo);
+        }
       }
       this.emitirDoWorkspace();
     });
@@ -218,24 +239,34 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     this.expressionChange.emit(dsl);
   }
 
-  private carregarDslNoWorkspace(expr: string): void {
+  private carregarDslNoWorkspace(expr: string, tipoForcado?: 'NUMERIC' | 'CATEGORICAL'): void {
     if (!this.workspace) return;
+    const tipoAlvo = tipoForcado ?? this.outputType();
     const trimmed = expr.trim();
     if (!trimmed) {
       this.comentarioCabecalho = '';
       const primeira = this.schemaVariables()[0] || 'N1';
+      const statusInicial = this.allowedOutputs()[0] || 'APROVADO';
       this.carregarEstadoSeguro({
         blocks: {
           languageVersion: 0,
           blocks: [
             {
-              type: 'ge_formula_root',
+              type: tipoAlvo === 'CATEGORICAL' ? 'ge_formula_root_categorica' : 'ge_formula_root',
               x: 24,
               y: 24,
               next: {
                 block: {
                   type: 'ge_retornar',
-                  inputs: { VALUE: { block: { type: 'ge_variavel', fields: { NAME: primeira } } } }
+                  extraState: { outputType: tipoAlvo },
+                  inputs: {
+                    VALUE: {
+                      block:
+                        tipoAlvo === 'CATEGORICAL'
+                          ? { type: 'ge_status', fields: { VALUE: statusInicial } }
+                          : { type: 'ge_variavel', fields: { NAME: primeira } }
+                    }
+                  }
                 }
               }
             }
@@ -252,7 +283,8 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     const res = validador(expr);
     if (res.valida && res.ast) {
       this.comentarioCabecalho = extrairComentarioCabecalho(expr);
-      const { state, warnings } = astParaEstadoBlocklyComAvisos(res.ast, this.allowedOutputs());
+      const tipoParaBloco = tipoForcado ?? (res.tipoSaida === 'TEXT' ? 'CATEGORICAL' : this.outputType());
+      const { state, warnings } = astParaEstadoBlocklyComAvisos(res.ast, this.allowedOutputs(), tipoParaBloco);
       this.carregarEstadoSeguro(state);
       this.lastEmittedDsl = expr;
       this.syncWarning.set(warnings.join(' '));

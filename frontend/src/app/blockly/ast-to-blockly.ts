@@ -267,7 +267,7 @@ function converterExpr(node: AstNode): BlockJson {
   }
 }
 
-function converterCadeiaStatements(node: AstNode): BlockJson {
+function converterCadeiaStatements(node: AstNode, ehCategorica: boolean): BlockJson {
   const defs: { nome: string; valor: AstNode }[] = [];
   let alvo = node;
   if (node.tipo === 'Bloco') {
@@ -287,9 +287,9 @@ function converterCadeiaStatements(node: AstNode): BlockJson {
     const inputs: Record<string, { block: BlockJson }> = {};
     casos.forEach((caso, i) => {
       inputs[`COND${i}`] = { block: converterExpr(caso.cond) };
-      inputs[`DO${i}`] = { block: converterCadeiaStatements(caso.entao) };
+      inputs[`DO${i}`] = { block: converterCadeiaStatements(caso.entao, ehCategorica) };
     });
-    inputs['ELSE'] = { block: converterCadeiaStatements(cursor) };
+    inputs['ELSE'] = { block: converterCadeiaStatements(cursor, ehCategorica) };
 
     terminal = {
       type: 'ge_se_senao',
@@ -299,7 +299,7 @@ function converterCadeiaStatements(node: AstNode): BlockJson {
   } else {
     terminal = {
       type: 'ge_retornar',
-      ...(alvo.tipo === 'Texto' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+      extraState: { outputType: ehCategorica ? 'CATEGORICAL' : 'NUMERIC' },
       inputs: {
         VALUE: { block: converterExpr(alvo) }
       }
@@ -359,29 +359,47 @@ function coletarAvisosTexto(node: AstNode, allowedOutputs: string[], warnings: s
   }
 }
 
+function astEhCategorica(node: AstNode): boolean {
+  switch (node.tipo) {
+    case 'Texto':
+      return true;
+    case 'Bloco':
+      return astEhCategorica(node.resultado);
+    case 'Funcao':
+      return ehChamadaSe(node) && (astEhCategorica(node.args[1]) || astEhCategorica(node.args[2]));
+    default:
+      return false;
+  }
+}
+
 export function astParaEstadoBlocklyComAvisos(
   ast: AstNode,
-  allowedOutputs: string[] = []
+  allowedOutputs: string[] = [],
+  outputType?: 'NUMERIC' | 'CATEGORICAL'
 ): { state: Record<string, unknown>; warnings: string[] } {
   const warnings: string[] = [];
   coletarAvisosTexto(ast, allowedOutputs, warnings);
   return {
-    state: astParaEstadoBlockly(ast),
+    state: astParaEstadoBlockly(ast, outputType),
     warnings
   };
 }
 
-export function astParaEstadoBlockly(ast: AstNode): Record<string, unknown> {
+export function astParaEstadoBlockly(
+  ast: AstNode,
+  outputType?: 'NUMERIC' | 'CATEGORICAL'
+): Record<string, unknown> {
+  const ehCategorica = outputType ? outputType === 'CATEGORICAL' : astEhCategorica(ast);
   return {
     blocks: {
       languageVersion: 0,
       blocks: [
         {
-          type: 'ge_formula_root',
+          type: ehCategorica ? 'ge_formula_root_categorica' : 'ge_formula_root',
           x: 24,
           y: 24,
           next: {
-            block: converterCadeiaStatements(ast)
+            block: converterCadeiaStatements(ast, ehCategorica)
           }
         }
       ]
