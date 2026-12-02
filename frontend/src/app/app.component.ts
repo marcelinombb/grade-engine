@@ -16,6 +16,8 @@ import { ToastService, ToastTipo } from './services/toast.service';
 import { OfflineStoreService } from './services/offline-store.service';
 import { GovernanceService, ShadowRunSummary } from './services/governance.service';
 import { GuiaFormulasComponent } from './components/guia-formulas/guia-formulas.component';
+import { FormulaVisualBuilderComponent } from './components/visual-builder/formula-visual-builder.component';
+import { AstNode, TrilhaExecucaoVisual } from './models/visual-formula.model';
 
 declare global {
   interface Window {
@@ -24,6 +26,7 @@ declare global {
       descricao?: string;
       erro?: string;
       variaveis?: string[];
+      ast?: AstNode;
     };
     avaliarFormula?: (
       formula: string,
@@ -33,6 +36,7 @@ declare global {
       ok: boolean;
       resultado?: number;
       passos?: PassoDeCalculo[];
+      trilha?: TrilhaExecucaoVisual;
       erro?: string;
     };
     calcularNotaNecessaria?: (
@@ -50,7 +54,7 @@ declare global {
 @Component({
   selector: 'app-root',
   standalone: true,
-  imports: [CommonModule, FormsModule, GuiaFormulasComponent],
+  imports: [CommonModule, FormsModule, GuiaFormulasComponent, FormulaVisualBuilderComponent],
   templateUrl: './app.component.html'
 })
 export class AppComponent implements OnInit {
@@ -104,8 +108,9 @@ export class AppComponent implements OnInit {
   readonly shadowPassingGrade = signal<number>(6.0);
   readonly shadowReport = signal<ShadowRunSummary | null>(null);
 
-  // Navegação
+  // Navegação e Modo do Editor
   readonly activeTab = signal<'studio' | 'testes' | 'simulador' | 'historico' | 'guia'>('studio');
+  readonly editorMode = signal<'visual' | 'codigo' | 'dividido'>('visual');
 
   // Modais (Signals)
   readonly modalNovaFormula = signal<boolean>(false);
@@ -165,6 +170,18 @@ export class AppComponent implements OnInit {
   readonly syntaxValid = computed(() => this.validationResult().valida);
   readonly syntaxDesc = computed(() => this.validationResult().descricao || '');
   readonly syntaxError = computed(() => this.validationResult().erro || '');
+
+  readonly liveTrace = computed<TrilhaExecucaoVisual | null>(() => {
+    const expr = (this.expression() || '').trim();
+    if (!expr || !this.syntaxValid()) return null;
+    const avaliador = window.avaliarFormula;
+    if (typeof avaliador !== 'function') return null;
+    const res = avaliador(expr, this.simInputs(), {
+      precision: Number(this.roundPrecision()),
+      mode: this.roundMode()
+    });
+    return res.ok && res.trilha ? res.trilha : null;
+  });
 
   readonly unmappedVariables = computed<string[]>(() => {
     const res = this.validationResult();
@@ -786,6 +803,10 @@ export class AppComponent implements OnInit {
 
   // Clique-para-inserir variável do Schema no Editor
   inserirVariavelNoEditor(nome: string): void {
+    if (this.editorMode() === 'visual') {
+      this.mostrarToast(`Variável '${nome}' disponível nos seletores do Construtor Visual.`, 'info');
+      return;
+    }
     this.inserirFuncao(nome);
     this.mostrarToast(`Variável '${nome}' inserida no editor.`, 'info');
   }

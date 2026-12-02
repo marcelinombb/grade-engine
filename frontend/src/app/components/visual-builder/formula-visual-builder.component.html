@@ -1,0 +1,27 @@
+<div class="vb-root">
+  @if (syncWarning()) {
+    <div class="vb-sync-warning">
+      {{ syncWarning() }}
+    </div>
+  }
+
+  <!-- Nota / Portaria (Comentários // no topo) -->
+  <div class="vb-note-bar">
+    <span class="vb-note-label">// Nota / Portaria</span>
+    <input
+      type="text"
+      class="vb-input vb-note-input"
+      [ngModel]="doc().comentarioCabecalho"
+      (ngModelChange)="atualizarComentario($event)"
+      placeholder="Opcional: ex. Resolução Consuni 14/2026 - Fechamento semestral">
+  </div>
+
+  <!-- Bloco Principal Portugol Visual -->
+  <app-visual-block-editor
+    [bloco]="doc().blocoRaiz"
+    [variaveisBase]="schemaVariables()"
+    [trilha]="trilha()"
+    [profundidade]="0"
+    (blocoChange)="atualizarBlocoRaiz($event)">
+  </app-visual-block-editor>
+</div>

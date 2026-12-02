@@ -1,0 +1,132 @@
+<div class="vb-block" [class.vb-block-nested]="profundidade() > 0">
+
+  <!-- Etapas DEFINIR -->
+  @if (bloco().definicoes.length > 0) {
+    <div cdkDropList (cdkDropListDropped)="reordenarDefinicoes($event)" class="vb-list">
+      @for (def of bloco().definicoes; track def.id; let i = $index) {
+        <div cdkDrag class="vb-def-row">
+          <span cdkDragHandle class="vb-drag-handle" title="Arrastar etapa">&#8942;&#8942;</span>
+          <span class="vb-kw vb-kw-def">DEFINIR</span>
+          <input
+            type="text"
+            class="vb-input vb-def-name"
+            spellcheck="false"
+            [ngModel]="def.nome"
+            (ngModelChange)="atualizarNomeDefinicao(i, $event)"
+            placeholder="nome_variavel">
+          <span class="vb-eq">=</span>
+          <div style="flex: 1; min-width: 180px;">
+            <app-visual-expr-editor
+              [expr]="def.valor"
+              [variaveis]="variaveisParaDefinicao(i)"
+              (exprChange)="atualizarValorDefinicao(i, $event)">
+            </app-visual-expr-editor>
+          </div>
+          @if (valorAoVivo(def.astPath); as val) {
+            <span class="vb-live-badge" title="Valor calculado na simulação atual">= {{ val }}</span>
+          }
+          <button type="button" class="vb-icon-btn" (click)="removerDefinicao(i)" title="Remover etapa">&times;</button>
+        </div>
+      }
+    </div>
+  }
+
+  <div class="vb-block-toolbar">
+    <button type="button" class="vb-add-btn" (click)="adicionarDefinicao()">+ Etapa (DEFINIR)</button>
+  </div>
+
+  <!-- Saída: Retorno direto ou Decisão SE / SENAO SE / SENAO -->
+  @if (bloco().saida; as saida) {
+    @if (saida.kind === 'retornar') {
+      <div class="vb-return-row">
+        <span class="vb-kw vb-kw-ret">RETORNAR</span>
+        <div style="flex: 1; min-width: 200px;">
+          <app-visual-expr-editor
+            [expr]="saida.expr"
+            [variaveis]="variaveisSaida()"
+            (exprChange)="atualizarRetorno($event)">
+          </app-visual-expr-editor>
+        </div>
+        <button type="button" class="vb-add-btn" (click)="converterParaDecisao()">
+          + Condição (SE / SENAO)
+        </button>
+      </div>
+    } @else {
+      <div cdkDropList (cdkDropListDropped)="reordenarCasosSe($event)" class="vb-list">
+        @for (caso of saida.casos; track caso.id; let idx = $index) {
+          @let st = statusCasoAoVivo(caso);
+          <div
+            cdkDrag
+            class="vb-branch"
+            [class.vb-branch-active]="st === 'ativo'"
+            [class.vb-branch-inactive]="st === 'inativo'">
+            <div class="vb-branch-header">
+              <div style="display: flex; align-items: center; gap: 8px;">
+                <span cdkDragHandle class="vb-drag-handle" title="Reordenar ramo">&#8942;&#8942;</span>
+                <span class="vb-kw vb-kw-se">{{ idx === 0 ? 'SE' : 'SENAO SE' }}</span>
+                @if (st === 'ativo') {
+                  <span class="vb-branch-status ok">&#10003; Executado</span>
+                } @else if (st === 'inativo') {
+                  <span class="vb-branch-status off">Não tomado</span>
+                }
+              </div>
+              <button type="button" class="vb-icon-btn" (click)="removerCasoSe(idx)" title="Remover ramo">&times;</button>
+            </div>
+
+            <div class="vb-branch-cond">
+              <app-visual-condition-editor
+                [condicao]="caso.condicao"
+                [variaveis]="variaveisSaida()"
+                (condicaoChange)="atualizarCondicaoCaso(idx, $event)">
+              </app-visual-condition-editor>
+            </div>
+
+            <div class="vb-branch-entao">
+              <span class="vb-entao-label">ENTAO</span>
+              <app-visual-block-editor
+                [bloco]="caso.entao"
+                [variaveisBase]="variaveisSaida()"
+                [trilha]="trilha()"
+                [profundidade]="profundidade() + 1"
+                (blocoChange)="atualizarBlocoCaso(idx, $event)">
+              </app-visual-block-editor>
+            </div>
+          </div>
+        }
+      </div>
+
+      <div class="vb-block-toolbar">
+        <button type="button" class="vb-add-btn" (click)="adicionarCasoSe()">+ Caso SENAO SE</button>
+        <button type="button" class="vb-add-btn vb-add-muted" (click)="simplificarParaRetorno()">
+          Simplificar para retorno direto
+        </button>
+      </div>
+
+      @let stSenao = statusSenaoAoVivo(saida.elsePath, saida.lastSePath);
+      <div
+        class="vb-branch vb-branch-else"
+        [class.vb-branch-active]="stSenao === 'ativo'"
+        [class.vb-branch-inactive]="stSenao === 'inativo'">
+        <div class="vb-branch-header">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <span class="vb-kw vb-kw-senao">SENAO</span>
+            @if (stSenao === 'ativo') {
+              <span class="vb-branch-status ok">&#10003; Executado</span>
+            } @else if (stSenao === 'inativo') {
+              <span class="vb-branch-status off">Não tomado</span>
+            }
+          </div>
+        </div>
+        <div class="vb-branch-entao">
+          <app-visual-block-editor
+            [bloco]="saida.senao"
+            [variaveisBase]="variaveisSaida()"
+            [trilha]="trilha()"
+            [profundidade]="profundidade() + 1"
+            (blocoChange)="atualizarBlocoSenao($event)">
+          </app-visual-block-editor>
+        </div>
+      </div>
+    }
+  }
+</div>

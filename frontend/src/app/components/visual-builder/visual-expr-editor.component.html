@@ -1,0 +1,224 @@
+<div class="vb-expr" [class.vb-expr-compact]="compacto()">
+  <div class="vb-expr-head">
+    <select
+      class="vb-kind-select"
+      [ngModel]="expr().kind"
+      (ngModelChange)="trocarTipo($event)"
+      title="Tipo de expressão">
+      <option value="variavel">Variável</option>
+      <option value="numero">Número</option>
+      <option value="funcao">Função</option>
+      <option value="operacao">Operação</option>
+      <option value="livre">Livre</option>
+    </select>
+
+    @switch (expr().kind) {
+      @case ('variavel') {
+        @if (expr(); as e) {
+          @if (e.kind === 'variavel') {
+            <select
+              class="vb-input vb-var-select"
+              [ngModel]="e.nome"
+              (ngModelChange)="atualizarVariavel($event)">
+              @for (v of opcoesVariavel(); track v) {
+                <option [value]="v">{{ v }}</option>
+              }
+            </select>
+          }
+        }
+      }
+      @case ('numero') {
+        @if (expr(); as e) {
+          @if (e.kind === 'numero') {
+            <div class="vb-num-group">
+              <input
+                type="number"
+                step="0.1"
+                class="vb-input vb-num-input"
+                [ngModel]="e.valor"
+                (ngModelChange)="atualizarNumero($event)">
+              <button
+                type="button"
+                class="vb-pct-btn"
+                [class.active]="e.porcentagem"
+                (click)="alternarPorcentagem()"
+                title="Alternar porcentagem (%)">%</button>
+            </div>
+          }
+        }
+      }
+      @case ('livre') {
+        @if (expr(); as e) {
+          @if (e.kind === 'livre') {
+            <input
+              type="text"
+              class="vb-input vb-free-input"
+              spellcheck="false"
+              [ngModel]="e.texto"
+              (ngModelChange)="atualizarLivre($event)"
+              placeholder="Expressão DSL...">
+          }
+        }
+      }
+      @case ('funcao') {
+        @if (expr(); as e) {
+          @if (e.kind === 'funcao') {
+            <select
+              class="vb-input vb-fn-select"
+              [ngModel]="e.nome"
+              (ngModelChange)="trocarFuncao($event)">
+              @for (fn of funcoesDisponiveis; track fn.nome) {
+                <option [value]="fn.nome">{{ fn.label }}</option>
+              }
+            </select>
+          }
+        }
+      }
+    }
+  </div>
+
+  <!-- Corpo expandido para Operação -->
+  @if (expr(); as e) {
+    @if (e.kind === 'operacao') {
+      <div class="vb-op-body">
+        <app-visual-expr-editor
+          [expr]="e.esquerda"
+          [variaveis]="variaveis()"
+          [compacto]="true"
+          (exprChange)="atualizarOperando('esquerda', $event)">
+        </app-visual-expr-editor>
+        <select
+          class="vb-op-select"
+          [ngModel]="e.operador"
+          (ngModelChange)="atualizarOperador($event)">
+          <option value="+">+</option>
+          <option value="-">-</option>
+          <option value="*">&times;</option>
+          <option value="/">/</option>
+        </select>
+        <app-visual-expr-editor
+          [expr]="e.direita"
+          [variaveis]="variaveis()"
+          [compacto]="true"
+          (exprChange)="atualizarOperando('direita', $event)">
+        </app-visual-expr-editor>
+      </div>
+    }
+
+    <!-- Corpo expandido para Funções -->
+    @if (e.kind === 'funcao') {
+      <div class="vb-fn-body">
+        @switch (e.nome) {
+          @case ('MEDIA_PONDERADA') {
+            <div cdkDropList (cdkDropListDropped)="reordenarPares($event)" class="vb-list">
+              @for (par of (e.pares || []); track par.id; let i = $index) {
+                <div cdkDrag class="vb-pair-row">
+                  <span cdkDragHandle class="vb-drag-handle" title="Arrastar par">&#8942;&#8942;</span>
+                  <span class="vb-slot-label">Nota</span>
+                  <app-visual-expr-editor
+                    [expr]="par.nota"
+                    [variaveis]="variaveis()"
+                    [compacto]="true"
+                    (exprChange)="atualizarPar(i, 'nota', $event)">
+                  </app-visual-expr-editor>
+                  <span class="vb-slot-label">Peso</span>
+                  <app-visual-expr-editor
+                    [expr]="par.peso"
+                    [variaveis]="variaveis()"
+                    [compacto]="true"
+                    (exprChange)="atualizarPar(i, 'peso', $event)">
+                  </app-visual-expr-editor>
+                  @if ((e.pares || []).length > 1) {
+                    <button type="button" class="vb-icon-btn" (click)="removerPar(i)" title="Remover par">&times;</button>
+                  }
+                </div>
+              }
+            </div>
+            <button type="button" class="vb-add-btn" (click)="adicionarPar()">+ Par (Nota, Peso)</button>
+          }
+
+          @case ('SE_VAZIO') {
+            <div class="vb-labeled-args">
+              <div class="vb-labeled-row">
+                <span class="vb-slot-label">Valor</span>
+                <app-visual-expr-editor [expr]="e.args[0]" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(0, $event)"></app-visual-expr-editor>
+              </div>
+              <div class="vb-labeled-row">
+                <span class="vb-slot-label">Se vazio usar</span>
+                <app-visual-expr-editor [expr]="e.args[1]" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(1, $event)"></app-visual-expr-editor>
+              </div>
+            </div>
+          }
+
+          @case ('LIMITAR') {
+            <div class="vb-labeled-args">
+              <div class="vb-labeled-row">
+                <span class="vb-slot-label">Valor</span>
+                <app-visual-expr-editor [expr]="e.args[0]" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(0, $event)"></app-visual-expr-editor>
+              </div>
+              <div class="vb-labeled-row">
+                <span class="vb-slot-label">Mínimo</span>
+                <app-visual-expr-editor [expr]="e.args[1]" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(1, $event)"></app-visual-expr-editor>
+              </div>
+              <div class="vb-labeled-row">
+                <span class="vb-slot-label">Máximo</span>
+                <app-visual-expr-editor [expr]="e.args[2]" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(2, $event)"></app-visual-expr-editor>
+              </div>
+            </div>
+          }
+
+          @case ('ARRED') {
+            <div class="vb-labeled-args">
+              <div class="vb-labeled-row">
+                <span class="vb-slot-label">Valor</span>
+                <app-visual-expr-editor [expr]="e.args[0]" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(0, $event)"></app-visual-expr-editor>
+              </div>
+              @if (e.args.length > 1) {
+                <div class="vb-labeled-row">
+                  <span class="vb-slot-label">Casas</span>
+                  <app-visual-expr-editor [expr]="e.args[1]" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(1, $event)"></app-visual-expr-editor>
+                </div>
+              }
+            </div>
+          }
+
+          @case ('MEDIA_MAIORES') {
+            <div class="vb-labeled-args">
+              <div class="vb-labeled-row">
+                <span class="vb-slot-label">Qtd. maiores</span>
+                <app-visual-expr-editor [expr]="e.args[0]" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(0, $event)"></app-visual-expr-editor>
+              </div>
+            </div>
+            <div cdkDropList (cdkDropListDropped)="reordenarArgs($event, 1)" class="vb-list">
+              @for (arg of e.args.slice(1); track $index; let i = $index) {
+                <div cdkDrag class="vb-arg-row">
+                  <span cdkDragHandle class="vb-drag-handle" title="Arrastar nota">&#8942;&#8942;</span>
+                  <app-visual-expr-editor [expr]="arg" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(i + 1, $event)"></app-visual-expr-editor>
+                  @if (e.args.length > 2) {
+                    <button type="button" class="vb-icon-btn" (click)="removerArg(i + 1, 2)">&times;</button>
+                  }
+                </div>
+              }
+            </div>
+            <button type="button" class="vb-add-btn" (click)="adicionarArg()">+ Nota</button>
+          }
+
+          @default {
+            <div cdkDropList (cdkDropListDropped)="reordenarArgs($event, 0)" class="vb-list">
+              @for (arg of e.args; track $index; let i = $index) {
+                <div cdkDrag class="vb-arg-row">
+                  <span cdkDragHandle class="vb-drag-handle" title="Arrastar termo">&#8942;&#8942;</span>
+                  <app-visual-expr-editor [expr]="arg" [variaveis]="variaveis()" [compacto]="true" (exprChange)="atualizarArg(i, $event)"></app-visual-expr-editor>
+                  @if (e.args.length > 1) {
+                    <button type="button" class="vb-icon-btn" (click)="removerArg(i, 1)">&times;</button>
+                  }
+                </div>
+              }
+            </div>
+            <button type="button" class="vb-add-btn" (click)="adicionarArg()">+ Termo</button>
+          }
+        }
+      </div>
+    }
+  }
+</div>

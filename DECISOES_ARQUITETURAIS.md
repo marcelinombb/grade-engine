@@ -595,3 +595,21 @@ Como as APIs ainda não possuem consumidores externos legados, manter o avaliado
 2. **Testes e Governança:**
    * `AvaliadorTest` migrado para validar `AvaliadorDecimal` diretamente, preservando todos os 17 cenários de teste.
    * Removida a diretriz de preservação de retrocompatibilidade de `AGENTS.md`.
+
+---
+
+### ADR 029: Construtor Visual de Fórmulas (Portugol Visual) com Round-trip via AST e `@angular/cdk/drag-drop`
+
+* **Data:** 02/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Embora a sintaxe Portugol tenha aproximado a DSL de coordenadores pedagógicos, usuários não técnicos ainda dependiam exclusivamente de um editor de texto puro. Era necessário oferecer uma experiência gráfica guiada sem quebrar a string DSL como fonte única da verdade para versionamento, auditoria e motor `BigDecimal` em Java.
+
+#### Decisão
+1. **Arquitetura Bidirecional sobre AST (`DSL ↔ AST ↔ Modelo Visual`):**
+   * O `validador.js` passa a expor a `ast` em `validarFormula(...)` (incluindo flag `porcentagem: true` em literais `%`) e uma `trilha` estruturada por caminho da árvore (`variaveis`, `condicoes`, `caminhosAtivos`) em `avaliarFormula(...)`.
+   * O serviço `FormulaVisualMapperService` traduz `AST ↔ VisualFormulaDoc` mantendo 100% de round-trip com todas as receitas acadêmicas, preservando comentários de cabeçalho (`//`) no campo *Nota / Portaria*, precedência aritmética e fallback seguro para *Expressão livre* quando necessário.
+2. **Editor Híbrido no Formula Studio (`Visual | Código DSL | Lado a Lado`):**
+   * Implementados os componentes standalone `FormulaVisualBuilderComponent`, `VisualBlockEditorComponent`, `VisualConditionEditorComponent` e `VisualExprEditorComponent` com Angular 20 Signals (`OnPush`) e `@angular/cdk/drag-drop` (alça dedicada `cdkDragHandle`) para reordenar etapas `DEFINIR`, ramos `SENAO SE`, cláusulas lógicas e argumentos/pares de funções.
+   * Cada bloco exibe ao vivo os valores intermediários calculados e destaca em verde o ramo executado na simulação atual.
