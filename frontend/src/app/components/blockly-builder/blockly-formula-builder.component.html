@@ -4,44 +4,5 @@
       {{ syncWarning() }}
     </div>
   }
-
-  <div class="blockly-toolbar">
-    <div class="vb-note-bar">
-      <span class="vb-note-label">// Nota</span>
-      <input
-        type="text"
-        class="vb-input vb-note-input"
-        [ngModel]="comentarioCabecalho()"
-        (ngModelChange)="atualizarComentario($event)"
-        placeholder="Resolução / Portaria (opcional)">
-    </div>
-
-    @if (variaveisAoVivo().length > 0) {
-      <div class="blockly-live-chips">
-        @for (item of variaveisAoVivo(); track item.label) {
-          <span class="vb-live-badge">{{ item.label }} = {{ item.valor }}</span>
-        }
-      </div>
-    }
-
-    <div style="display: flex; align-items: center; gap: 6px; margin-left: auto;">
-      <button type="button" class="btn-secondary btn-sm" [disabled]="!canUndo()" (click)="desfazer()" title="Desfazer (Ctrl+Z)">
-        ↶ Desfazer
-      </button>
-      <button type="button" class="btn-secondary btn-sm" [disabled]="!canRedo()" (click)="refazer()" title="Refazer (Ctrl+Y)">
-        ↷ Refazer
-      </button>
-      <button type="button" class="btn-secondary btn-sm" (click)="organizarBlocos()" title="Alinhar blocos no canvas">
-        Organizar
-      </button>
-      <button type="button" class="btn-secondary btn-sm" (click)="ajustarZoom()" title="Enquadrar toda a fórmula na tela">
-        Ajustar
-      </button>
-      <button type="button" class="btn-secondary btn-sm" (click)="toggleExpand.emit()" [title]="expanded() ? 'Mostrar painel do Simulador' : 'Expandir canvas em tela cheia'">
-        {{ expanded() ? 'Mostrar Painel' : 'Tela Cheia ⛶' }}
-      </button>
-    </div>
-  </div>
-
   <div #blocklyDiv class="blockly-canvas"></div>
 </div>

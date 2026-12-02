@@ -9,12 +9,10 @@ import {
   FormulaTestCase,
   RelatorioTestes,
   RoundingPolicy,
-  PassoDeCalculo,
-  ResultadoMeta
+  PassoDeCalculo
 } from './services/formula.service';
 import { ToastService, ToastTipo } from './services/toast.service';
 import { OfflineStoreService } from './services/offline-store.service';
-import { GovernanceService, ShadowRunSummary } from './services/governance.service';
 import { GuiaFormulasComponent } from './components/guia-formulas/guia-formulas.component';
 import { BlocklyFormulaBuilderComponent } from './components/blockly-builder/blockly-formula-builder.component';
 import { AstNode, TrilhaExecucaoVisual } from './models/visual-formula.model';
@@ -39,15 +37,6 @@ declare global {
       trilha?: TrilhaExecucaoVisual;
       erro?: string;
     };
-    calcularNotaNecessaria?: (
-      formula: string,
-      inputs: Record<string, number>,
-      targetVar: string,
-      targetGrade: number,
-      minVal?: number,
-      maxVal?: number,
-      roundingPolicy?: { precision?: number; mode?: string }
-    ) => ResultadoMeta;
   }
 }
 
@@ -61,7 +50,6 @@ export class AppComponent implements OnInit {
   private formulaService = inject(FormulaService);
   private toastService = inject(ToastService);
   private offlineStore = inject(OfflineStoreService);
-  private governance = inject(GovernanceService);
 
   // ==========================================
   // SIGNALS STATE (Angular 20 Signals First)
@@ -90,32 +78,35 @@ export class AppComponent implements OnInit {
   readonly testCases = signal<FormulaTestCase[]>([]);
   readonly testReport = signal<RelatorioTestes | null>(null);
 
-  // Simulador & Explicabilidade (Passo a Passo + Meta)
+  // Simulador & Passo a Passo
   readonly simInputs = signal<Record<string, number>>({});
   readonly simResult = signal<number | null>(null);
-  readonly simResultMeta = signal<string>('Aguardando simulação');
+  readonly simError = signal<string>('');
   readonly simSteps = signal<PassoDeCalculo[]>([]);
-  readonly targetVariable = signal<string>('');
-  readonly targetGrade = signal<number>(6.0);
-  readonly targetResult = signal<ResultadoMeta | null>(null);
 
   // Toasts (Notificações modernas sem alert)
   readonly toasts = this.toastService.toasts;
 
-  // Comparador de Impacto entre Versões (Shadow Run Pedagógico)
-  readonly shadowBaseVersion = signal<string>('');
-  readonly shadowCandidateVersion = signal<string>('__EDITOR__');
-  readonly shadowPassingGrade = signal<number>(6.0);
-  readonly shadowReport = signal<ShadowRunSummary | null>(null);
-
   // Navegação e Modo do Editor
-  readonly activeTab = signal<'studio' | 'testes' | 'simulador' | 'historico' | 'guia'>('studio');
-  readonly editorMode = signal<'visual' | 'codigo' | 'dividido'>('visual');
-  readonly inspectorTab = signal<'schema' | 'passos' | 'meta'>('schema');
+  readonly activeTab = signal<'studio' | 'testes' | 'historico' | 'guia'>('studio');
+  readonly editorMode = signal<'visual' | 'codigo'>('visual');
+  readonly inspectorTab = signal<'entradas' | 'passos'>('entradas');
   readonly inspectorCollapsed = signal<boolean>(false);
+  readonly blocklyCanUndo = signal<boolean>(false);
+  readonly blocklyCanRedo = signal<boolean>(false);
+  readonly blocklyCommand = signal<{ type: 'undo' | 'redo' | 'organize'; seq: number } | null>(null);
 
   alternarInspetor(): void {
     this.inspectorCollapsed.update(v => !v);
+  }
+
+  executarComandoBlockly(type: 'undo' | 'redo' | 'organize'): void {
+    this.blocklyCommand.update(prev => ({ type, seq: (prev?.seq ?? 0) + 1 }));
+  }
+
+  aoMudarUndoRedoBlockly(state: { canUndo: boolean; canRedo: boolean }): void {
+    this.blocklyCanUndo.set(state.canUndo);
+    this.blocklyCanRedo.set(state.canRedo);
   }
 
   // Modais (Signals)
@@ -177,18 +168,6 @@ export class AppComponent implements OnInit {
   readonly syntaxDesc = computed(() => this.validationResult().descricao || '');
   readonly syntaxError = computed(() => this.validationResult().erro || '');
 
-  readonly liveTrace = computed<TrilhaExecucaoVisual | null>(() => {
-    const expr = (this.expression() || '').trim();
-    if (!expr || !this.syntaxValid()) return null;
-    const avaliador = window.avaliarFormula;
-    if (typeof avaliador !== 'function') return null;
-    const res = avaliador(expr, this.simInputs(), {
-      precision: Number(this.roundPrecision()),
-      mode: this.roundMode()
-    });
-    return res.ok && res.trilha ? res.trilha : null;
-  });
-
   readonly unmappedVariables = computed<string[]>(() => {
     const res = this.validationResult();
     if (!res.valida || !res.variaveis) return [];
@@ -207,8 +186,6 @@ export class AppComponent implements OnInit {
     }
     return 'Contrato válido: todas as variáveis estão declaradas no schema de entradas.';
   });
-
-  readonly historyDslSpec = computed(() => this.governance.gerarEspecificacaoFormal(this.currentVersion()));
 
   // ==========================================
   // INICIALIZAÇÃO E PERSISTÊNCIA OFFLINE
@@ -328,14 +305,12 @@ export class AppComponent implements OnInit {
     this.simInputs.set(inputs);
     this.simResult.set(null);
     this.simSteps.set([]);
-    this.simResultMeta.set('Aguardando simulação');
-    this.targetVariable.set(keys.length > 0 ? keys[keys.length - 1] : '');
-    this.targetResult.set(null);
-    this.shadowBaseVersion.set(v.version);
-    this.shadowReport.set(null);
+    this.simError.set('');
+    this.blocklyCanUndo.set(false);
+    this.blocklyCanRedo.set(false);
 
     this.carregarTestes();
-    if (keys.length > 0) {
+    if ((v.expression || '').trim()) {
       this.simularCalculo();
     }
   }
@@ -354,11 +329,6 @@ export class AppComponent implements OnInit {
     return inp?.nome || inp?.name || k;
   }
 
-  getInputTipo(k: string): string {
-    const inp = this.currentVersion()?.inputsSchema?.[k];
-    return inp?.tipo || inp?.type || 'DECIMAL';
-  }
-
   getInputMin(k: string): number {
     const inp = this.currentVersion()?.inputsSchema?.[k];
     return inp?.min !== undefined ? inp.min : 0;
@@ -367,13 +337,6 @@ export class AppComponent implements OnInit {
   getInputMax(k: string): number {
     const inp = this.currentVersion()?.inputsSchema?.[k];
     return inp?.max !== undefined ? inp.max : 10;
-  }
-
-  getInputObrigatorio(k: string): boolean {
-    const inp = this.currentVersion()?.inputsSchema?.[k];
-    if (inp?.obrigatorio !== undefined) return inp.obrigatorio;
-    if (inp?.required !== undefined) return inp.required;
-    return true;
   }
 
   getInputDescricao(k: string): string {
@@ -687,19 +650,6 @@ export class AppComponent implements OnInit {
   }
 
   // Simulador
-  inicializarSimulador(): void {
-    const inputs: Record<string, number> = {};
-    for (const k of this.schemaKeys()) {
-      inputs[k] = 7.0;
-    }
-    this.simInputs.set(inputs);
-    this.simResult.set(null);
-    this.simResultMeta.set('Aguardando simulação');
-    if (this.schemaKeys().length > 0) {
-      this.simularCalculo();
-    }
-  }
-
   atualizarSimInput(k: string, valor: number): void {
     this.simInputs.update(map => ({ ...map, [k]: valor }));
     this.simularCalculo();
@@ -713,7 +663,8 @@ export class AppComponent implements OnInit {
     const expr = (this.expression() || '').trim();
     if (!expr) {
       this.simResult.set(null);
-      this.simResultMeta.set('Fórmula vazia no editor');
+      this.simSteps.set([]);
+      this.simError.set('');
       return;
     }
 
@@ -727,12 +678,12 @@ export class AppComponent implements OnInit {
         next: (res) => {
           this.simResult.set(res.result);
           this.simSteps.set(res.steps || []);
-          this.simResultMeta.set(`Versão v${v.version} | Motor Spring Boot (BigDecimal) | Precisão ${this.roundPrecision()}`);
+          this.simError.set('');
         },
         error: (err) => {
           this.simResult.set(null);
           this.simSteps.set([]);
-          this.simResultMeta.set('Erro na simulação: ' + (err.error?.error || err.message));
+          this.simError.set(err.error?.error || err.message || 'Erro ao simular');
         }
       });
     } else {
@@ -742,52 +693,17 @@ export class AppComponent implements OnInit {
         if (res.ok && res.resultado !== undefined) {
           this.simResult.set(res.resultado);
           this.simSteps.set(res.passos || []);
-          this.simResultMeta.set(`Versão v${v.version} | Motor Client-Side (Modo Standalone) | Precisão ${this.roundPrecision()} (${this.roundMode()})`);
+          this.simError.set('');
         } else {
           this.simResult.set(null);
           this.simSteps.set([]);
-          this.simResultMeta.set('Erro na simulação: ' + (res.erro || 'Verifique os valores de entrada'));
+          this.simError.set(res.erro || 'Verifique os valores de entrada');
         }
       } else {
         this.simResult.set(null);
         this.simSteps.set([]);
-        this.simResultMeta.set('Avaliador client-side carregando...');
+        this.simError.set('');
       }
-    }
-  }
-
-  calcularMeta(): void {
-    const f = this.currentFormula();
-    const v = this.currentVersion();
-    const targetVar = this.targetVariable() || (this.schemaKeys()[0] || '');
-    const expr = (this.expression() || '').trim();
-    if (!f || !v || !targetVar || !expr) return;
-
-    const min = this.getInputMin(targetVar);
-    const max = this.getInputMax(targetVar);
-    const meta = Number(this.targetGrade());
-    const rp: RoundingPolicy = {
-      precision: Number(this.roundPrecision()),
-      mode: this.roundMode()
-    };
-
-    if (this.apiOnline()) {
-      this.formulaService.calculateTarget(
-        f.code, v.version, this.simInputs(), targetVar, meta, min, max, expr, rp
-      ).subscribe({
-        next: (res) => this.targetResult.set(res),
-        error: (err) => this.targetResult.set({
-          alcancavel: false,
-          jaAtingida: false,
-          notaNecessaria: null,
-          notaComMinimo: null,
-          notaComMaximo: null,
-          mensagem: 'Erro ao calcular meta: ' + (err.error?.error || err.message)
-        })
-      });
-    } else if (typeof window.calcularNotaNecessaria === 'function') {
-      const res = window.calcularNotaNecessaria(expr, this.simInputs(), targetVar, meta, min, max, rp);
-      this.targetResult.set(res);
     }
   }
 
@@ -815,63 +731,6 @@ export class AppComponent implements OnInit {
     }
     this.inserirFuncao(nome);
     this.mostrarToast(`Variável '${nome}' inserida no editor.`, 'info');
-  }
-
-  // Exportar Ata / Ficha de Governança (Markdown e JSON)
-  exportarAtaMarkdown(): void {
-    const f = this.currentFormula();
-    const v = this.currentVersion();
-    if (!f || !v) return;
-    this.governance.exportarAtaMarkdown(f, v, this.historyDslSpec(), this.politicaAtual(), this.testCases());
-    this.mostrarToast('Ata de Governança (Markdown) exportada!', 'success');
-  }
-
-  exportarAtaJson(): void {
-    const f = this.currentFormula();
-    const v = this.currentVersion();
-    if (!f || !v) return;
-    this.governance.exportarFichaJson(f, v, this.expression(), this.politicaAtual(), this.testCases(), this.testReport());
-    this.mostrarToast('Ficha de Governança (JSON) exportada!', 'success');
-  }
-
-  private politicaAtual(): RoundingPolicy {
-    return { precision: Number(this.roundPrecision()), mode: this.roundMode() };
-  }
-
-  // Comparador de Impacto entre Versões (Shadow Run Pedagógico)
-  executarShadowRun(): void {
-    const avaliador = window.avaliarFormula;
-    if (typeof avaliador !== 'function') {
-      this.mostrarToast('Motor de avaliação indisponível.', 'error');
-      return;
-    }
-
-    const baseVer = this.versions().find(item => item.version === this.shadowBaseVersion()) || this.currentVersion();
-    if (!baseVer) return;
-
-    const candKey = this.shadowCandidateVersion();
-    const candVer = candKey === '__EDITOR__' ? null : this.versions().find(item => item.version === candKey);
-    const candExpr = (candVer ? candVer.expression : this.expression() || '').trim();
-
-    if (!baseVer.expression || !candExpr) {
-      this.mostrarToast('Selecione uma versão base e uma candidata válidas.', 'warning');
-      return;
-    }
-
-    const rpBase = baseVer.roundingPolicy || { precision: 1, mode: 'HALF_UP' };
-    const rpCand = candVer ? (candVer.roundingPolicy || rpBase) : this.politicaAtual();
-
-    const relatorio = this.governance.executarShadowRun(
-      avaliador,
-      this.currentVersion()?.inputsSchema || {},
-      baseVer.expression,
-      rpBase,
-      candExpr,
-      rpCand,
-      Number(this.shadowPassingGrade())
-    );
-    this.shadowReport.set(relatorio);
-    this.mostrarToast('Comparação concluída em ' + relatorio.total + ' alunos simulados.', 'success');
   }
 
   // Modais Submissões

@@ -1,11 +1,8 @@
-<!-- Header + Controls Compactos -->
+<!-- Header Compacto -->
 <header class="compact-header">
   <div class="brand">
     <div class="brand-logo">&Sigma;</div>
-    <div>
-      <div class="brand-title">Formula Studio</div>
-      <div style="font-size: 10.5px; color: var(--text-muted);">Academic Formula Platform</div>
-    </div>
+    <div class="brand-title">Formula Studio</div>
   </div>
 
   <div class="header-selectors">
@@ -34,9 +31,17 @@
   </div>
 
   <div class="header-actions">
-    <button type="button" class="conn-pill" (click)="abrirModalConfigApi()" title="Configurar URL do Backend Spring Boot" style="cursor: pointer;">
+    <button
+      type="button"
+      class="conn-icon-btn"
+      (click)="abrirModalConfigApi()"
+      [attr.aria-label]="apiCheckLoading() ? 'Verificando conexão' : (apiOnline() ? 'Conectado ao Spring Boot — configurar API' : 'Modo Standalone — configurar API')"
+      [title]="apiCheckLoading() ? 'Verificando conexão...' : (apiOnline() ? 'Conectado ao Spring Boot — configurar API' : 'Modo Standalone — configurar API')">
       <span class="conn-dot" [class.connected]="apiOnline()"></span>
-      <span>{{ apiCheckLoading() ? 'Verificando...' : (apiOnline() ? 'Spring Boot' : 'Standalone') }}</span>
+      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+        <circle cx="12" cy="12" r="3"/>
+        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+      </svg>
     </button>
     <button class="btn-publish btn-sm" (click)="publicarVersao()" [disabled]="currentVersion()?.status === 'PUBLISHED'">
       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><path d="M20 6L9 17l-5-5"/></svg>
@@ -48,16 +53,16 @@
 <!-- Navigation Tabs -->
 <div class="tabs compact-tabs">
   <button class="tab-btn" [class.active]="activeTab() === 'studio'" (click)="activeTab.set('studio')">
-    Studio &amp; Blocos
+    Studio
   </button>
   <button class="tab-btn" [class.active]="activeTab() === 'testes'" (click)="activeTab.set('testes')">
-    Harness de Testes &amp; Qualidade
+    Testes
   </button>
   <button class="tab-btn" [class.active]="activeTab() === 'historico'" (click)="activeTab.set('historico')">
-    Histórico &amp; Auditoria
+    Histórico
   </button>
   <button class="tab-btn" [class.active]="activeTab() === 'guia'" (click)="activeTab.set('guia')">
-    Guia de Fórmulas &amp; Funções
+    Guia
   </button>
 </div>
 
@@ -68,20 +73,27 @@
     <!-- Coluna Principal: Canvas Blockly / Editor DSL -->
     <div class="wb-main">
       <div class="wb-editor-bar">
-        <div style="display: flex; align-items: center; gap: 10px;">
-          <span style="font-size: 12.5px; font-weight: 700; color: var(--text);">Regra de Cálculo</span>
-          <div class="mode-switcher" role="group" aria-label="Modo do Editor">
-            <button type="button" class="mode-btn" [class.active]="editorMode() === 'visual'" (click)="editorMode.set('visual')">Blocos (Visual)</button>
-            <button type="button" class="mode-btn" [class.active]="editorMode() === 'codigo'" (click)="editorMode.set('codigo')">Código DSL</button>
-            <button type="button" class="mode-btn" [class.active]="editorMode() === 'dividido'" (click)="editorMode.set('dividido')">Lado a Lado</button>
-          </div>
+        <div class="mode-switcher" role="group" aria-label="Modo do Editor">
+          <button type="button" class="mode-btn" [class.active]="editorMode() === 'visual'" (click)="editorMode.set('visual')">Blocos</button>
+          <button type="button" class="mode-btn" [class.active]="editorMode() === 'codigo'" (click)="editorMode.set('codigo')">Código</button>
         </div>
-        <div style="display: flex; align-items: center; gap: 8px;">
-          @if (inspectorCollapsed()) {
-            <button type="button" class="btn-secondary btn-sm" (click)="alternarInspetor()">
-              Mostrar Simulador ({{ simResult() !== null ? simResult() : '—' }})
+
+        <div style="display: flex; align-items: center; gap: 6px; flex-wrap: wrap;">
+          @if (editorMode() === 'visual') {
+            <button type="button" class="btn-secondary btn-sm" [disabled]="!blocklyCanUndo()" (click)="executarComandoBlockly('undo')" title="Desfazer (Ctrl+Z)">
+              ↶
             </button>
+            <button type="button" class="btn-secondary btn-sm" [disabled]="!blocklyCanRedo()" (click)="executarComandoBlockly('redo')" title="Refazer (Ctrl+Y)">
+              ↷
+            </button>
+            <button type="button" class="btn-secondary btn-sm" (click)="executarComandoBlockly('organize')" title="Alinhar blocos no canvas">
+              Organizar
+            </button>
+            <span class="wb-bar-divider" aria-hidden="true"></span>
           }
+          <button type="button" class="btn-secondary btn-sm" (click)="alternarInspetor()" [title]="inspectorCollapsed() ? 'Mostrar painel lateral' : 'Expandir editor em tela cheia'">
+            {{ inspectorCollapsed() ? 'Mostrar Simulador (' + (simResult() !== null ? simResult() : '—') + ')' : 'Tela Cheia ⛶' }}
+          </button>
           <button class="btn-primary btn-sm" (click)="salvarVersao()">Salvar Versão</button>
         </div>
       </div>
@@ -92,9 +104,8 @@
             <app-blockly-formula-builder
               [expression]="expression()"
               [schemaVariables]="schemaKeys()"
-              [trilha]="liveTrace()"
-              [expanded]="inspectorCollapsed()"
-              (toggleExpand)="alternarInspetor()"
+              [command]="blocklyCommand()"
+              (undoRedoState)="aoMudarUndoRedoBlockly($event)"
               (expressionChange)="aoMudarExpressao($event)">
             </app-blockly-formula-builder>
           } @placeholder {
@@ -105,19 +116,11 @@
         @if (editorMode() === 'codigo') {
           <div class="editor-toolbar">
             <span>Inserir:</span>
-            <button type="button" class="chip" (click)="inserirFuncao('DEFINIR media_parcial = MEDIA(N1, N2)\n')">DEFINIR</button>
-            <button type="button" class="chip" (click)="inserirFuncao('SE  >= 6 ENTAO\n  \nSENAO\n  \nFIM')">SE ... ENTAO ... SENAO</button>
-            <button type="button" class="chip" (click)="inserirFuncao('RETORNAR ')">RETORNAR</button>
+            <button type="button" class="chip" (click)="inserirFuncao('DEFINIR media = MEDIA(N1, N2)\n')">DEFINIR</button>
+            <button type="button" class="chip" (click)="inserirFuncao('SE  >= 6 ENTAO\n  \nSENAO\n  \nFIM')">SE ... ENTAO</button>
             <button type="button" class="chip" (click)="inserirFuncao('MEDIA()')">MEDIA()</button>
             <button type="button" class="chip" (click)="inserirFuncao('MEDIA_PONDERADA(P1, 2, P2, 3)')">MEDIA_PONDERADA()</button>
-            <button type="button" class="chip" (click)="inserirFuncao('E')">E</button>
-            <button type="button" class="chip" (click)="inserirFuncao('OU')">OU</button>
-            <button type="button" class="chip" (click)="inserirFuncao('NAO ()')">NAO</button>
-            <button type="button" class="chip" (click)="inserirFuncao('SOMA()')">SOMA()</button>
-            <button type="button" class="chip" (click)="inserirFuncao('LIMITAR(, 0, 10)')">LIMITAR()</button>
-            <button type="button" class="chip" (click)="inserirFuncao('MEDIA_MAIORES(2, , , )')">MEDIA_MAIORES()</button>
             <button type="button" class="chip" (click)="inserirFuncao('SE_VAZIO(, 0)')">SE_VAZIO()</button>
-            <button type="button" class="chip" (click)="inserirFuncao('ARRED(, 1)')">ARRED()</button>
           </div>
 
           <textarea
@@ -127,44 +130,6 @@
             (ngModelChange)="aoMudarExpressao($event)"
             placeholder="Ex: SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), REC)">
           </textarea>
-        }
-
-        @if (editorMode() === 'dividido') {
-          <div class="editor-split-grid wb-split-full">
-            <div style="display: flex; flex-direction: column; min-height: 0;">
-              @defer (on immediate) {
-                <app-blockly-formula-builder
-                  [expression]="expression()"
-                  [schemaVariables]="schemaKeys()"
-                  [trilha]="liveTrace()"
-                  [expanded]="inspectorCollapsed()"
-                  (toggleExpand)="alternarInspetor()"
-                  (expressionChange)="aoMudarExpressao($event)">
-                </app-blockly-formula-builder>
-              } @placeholder {
-                <div class="vb-loading">Carregando blocos visuais...</div>
-              }
-            </div>
-            <div style="display: flex; flex-direction: column; min-height: 0;">
-              <div class="editor-toolbar">
-                <span>Inserir:</span>
-                <button type="button" class="chip" (click)="inserirFuncao('DEFINIR media_parcial = MEDIA(N1, N2)\n')">DEFINIR</button>
-                <button type="button" class="chip" (click)="inserirFuncao('SE  >= 6 ENTAO\n  \nSENAO\n  \nFIM')">SE ... ENTAO ... SENAO</button>
-                <button type="button" class="chip" (click)="inserirFuncao('RETORNAR ')">RETORNAR</button>
-                <button type="button" class="chip" (click)="inserirFuncao('MEDIA()')">MEDIA()</button>
-                <button type="button" class="chip" (click)="inserirFuncao('MEDIA_PONDERADA(P1, 2, P2, 3)')">MEDIA_PONDERADA()</button>
-                <button type="button" class="chip" (click)="inserirFuncao('SE_VAZIO(, 0)')">SE_VAZIO()</button>
-              </div>
-              <textarea
-                class="editor-textarea"
-                style="flex: 1; min-height: 0;"
-                spellcheck="false"
-                [ngModel]="expression()"
-                (ngModelChange)="aoMudarExpressao($event)"
-                placeholder="Ex: SE(MEDIA(N1, N2) >= 6, MEDIA(N1, N2), REC)">
-              </textarea>
-            </div>
-          </div>
         }
       </div>
 
@@ -194,108 +159,85 @@
       </div>
     </div>
 
-    <!-- Coluna Direita: "Palco" Simulador Fixo + Inspetor (Schema / Passo a Passo / Meta) -->
+    <!-- Coluna Direita: Resultado + Entradas Unificadas / Passo a Passo -->
     @if (!inspectorCollapsed()) {
       <aside class="wb-inspector">
-        <!-- Palco do Simulador (sempre visível durante a montagem dos blocos) -->
         <div class="wb-stage">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px;">
-            <span style="font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); display: flex; align-items: center; gap: 6px;">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polygon points="5 3 19 12 5 21 5 3"/></svg>
-              Palco &bull; Simulação ao Vivo
-            </span>
-            <button type="button" class="btn-primary btn-sm" (click)="simularCalculo()">Simular</button>
-          </div>
-
-          <div class="sim-result-card" style="padding: 12px; margin-bottom: 12px;">
-            <div style="display: flex; justify-content: space-between; align-items: baseline;">
-              <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">Nota Calculada</span>
+          <div class="sim-result-card" style="padding: 12px 14px;">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; width: 100%;">
+              <span style="font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em;">Nota Calculada</span>
               <span class="sim-number" style="font-size: 32px; line-height: 1;">{{ simResult() !== null ? simResult() : '—' }}</span>
             </div>
-            <div style="font-size: 10.5px; color: var(--text-dim); font-family: var(--font-mono); margin-top: 6px; word-break: break-word;">
-              {{ simResultMeta() }}
-            </div>
+            @if (simError()) {
+              <div class="sim-error-msg">{{ simError() }}</div>
+            }
           </div>
-
-          @if (schemaKeys().length === 0) {
-            <div style="font-size: 12px; color: var(--text-dim);">
-              Cadastre variáveis no Schema abaixo para simular.
-            </div>
-          } @else {
-            <div class="wb-sim-inputs">
-              @for (k of schemaKeys(); track k) {
-                <div class="form-group">
-                  <label style="display: flex; justify-content: space-between; font-size: 11px;">
-                    <strong>{{ getInputNome(k) }}</strong>
-                    <span style="color: var(--text-dim);">{{ getInputMin(k) }}..{{ getInputMax(k) }}</span>
-                  </label>
-                  <input
-                    type="number"
-                    step="0.1"
-                    style="padding: 5px 8px; font-size: 12.5px;"
-                    [ngModel]="simInputs()[k]"
-                    (ngModelChange)="atualizarSimInput(k, $event)"
-                    [min]="getInputMin(k)"
-                    [max]="getInputMax(k)">
-                </div>
-              }
-            </div>
-          }
         </div>
 
         <!-- Abas do Inspetor -->
         <div class="wb-inspector-tabs">
-          <button type="button" class="wb-it-btn" [class.active]="inspectorTab() === 'schema'" (click)="inspectorTab.set('schema')">
-            Schema &amp; Regra
+          <button type="button" class="wb-it-btn" [class.active]="inspectorTab() === 'entradas'" (click)="inspectorTab.set('entradas')">
+            Entradas
           </button>
           <button type="button" class="wb-it-btn" [class.active]="inspectorTab() === 'passos'" (click)="inspectorTab.set('passos')">
             Passo a Passo ({{ simSteps().length }})
-          </button>
-          <button type="button" class="wb-it-btn" [class.active]="inspectorTab() === 'meta'" (click)="inspectorTab.set('meta')">
-            Meta
           </button>
         </div>
 
         <!-- Conteúdo do Inspetor -->
         <div class="wb-inspector-body">
-          @if (inspectorTab() === 'schema') {
+          @if (inspectorTab() === 'entradas') {
             <div style="display: flex; flex-direction: column; gap: 14px;">
               <div style="display: flex; justify-content: space-between; align-items: center;">
-                <span style="font-size: 12.5px; font-weight: 700;">Dicionário de Entradas</span>
+                <span style="font-size: 12.5px; font-weight: 700;">Entradas</span>
                 <button class="btn-secondary btn-sm" (click)="abrirModalNovoInput()">+ Entrada</button>
               </div>
 
-              <div class="schema-list">
-                @if (schemaKeys().length === 0) {
-                  <div style="font-size: 12.5px; color: var(--text-dim);">Nenhuma entrada declarada.</div>
-                } @else {
+              @if (schemaKeys().length === 0) {
+                <div style="font-size: 12.5px; color: var(--text-dim);">
+                  Nenhuma entrada declarada. Clique em <strong>+ Entrada</strong> para simular.
+                </div>
+              } @else {
+                <div class="input-sim-list">
                   @for (k of schemaKeys(); track k) {
-                    <div class="schema-item" style="padding: 9px 10px;">
-                      <div class="schema-item-header">
-                        <span class="schema-code schema-clickable" (click)="inserirVariavelNoEditor(getInputNome(k))" title="Clique para inserir '{{ getInputNome(k) }}'">
+                    <div class="input-sim-row">
+                      <div class="input-sim-info">
+                        <span
+                          class="schema-code schema-clickable"
+                          (click)="inserirVariavelNoEditor(getInputNome(k))"
+                          [title]="getInputDescricao(k) || ('Clique para inserir ' + getInputNome(k))">
                           {{ getInputNome(k) }}
                         </span>
-                        <div style="display: flex; gap: 4px; align-items: center;">
-                          <span class="badge-tag">{{ getInputObrigatorio(k) ? 'Obrig.' : 'Opc.' }}</span>
-                          <button class="btn-secondary btn-sm" style="padding: 1px 6px; font-size: 11px;" (click)="removerInput(k)">&times;</button>
-                        </div>
+                        <span class="schema-meta">{{ getInputMin(k) }}..{{ getInputMax(k) }}</span>
                       </div>
-                      <div class="schema-meta">
-                        <span>{{ getInputMin(k) }}..{{ getInputMax(k) }}</span>
-                        @if (getInputDescricao(k)) {
-                          <span>&bull; {{ getInputDescricao(k) }}</span>
-                        }
+                      <div class="input-sim-controls">
+                        <input
+                          type="number"
+                          step="0.1"
+                          [ngModel]="simInputs()[k]"
+                          (ngModelChange)="atualizarSimInput(k, $event)"
+                          [min]="getInputMin(k)"
+                          [max]="getInputMax(k)"
+                          [attr.aria-label]="'Valor simulado para ' + getInputNome(k)">
+                        <button
+                          type="button"
+                          class="btn-secondary btn-sm"
+                          style="padding: 3px 7px; font-size: 12px;"
+                          (click)="removerInput(k)"
+                          title="Remover entrada">
+                          &times;
+                        </button>
                       </div>
                     </div>
                   }
-                }
-              </div>
+                </div>
+              }
 
               <div style="border-top: 1px solid var(--border); padding-top: 12px;">
-                <div style="font-size: 12px; font-weight: 700; margin-bottom: 8px;">Política de Arredondamento</div>
+                <div style="font-size: 12px; font-weight: 700; margin-bottom: 8px;">Arredondamento</div>
                 <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
                   <div class="form-group">
-                    <label style="font-size: 11px;">Casas (Scale)</label>
+                    <label style="font-size: 11px;">Casas</label>
                     <select style="padding: 6px 8px; font-size: 12px;" [ngModel]="roundPrecision()" (ngModelChange)="aoMudarPrecisao($event)">
                       <option [value]="1">1 casa</option>
                       <option [value]="2">2 casas</option>
@@ -313,20 +255,13 @@
                   </div>
                 </div>
               </div>
-
-              <div style="border-top: 1px solid var(--border); padding-top: 12px;">
-                <div style="font-size: 12px; font-weight: 700; margin-bottom: 4px;">Contexto Pedagógico</div>
-                <div style="color: var(--text-muted); font-size: 12.5px; line-height: 1.5;">
-                  {{ currentFormula()?.description || 'Sem descrição.' }}
-                </div>
-              </div>
             </div>
           }
 
           @if (inspectorTab() === 'passos') {
             @if (simSteps().length === 0) {
               <div style="font-size: 12.5px; color: var(--text-dim);">
-                Execute uma simulação para visualizar o cálculo passo a passo.
+                Nenhuma etapa de cálculo para exibir.
               </div>
             } @else {
               <div class="trace-list">
@@ -341,40 +276,6 @@
                       [class.trace-var]="step.tipo === 'VARIAVEL'">
                       {{ step.resultado }}
                     </span>
-                  </div>
-                }
-              </div>
-            }
-          }
-
-          @if (inspectorTab() === 'meta') {
-            @if (schemaKeys().length === 0) {
-              <div style="font-size: 12.5px; color: var(--text-dim);">
-                Cadastre variáveis no Schema para analisar metas.
-              </div>
-            } @else {
-              <div style="display: flex; flex-direction: column; gap: 10px;">
-                <div style="font-size: 12px; font-weight: 700; color: var(--accent);">
-                  "Quanto falta para passar?"
-                </div>
-                <div class="form-group">
-                  <label>Nota Pendente</label>
-                  <select [ngModel]="targetVariable()" (ngModelChange)="targetVariable.set($event)">
-                    @for (k of schemaKeys(); track k) {
-                      <option [value]="k">{{ getInputNome(k) }}</option>
-                    }
-                  </select>
-                </div>
-                <div class="form-group">
-                  <label>Nota Meta (&gt;=)</label>
-                  <input type="number" step="0.1" [ngModel]="targetGrade()" (ngModelChange)="targetGrade.set($event)">
-                </div>
-                <button type="button" class="btn-secondary" (click)="calcularMeta()">
-                  Calcular Nota Necessária
-                </button>
-                @if (targetResult()) {
-                  <div class="target-feedback" [class.ok]="targetResult()!.alcancavel" [class.fail]="!targetResult()!.alcancavel">
-                    {{ targetResult()!.mensagem }}
                   </div>
                 }
               </div>
@@ -460,7 +361,7 @@
 
 
 
-  <!-- ABA 4: HISTÓRICO & AUDITORIA -->
+  <!-- ABA 3: HISTÓRICO -->
   @if (activeTab() === 'historico') {
     <div class="card">
       <div class="card-header"><span class="card-title">Versões Registradas</span></div>
@@ -489,109 +390,9 @@
         </tbody>
       </table>
     </div>
-
-    <div class="card" style="margin-top: 24px;">
-      <div class="card-header">
-        <span class="card-title">Comparador de Impacto entre Versões (Shadow Run Pedagógico)</span>
-        <button class="btn-primary btn-sm" (click)="executarShadowRun()">Comparar em Turma (10 alunos)</button>
-      </div>
-      <div style="font-size: 13px; color: var(--text-muted);">
-        Compare a versão base contra outra versão ou contra a expressão em edição no Studio para medir quantos alunos subiriam, cairiam ou mudariam de situação.
-      </div>
-      <div class="target-controls">
-        <div class="form-group" style="min-width: 170px;">
-          <label>Versão Base</label>
-          <select [ngModel]="shadowBaseVersion()" (ngModelChange)="shadowBaseVersion.set($event)">
-            @for (v of versions(); track v.version) {
-              <option [value]="v.version">v{{ v.version }} ({{ v.status }})</option>
-            }
-          </select>
-        </div>
-        <div class="form-group" style="min-width: 210px;">
-          <label>Versão Candidata</label>
-          <select [ngModel]="shadowCandidateVersion()" (ngModelChange)="shadowCandidateVersion.set($event)">
-            <option value="__EDITOR__">Expressão atual do Editor</option>
-            @for (v of versions(); track v.version) {
-              <option [value]="v.version">v{{ v.version }} ({{ v.status }})</option>
-            }
-          </select>
-        </div>
-        <div class="form-group" style="width: 120px;">
-          <label>Nota de Corte</label>
-          <input type="number" step="0.1" [ngModel]="shadowPassingGrade()" (ngModelChange)="shadowPassingGrade.set($event)">
-        </div>
-      </div>
-
-      @if (shadowReport()) {
-        <div class="shadow-kpis">
-          <div class="shadow-kpi">
-            <span class="kpi-label">Subiram de Nota</span>
-            <span class="kpi-val" style="color: var(--success);">{{ shadowReport()!.subiram }}</span>
-          </div>
-          <div class="shadow-kpi">
-            <span class="kpi-label">Caíram de Nota</span>
-            <span class="kpi-val" style="color: var(--error);">{{ shadowReport()!.cairam }}</span>
-          </div>
-          <div class="shadow-kpi">
-            <span class="kpi-label">Mantiveram</span>
-            <span class="kpi-val">{{ shadowReport()!.mantiveram }}</span>
-          </div>
-          <div class="shadow-kpi">
-            <span class="kpi-label">Mudaram Situação</span>
-            <span class="kpi-val" style="color: var(--warning);">{{ shadowReport()!.mudaramSituacao }}</span>
-          </div>
-        </div>
-
-        <table>
-          <thead>
-            <tr>
-              <th>Aluno Simulado</th>
-              <th>Entradas</th>
-              <th>Nota Base</th>
-              <th>Nota Candidata</th>
-              <th>Delta</th>
-              <th>Situação</th>
-            </tr>
-          </thead>
-          <tbody>
-            @for (r of shadowReport()!.rows; track r.aluno) {
-              <tr>
-                <td><strong>{{ r.aluno }}</strong></td>
-                <td><code>{{ r.inputs | json }}</code></td>
-                <td>{{ r.notaBase !== null ? r.notaBase : '—' }}</td>
-                <td><strong>{{ r.notaCandidata !== null ? r.notaCandidata : '—' }}</strong></td>
-                <td [style.color]="r.delta && r.delta > 0 ? 'var(--success)' : (r.delta && r.delta < 0 ? 'var(--error)' : 'var(--text-dim)')">
-                  <strong>{{ r.delta !== null ? (r.delta > 0 ? '+' + r.delta : r.delta) : '—' }}</strong>
-                </td>
-                <td>
-                  @if (r.mudouSituacao) {
-                    <span class="badge-tag" style="color: var(--warning); border-color: var(--warning);">
-                      {{ r.situacaoBase }} &rarr; {{ r.situacaoCandidata }}
-                    </span>
-                  } @else {
-                    <span class="badge-tag">{{ r.situacaoCandidata }}</span>
-                  }
-                </td>
-              </tr>
-            }
-          </tbody>
-        </table>
-      }
-    </div>
-
-    <div class="card" style="margin-top: 24px;">
-      <div class="card-header">
-        <span class="card-title">Especificação Formal da Versão (Auditoria)</span>
-        <div style="display: flex; gap: 8px;">
-          <button class="btn-secondary btn-sm" (click)="exportarAtaMarkdown()">Exportar Ata (.md)</button>
-          <button class="btn-secondary btn-sm" (click)="exportarAtaJson()">Exportar Ficha (.json)</button>
-        </div>
-      </div>
-      <div class="diff-view">{{ historyDslSpec() }}</div>
-    </div>
   }
 
-  <!-- ABA 5: GUIA DE FÓRMULAS & FUNÇÕES -->
+  <!-- ABA 4: GUIA -->
   @if (activeTab() === 'guia') {
     <app-guia-formulas (receita)="carregarReceita($event)"></app-guia-formulas>
   }

@@ -6,16 +6,13 @@ import {
   HostListener,
   OnDestroy,
   ViewChild,
-  computed,
   effect,
   input,
   output,
   signal
 } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { FormsModule } from '@angular/forms';
 import * as Blockly from 'blockly';
-import { TrilhaExecucaoVisual } from '../../models/visual-formula.model';
 import {
   criarTemaGradeEngine,
   criarToolboxConfig,
@@ -27,7 +24,7 @@ import { astParaEstadoBlockly, extrairComentarioCabecalho } from '../../blockly/
 @Component({
   selector: 'app-blockly-formula-builder',
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [CommonModule],
   templateUrl: './blockly-formula-builder.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush
 })
@@ -37,25 +34,16 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
 
   readonly expression = input<string>('');
   readonly schemaVariables = input<string[]>([]);
-  readonly trilha = input<TrilhaExecucaoVisual | null>(null);
-  readonly expanded = input<boolean>(false);
+  readonly command = input<{ type: 'undo' | 'redo' | 'organize'; seq: number } | null>(null);
   readonly expressionChange = output<string>();
-  readonly toggleExpand = output<void>();
+  readonly undoRedoState = output<{ canUndo: boolean; canRedo: boolean }>();
 
-  readonly comentarioCabecalho = signal<string>('');
   readonly syncWarning = signal<string>('');
   readonly canUndo = signal<boolean>(false);
   readonly canRedo = signal<boolean>(false);
 
-  readonly variaveisAoVivo = computed<{ label: string; valor: string }[]>(() => {
-    const t = this.trilha();
-    if (!t) return [];
-    return Object.entries(t.variaveis).map(([path, valor]) => ({
-      label: path.replace(/^root\./, ''),
-      valor
-    }));
-  });
-
+  private comentarioCabecalho = '';
+  private lastCommandSeq = 0;
   private workspace: Blockly.WorkspaceSvg | null = null;
   private resizeObserver: ResizeObserver | null = null;
   private isLoadingFromDsl = false;
@@ -67,6 +55,19 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
       if (!this.workspace) return;
       if (this.lastEmittedDsl !== null && expr === this.lastEmittedDsl) return;
       this.carregarDslNoWorkspace(expr);
+    });
+
+    effect(() => {
+      const cmd = this.command();
+      if (!cmd || cmd.seq === this.lastCommandSeq || !this.workspace) return;
+      this.lastCommandSeq = cmd.seq;
+      if (cmd.type === 'undo') {
+        this.desfazer();
+      } else if (cmd.type === 'redo') {
+        this.refazer();
+      } else if (cmd.type === 'organize') {
+        this.organizarBlocos();
+      }
     });
   }
 
@@ -127,19 +128,10 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     this.workspace = null;
   }
 
-  atualizarComentario(texto: string): void {
-    this.comentarioCabecalho.set(texto);
-    this.emitirDoWorkspace();
-  }
-
   organizarBlocos(): void {
     if (!this.workspace) return;
     this.workspace.cleanUp();
     this.workspace.scrollCenter();
-  }
-
-  ajustarZoom(): void {
-    this.workspace?.zoomToFit();
   }
 
   desfazer(): void {
@@ -192,15 +184,19 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     if (!this.workspace) {
       this.canUndo.set(false);
       this.canRedo.set(false);
+      this.undoRedoState.emit({ canUndo: false, canRedo: false });
       return;
     }
-    this.canUndo.set(this.workspace.getUndoStack().length > 0);
-    this.canRedo.set(this.workspace.getRedoStack().length > 0);
+    const canUndo = this.workspace.getUndoStack().length > 0;
+    const canRedo = this.workspace.getRedoStack().length > 0;
+    this.canUndo.set(canUndo);
+    this.canRedo.set(canRedo);
+    this.undoRedoState.emit({ canUndo, canRedo });
   }
 
   private emitirDoWorkspace(): void {
     if (!this.workspace) return;
-    const dsl = gerarDslDoWorkspace(this.workspace, this.comentarioCabecalho());
+    const dsl = gerarDslDoWorkspace(this.workspace, this.comentarioCabecalho);
     if (!dsl.trim() || dsl === this.lastEmittedDsl) return;
     this.lastEmittedDsl = dsl;
     this.syncWarning.set('');
@@ -211,7 +207,7 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     if (!this.workspace) return;
     const trimmed = expr.trim();
     if (!trimmed) {
-      this.comentarioCabecalho.set('');
+      this.comentarioCabecalho = '';
       const primeira = this.schemaVariables()[0] || 'N1';
       this.carregarEstadoSeguro({
         blocks: {
@@ -240,7 +236,7 @@ export class BlocklyFormulaBuilderComponent implements AfterViewInit, OnDestroy 
     if (typeof validador !== 'function') return;
     const res = validador(expr);
     if (res.valida && res.ast) {
-      this.comentarioCabecalho.set(extrairComentarioCabecalho(expr));
+      this.comentarioCabecalho = extrairComentarioCabecalho(expr);
       this.carregarEstadoSeguro(astParaEstadoBlockly(res.ast));
       this.lastEmittedDsl = expr;
       this.syncWarning.set('');

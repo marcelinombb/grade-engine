@@ -651,3 +651,25 @@ Com a adoção do Blockly (`zelos`), o layout anterior em cards centralizados (`
    * As demais abas (`Harness de Testes`, `Histórico & Auditoria`, `Guia`) preservam o container centralizado `.page-container`.
 2. **Paleta Acadêmica Sóbria:**
    * Ajustados o tema escuro (`#0d141b` / `#111a22`) e as cores das categorias de blocos (`#8f6720`, `#1e5684`, `#4a3f8c`, `#116964`, `#9a5024`, `#673b7d`, `#1e6650`, `#1e5f74`) para um visual institucional sóbrio e de alto contraste.
+
+---
+
+### ADR 032: Simplificação e Redução de Ruído Visual no Formula Studio
+
+* **Data:** 02/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Com a evolução iterativa do Formula Studio, a interface acumulou múltiplas barras empilhadas no topo (subtítulo, pílula de conexão, barra do editor, segunda toolbar do Blockly com campo `// Nota` e chips ao vivo) e controles redundantes na coluna direita (variáveis exibidas tanto no Palco quanto no Dicionário de Entradas, botão manual `Simular`, texto técnico de metadados, bloco estático `Contexto Pedagógico` e aba `Meta`).
+
+#### Decisão
+1. **Barra Única de Editor e Canvas Blockly Limpo:**
+   * Removida a segunda toolbar de `BlocklyFormulaBuilderComponent` (`// Nota`, badges `variaveisAoVivo` e botão `Ajustar`). Comentários iniciais `//` seguem preservados internamente durante o round-trip AST/Blockly.
+   * Consolidados os controles `↶`, `↷`, `Organizar` e `Tela Cheia` na barra única `.wb-editor-bar` do `AppComponent` via sinais `input`/`output` (preservando o lazy chunk `@defer` do Blockly).
+   * Mantidos apenas os modos `Blocos` e `Código` (removido `Lado a Lado`), reduzindo os chips de inserção no modo Código para os 5 essenciais (`DEFINIR`, `SE ... ENTAO`, `MEDIA()`, `MEDIA_PONDERADA()`, `SE_VAZIO()`).
+2. **Painel Direito Unificado (Resultado + Entradas + Passo a Passo):**
+   * Removida a aba `Meta` ("Quanto falta para passar?"), o botão manual `Simular`, o texto técnico `simResultMeta` e o bloco estático `Contexto Pedagógico`.
+   * Unificados o Dicionário de Entradas e os inputs de simulação ao vivo em uma única lista reativa na aba `Entradas`, mantendo a aba `Passo a Passo` para explicabilidade do cálculo.
+3. **Header e Aba Histórico Enxutos:**
+   * Substituída a pílula textual de conexão por um botão compacto de ícone no cabeçalho e simplificados os rótulos das abas (`Studio`, `Testes`, `Histórico`, `Guia`).
+   * Na aba `Histórico`, mantida apenas a tabela de versões registradas, removendo da UI o comparador `Shadow Run` e os painéis de exportação formal (preservando `GovernanceService`, `validador.js` e endpoints Java intactos).
