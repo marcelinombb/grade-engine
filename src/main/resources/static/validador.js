@@ -186,11 +186,13 @@
             if (Number.isNaN(valor)) {
                 throw new ErroDeFormula(`Número inválido na fórmula: ${numero}`);
             }
+            let porcentagem = false;
             if (this.peek() === "%") {
                 this.advance();
                 valor = valor / 100;
+                porcentagem = true;
             }
-            return token(TIPO.NUMBER, valor);
+            return porcentagem ? { tipo: TIPO.NUMBER, valor, porcentagem: true } : token(TIPO.NUMBER, valor);
         }
 
         consumeIdentifierChars(chInicial) {
@@ -392,7 +394,7 @@
 
             if (atual && atual.tipo === TIPO.NUMBER) {
                 this.advance();
-                return expr("Numero", { valor: atual.valor });
+                return expr("Numero", atual.porcentagem ? { valor: atual.valor, porcentagem: true } : { valor: atual.valor });
             }
 
             if (atual && atual.tipo === TIPO.IDENT) {
@@ -811,60 +813,65 @@
         return String(Number(n.toFixed(6)));
     }
 
-    function avaliarNo(node, inputs, passos) {
+    function avaliarNo(node, inputs, passos, trilha = null, caminho = "root") {
         switch (node.tipo) {
             case "Numero":
                 return node.valor;
             case "Variavel":
                 return resolverVariavel(node.nome, inputs);
             case "Soma": {
-                const res = avaliarNo(node.esquerda, inputs, passos) + avaliarNo(node.direita, inputs, passos);
+                const res = avaliarNo(node.esquerda, inputs, passos, trilha, caminho) + avaliarNo(node.direita, inputs, passos, trilha, caminho);
                 if (passos) passos.push({ expressao: formatarExprLimpa(node), resultado: formatarNumPasso(res), tipo: "OPERACAO" });
                 return res;
             }
             case "Subtracao": {
-                const res = avaliarNo(node.esquerda, inputs, passos) - avaliarNo(node.direita, inputs, passos);
+                const res = avaliarNo(node.esquerda, inputs, passos, trilha, caminho) - avaliarNo(node.direita, inputs, passos, trilha, caminho);
                 if (passos) passos.push({ expressao: formatarExprLimpa(node), resultado: formatarNumPasso(res), tipo: "OPERACAO" });
                 return res;
             }
             case "Multiplicacao": {
-                const res = avaliarNo(node.esquerda, inputs, passos) * avaliarNo(node.direita, inputs, passos);
+                const res = avaliarNo(node.esquerda, inputs, passos, trilha, caminho) * avaliarNo(node.direita, inputs, passos, trilha, caminho);
                 if (passos) passos.push({ expressao: formatarExprLimpa(node), resultado: formatarNumPasso(res), tipo: "OPERACAO" });
                 return res;
             }
             case "Divisao": {
-                const esq = avaliarNo(node.esquerda, inputs, passos);
-                const divisor = avaliarNo(node.direita, inputs, passos);
+                const divisor = avaliarNo(node.direita, inputs, passos, trilha, caminho);
                 if (divisor === 0) {
                     throw new ErroDeFormula("Divisão por zero na fórmula");
                 }
+                const esq = avaliarNo(node.esquerda, inputs, passos, trilha, caminho);
                 const res = esq / divisor;
                 if (passos) passos.push({ expressao: formatarExprLimpa(node), resultado: formatarNumPasso(res), tipo: "OPERACAO" });
                 return res;
             }
             case "Maior":
-                return avaliarNo(node.esquerda, inputs, passos) > avaliarNo(node.direita, inputs, passos);
+                return avaliarNo(node.esquerda, inputs, passos, trilha, caminho) > avaliarNo(node.direita, inputs, passos, trilha, caminho);
             case "Menor":
-                return avaliarNo(node.esquerda, inputs, passos) < avaliarNo(node.direita, inputs, passos);
+                return avaliarNo(node.esquerda, inputs, passos, trilha, caminho) < avaliarNo(node.direita, inputs, passos, trilha, caminho);
             case "MaiorIgual":
-                return avaliarNo(node.esquerda, inputs, passos) >= avaliarNo(node.direita, inputs, passos);
+                return avaliarNo(node.esquerda, inputs, passos, trilha, caminho) >= avaliarNo(node.direita, inputs, passos, trilha, caminho);
             case "MenorIgual":
-                return avaliarNo(node.esquerda, inputs, passos) <= avaliarNo(node.direita, inputs, passos);
+                return avaliarNo(node.esquerda, inputs, passos, trilha, caminho) <= avaliarNo(node.direita, inputs, passos, trilha, caminho);
             case "Igual":
-                return Math.abs(avaliarNo(node.esquerda, inputs, passos) - avaliarNo(node.direita, inputs, passos)) < 1e-10;
+                return Math.abs(avaliarNo(node.esquerda, inputs, passos, trilha, caminho) - avaliarNo(node.direita, inputs, passos, trilha, caminho)) < 1e-10;
             case "Diferente":
-                return Math.abs(avaliarNo(node.esquerda, inputs, passos) - avaliarNo(node.direita, inputs, passos)) >= 1e-10;
+                return Math.abs(avaliarNo(node.esquerda, inputs, passos, trilha, caminho) - avaliarNo(node.direita, inputs, passos, trilha, caminho)) >= 1e-10;
             case "LogicoE":
-                return Boolean(avaliarNo(node.esquerda, inputs, passos)) && Boolean(avaliarNo(node.direita, inputs, passos));
+                return Boolean(avaliarNo(node.esquerda, inputs, passos, trilha, caminho)) && Boolean(avaliarNo(node.direita, inputs, passos, trilha, caminho));
             case "LogicoOu":
-                return Boolean(avaliarNo(node.esquerda, inputs, passos)) || Boolean(avaliarNo(node.direita, inputs, passos));
+                return Boolean(avaliarNo(node.esquerda, inputs, passos, trilha, caminho)) || Boolean(avaliarNo(node.direita, inputs, passos, trilha, caminho));
             case "LogicoNao":
-                return !Boolean(avaliarNo(node.expr, inputs, passos));
+                return !Boolean(avaliarNo(node.expr, inputs, passos, trilha, caminho));
             case "Bloco": {
                 const ctxLocal = Object.assign({}, inputs || {});
-                for (const attr of node.declaracoes) {
-                    const val = avaliarNo(attr.valor, ctxLocal, passos);
+                for (let i = 0; i < node.declaracoes.length; i++) {
+                    const attr = node.declaracoes[i];
+                    const defPath = `${caminho}.def[${i}]`;
+                    const val = avaliarNo(attr.valor, ctxLocal, passos, trilha, defPath);
                     ctxLocal[attr.nome] = val;
+                    if (trilha) {
+                        trilha.variaveis[defPath] = formatarNumPasso(val);
+                    }
                     if (passos) {
                         passos.push({
                             expressao: `DEFINIR ${attr.nome} = ${formatarExprLimpa(attr.valor)}`,
@@ -873,12 +880,17 @@
                         });
                     }
                 }
-                return avaliarNo(node.resultado, ctxLocal, passos);
+                return avaliarNo(node.resultado, ctxLocal, passos, trilha, `${caminho}.res`);
             }
             case "Funcao": {
                 const fn = node.nome.toLowerCase();
                 if (fn === "if" || fn === "se") {
-                    const cond = Boolean(avaliarNo(node.args[0], inputs, passos));
+                    const cond = Boolean(avaliarNo(node.args[0], inputs, passos, trilha, `${caminho}.cond`));
+                    const proxCaminho = cond ? `${caminho}.t` : `${caminho}.f`;
+                    if (trilha) {
+                        trilha.condicoes[caminho] = cond;
+                        trilha.caminhosAtivos.push(proxCaminho);
+                    }
                     if (passos) {
                         passos.push({
                             expressao: `Condição: ${formatarExprLimpa(node.args[0])}`,
@@ -886,25 +898,27 @@
                             tipo: "CONDICAO"
                         });
                     }
-                    return cond ? avaliarNo(node.args[1], inputs, passos) : avaliarNo(node.args[2], inputs, passos);
+                    return cond
+                        ? avaliarNo(node.args[1], inputs, passos, trilha, proxCaminho)
+                        : avaliarNo(node.args[2], inputs, passos, trilha, proxCaminho);
                 }
                 let res;
                 if (fn === "media") {
-                    const soma = node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs, passos), 0);
+                    const soma = node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs, passos, trilha, caminho), 0);
                     res = soma / node.args.length;
                 } else if (fn === "soma" || fn === "sum") {
-                    res = node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs, passos), 0);
+                    res = node.args.reduce((acc, arg) => acc + avaliarNo(arg, inputs, passos, trilha, caminho), 0);
                 } else if (fn === "limitar" || fn === "clamp") {
-                    const val = avaliarNo(node.args[0], inputs, passos);
-                    const minVal = avaliarNo(node.args[1], inputs, passos);
-                    const maxVal = avaliarNo(node.args[2], inputs, passos);
+                    const val = avaliarNo(node.args[0], inputs, passos, trilha, caminho);
+                    const minVal = avaliarNo(node.args[1], inputs, passos, trilha, caminho);
+                    const maxVal = avaliarNo(node.args[2], inputs, passos, trilha, caminho);
                     res = Math.max(minVal, Math.min(maxVal, val));
                 } else if (fn === "media_maiores") {
-                    const qtd = Math.round(avaliarNo(node.args[0], inputs, passos));
+                    const qtd = Math.round(avaliarNo(node.args[0], inputs, passos, trilha, caminho));
                     if (qtd <= 0) {
                         throw new ErroDeFormula("A quantidade em MEDIA_MAIORES deve ser maior que zero");
                     }
-                    const valores = node.args.slice(1).map(arg => avaliarNo(arg, inputs, passos));
+                    const valores = node.args.slice(1).map(arg => avaliarNo(arg, inputs, passos, trilha, caminho));
                     valores.sort((a, b) => b - a);
                     const n = Math.min(qtd, valores.length);
                     const soma = valores.slice(0, n).reduce((acc, v) => acc + v, 0);
@@ -913,8 +927,8 @@
                     let somaPonderada = 0;
                     let somaPesos = 0;
                     for (let i = 0; i < node.args.length; i += 2) {
-                        const val = avaliarNo(node.args[i], inputs, passos);
-                        const peso = avaliarNo(node.args[i + 1], inputs, passos);
+                        const val = avaliarNo(node.args[i], inputs, passos, trilha, caminho);
+                        const peso = avaliarNo(node.args[i + 1], inputs, passos, trilha, caminho);
                         somaPonderada += val * peso;
                         somaPesos += peso;
                     }
@@ -923,23 +937,23 @@
                     }
                     res = somaPonderada / somaPesos;
                 } else if (fn === "min" || fn === "minimo" || fn === "mínimo" || fn === "menor") {
-                    res = Math.min(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
+                    res = Math.min(...node.args.map(arg => avaliarNo(arg, inputs, passos, trilha, caminho)));
                 } else if (fn === "max" || fn === "maximo" || fn === "máximo" || fn === "maior") {
-                    res = Math.max(...node.args.map(arg => avaliarNo(arg, inputs, passos)));
+                    res = Math.max(...node.args.map(arg => avaliarNo(arg, inputs, passos, trilha, caminho)));
                 } else if (fn === "se_vazio") {
                     try {
-                        const val = avaliarNo(node.args[0], inputs, passos);
+                        const val = avaliarNo(node.args[0], inputs, passos, trilha, caminho);
                         if (val === null || val === undefined || Number.isNaN(val)) {
-                            res = avaliarNo(node.args[1], inputs, passos);
+                            res = avaliarNo(node.args[1], inputs, passos, trilha, caminho);
                         } else {
                             res = val;
                         }
                     } catch (_e) {
-                        res = avaliarNo(node.args[1], inputs, passos);
+                        res = avaliarNo(node.args[1], inputs, passos, trilha, caminho);
                     }
                 } else if (fn === "round" || fn === "arred") {
-                    const val = avaliarNo(node.args[0], inputs, passos);
-                    const casas = node.args.length > 1 ? Math.round(avaliarNo(node.args[1], inputs, passos)) : 0;
+                    const val = avaliarNo(node.args[0], inputs, passos, trilha, caminho);
+                    const casas = node.args.length > 1 ? Math.round(avaliarNo(node.args[1], inputs, passos, trilha, caminho)) : 0;
                     res = arredondar(val, casas, "HALF_UP");
                 } else {
                     throw new ErroDeFormula(`A função '${node.nome}' não existe`);
@@ -967,7 +981,8 @@
             return {
                 valida: true,
                 descricao: descrever(ast),
-                variaveis: Array.from(variaveis)
+                variaveis: Array.from(variaveis),
+                ast
             };
         } catch (erro) {
             if (erro instanceof ErroDeFormula) {
@@ -982,7 +997,8 @@
             const tokens = new Lexer(formula).tokens();
             const ast = new Parser(tokens).parse();
             const passos = [];
-            const bruto = avaliarNo(ast, inputs || {}, passos);
+            const trilha = { variaveis: {}, condicoes: {}, caminhosAtivos: [] };
+            const bruto = avaliarNo(ast, inputs || {}, passos, trilha, "root");
             if (typeof bruto !== "number" || !Number.isFinite(bruto)) {
                 throw new ErroDeFormula("A expressão não resultou em um valor numérico válido");
             }
@@ -999,7 +1015,8 @@
             return {
                 ok: true,
                 resultado: finalVal,
-                passos
+                passos,
+                trilha
             };
         } catch (erro) {
             if (erro instanceof ErroDeFormula) {

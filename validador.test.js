@@ -144,3 +144,35 @@ test("memorial de cálculo registra variáveis e condições", () => {
     assert.ok(res.passos.some(p => p.tipo === "VARIAVEL" && p.expressao.startsWith("DEFINIR m")));
     assert.ok(res.passos.some(p => p.tipo === "CONDICAO"));
 });
+
+test("validarFormula expõe AST com flag de porcentagem", () => {
+    const res = validarFormula("P1 * 30% + P2 * 70%");
+    assert.equal(res.valida, true);
+    assert.equal(res.ast.tipo, "Soma");
+    assert.equal(res.ast.esquerda.direita.porcentagem, true);
+    assert.equal(res.ast.esquerda.direita.valor, 0.3);
+});
+
+test("avaliarFormula retorna trilha estruturada por caminho da AST", () => {
+    const f = `
+        DEFINIR media_provas = MEDIA_PONDERADA(P1, 2, P2, 3)
+        DEFINIR nota_bonus = LIMITAR(media_provas + SE_VAZIO(BONUS, 0), 0, 10)
+        SE FREQ < 75 ENTAO
+          RETORNAR 0
+        SENAO SE nota_bonus >= 7 ENTAO
+          RETORNAR nota_bonus
+        SENAO
+          DEFINIR pos = MEDIA(nota_bonus, SE_VAZIO(EXAME, 0))
+          RETORNAR MAIOR(nota_bonus, pos)
+        FIM
+    `;
+    const r = avaliarFormula(f, { P1: 5, P2: 5, BONUS: 0.5, FREQ: 80, EXAME: 7.5 }, RP1);
+    assert.equal(r.ok, true);
+    assert.equal(r.resultado, 6.5);
+    assert.equal(r.trilha.variaveis["root.def[0]"], "5");
+    assert.equal(r.trilha.variaveis["root.def[1]"], "5.5");
+    assert.equal(r.trilha.variaveis["root.res.f.f.def[0]"], "6.5");
+    assert.equal(r.trilha.condicoes["root.res"], false);
+    assert.equal(r.trilha.condicoes["root.res.f"], false);
+    assert.deepEqual(r.trilha.caminhosAtivos, ["root.res.f", "root.res.f.f"]);
+});
