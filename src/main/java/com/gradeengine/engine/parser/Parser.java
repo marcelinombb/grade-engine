@@ -57,7 +57,7 @@ public final class Parser {
         if (peek() != null && peek().is(TipoToken.RETORNAR)) {
             advance(); // consome RETORNAR opcional
             Token aposRetornar = peek();
-            if (aposRetornar == null || aposRetornar.is(TipoToken.SENAO) || aposRetornar.is(TipoToken.FIM)) {
+            if (aposRetornar == null || aposRetornar.is(TipoToken.SENAO) || aposRetornar.is(TipoToken.QUANDO) || aposRetornar.is(TipoToken.FIM)) {
                 throw new ErroDeParse.ArgumentoInvalido("Esperada expressão após RETORNAR");
             }
         }
@@ -107,6 +107,44 @@ public final class Parser {
         return new Expr.Funcao("se", List.of(condicao, ramoVerdadeiro, ramoFalso));
     }
 
+    private Expr parseBlocoCaso() throws ErroDeParse {
+        List<Expr.Quando> ramos = new ArrayList<>();
+        while (peek() != null && peek().is(TipoToken.QUANDO)) {
+            advance(); // consome QUANDO
+            Expr condicao = logicaOu();
+            if (!Expr.isComparacao(condicao)) {
+                throw new ErroDeParse.ArgumentoInvalido("A condição após QUANDO deve ser uma comparação");
+            }
+
+            Token entaoTok = peek();
+            if (entaoTok == null || !entaoTok.is(TipoToken.ENTAO)) {
+                throw new ErroDeParse.ArgumentoInvalido("Esperado ENTAO após a condição do QUANDO");
+            }
+            advance(); // consome ENTAO
+
+            Expr resultado = bloco();
+            ramos.add(new Expr.Quando(condicao, resultado));
+        }
+
+        if (ramos.isEmpty()) {
+            throw new ErroDeParse.ArgumentoInvalido("Esperado ao menos um ramo QUANDO após CASO");
+        }
+
+        Token senaoTok = peek();
+        if (senaoTok == null || !senaoTok.is(TipoToken.SENAO)) {
+            throw new ErroDeParse.ArgumentoInvalido("Esperado SENAO no bloco CASO ... QUANDO");
+        }
+        advance(); // consome SENAO
+
+        Expr senao = bloco();
+
+        if (peek() != null && peek().is(TipoToken.FIM)) {
+            advance(); // consome FIM opcional
+        }
+
+        return new Expr.Caso(List.copyOf(ramos), senao);
+    }
+
     private Expr fator() throws ErroDeParse {
         profundidadeAtual++;
         if (profundidadeAtual > PROFUNDIDADE_MAXIMA) {
@@ -133,6 +171,11 @@ public final class Parser {
         if (atual.is(TipoToken.TEXTO)) {
             advance();
             return new Expr.Texto(atual.texto());
+        }
+
+        if (atual.is(TipoToken.CASO)) {
+            advance();
+            return parseBlocoCaso();
         }
 
         if (atual.is(TipoToken.IDENTIFICADOR)) {

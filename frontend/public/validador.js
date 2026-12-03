@@ -67,6 +67,8 @@
         DEFINIR: "DEFINIR",
         ENTAO: "ENTAO",
         SENAO: "SENAO",
+        CASO: "CASO",
+        QUANDO: "QUANDO",
         FIM: "FIM",
         RETORNAR: "RETORNAR",
     });
@@ -219,7 +221,9 @@
             if (norm === "definir") return token(TIPO.DEFINIR);
             if (norm === "entao" || norm === "então") return token(TIPO.ENTAO);
             if (norm === "senao" || norm === "senão") return token(TIPO.SENAO);
-            if (norm === "fim" || norm === "fim_se") return token(TIPO.FIM);
+            if (norm === "caso") return token(TIPO.CASO);
+            if (norm === "quando") return token(TIPO.QUANDO);
+            if (norm === "fim" || norm === "fim_se" || norm === "fim_caso") return token(TIPO.FIM);
             if (norm === "retornar") return token(TIPO.RETORNAR);
             return token(TIPO.IDENT, identifier);
         }
@@ -353,7 +357,7 @@
             if (this.peek() && this.peek().tipo === TIPO.RETORNAR) {
                 this.advance(); // consome RETORNAR opcional
                 const apos = this.peek();
-                if (!apos || apos.tipo === TIPO.SENAO || apos.tipo === TIPO.FIM) {
+                if (!apos || apos.tipo === TIPO.SENAO || apos.tipo === TIPO.QUANDO || apos.tipo === TIPO.FIM) {
                     throw new ErroDeFormula("Esperada expressão após RETORNAR");
                 }
             }
@@ -404,6 +408,44 @@
             return expr("Funcao", { nome: "se", args: [condicao, ramoVerdadeiro, ramoFalso] });
         }
 
+        parseBlocoCaso() {
+            const ramos = [];
+            while (this.peek() && this.peek().tipo === TIPO.QUANDO) {
+                this.advance(); // consome QUANDO
+                const condicao = this.logicaOu();
+                if (!isCondicaoValida(condicao)) {
+                    throw new ErroDeFormula("A condição após QUANDO deve ser uma comparação");
+                }
+
+                const entaoTok = this.peek();
+                if (!entaoTok || entaoTok.tipo !== TIPO.ENTAO) {
+                    throw new ErroDeFormula("Esperado ENTAO após a condição do QUANDO");
+                }
+                this.advance(); // consome ENTAO
+
+                const resultado = this.bloco();
+                ramos.push({ condicao, resultado });
+            }
+
+            if (ramos.length === 0) {
+                throw new ErroDeFormula("Esperado ao menos um ramo QUANDO após CASO");
+            }
+
+            const senaoTok = this.peek();
+            if (!senaoTok || senaoTok.tipo !== TIPO.SENAO) {
+                throw new ErroDeFormula("Esperado SENAO no bloco CASO ... QUANDO");
+            }
+            this.advance(); // consome SENAO
+
+            const senao = this.bloco();
+
+            if (this.peek() && this.peek().tipo === TIPO.FIM) {
+                this.advance(); // consome FIM opcional
+            }
+
+            return expr("Caso", { ramos, senao });
+        }
+
         fator() {
             this.profundidadeAtual += 1;
             if (this.profundidadeAtual > PROFUNDIDADE_MAXIMA) {
@@ -429,6 +471,11 @@
             if (atual && atual.tipo === TIPO.STRING) {
                 this.advance();
                 return expr("Texto", { valor: atual.valor });
+            }
+
+            if (atual && atual.tipo === TIPO.CASO) {
+                this.advance();
+                return this.parseBlocoCaso();
             }
 
             if (atual && atual.tipo === TIPO.IDENT) {
@@ -719,6 +766,12 @@
                 const decls = node.declaracoes.map(a => `DEFINIR ${a.nome} = ${descrever(a.valor)}`).join("; ");
                 return `${decls}; ${descrever(node.resultado)}`;
             }
+            case "Caso": {
+                const quandoStr = node.ramos
+                    .map(q => `QUANDO ${descrever(q.condicao)} ENTAO ${descrever(q.resultado)}`)
+                    .join(" ");
+                return `CASO ${quandoStr} SENAO ${descrever(node.senao)} FIM`;
+            }
             case "LogicoNao":
                 return `NAO (${descrever(node.expr)})`;
             case "Funcao": {
@@ -752,6 +805,14 @@
                     locaisBloco.add(attr.nome.toLowerCase());
                 }
                 coletarVariaveis(node.resultado, acumulador, locaisBloco);
+                break;
+            }
+            case "Caso": {
+                for (const ramo of node.ramos) {
+                    coletarVariaveis(ramo.condicao, acumulador, locais);
+                    coletarVariaveis(ramo.resultado, acumulador, locais);
+                }
+                coletarVariaveis(node.senao, acumulador, locais);
                 break;
             }
             case "LogicoNao":
@@ -812,6 +873,29 @@
                 }
                 return inferirTipo(node.resultado);
             }
+            case "Caso": {
+                let tipoEsperado = null;
+                for (const ramo of node.ramos) {
+                    if (inferirTipo(ramo.condicao) !== "NUMERIC") {
+                        throw new ErroDeFormula("Comparação exige valores numéricos");
+                    }
+                    const tipoRamo = inferirTipo(ramo.resultado);
+                    if (tipoEsperado === null) {
+                        tipoEsperado = tipoRamo;
+                    } else if (tipoRamo !== tipoEsperado) {
+                        throw new ErroDeFormula(
+                            "Os ramos de CASO devem retornar o mesmo tipo (não é permitido misturar texto e número)"
+                        );
+                    }
+                }
+                const tipoSenao = inferirTipo(node.senao);
+                if (tipoEsperado !== null && tipoSenao !== tipoEsperado) {
+                    throw new ErroDeFormula(
+                        "Os ramos de CASO devem retornar o mesmo tipo (não é permitido misturar texto e número)"
+                    );
+                }
+                return tipoSenao;
+            }
             case "Funcao": {
                 const fn = node.nome.toLowerCase();
                 if (fn === "se" || fn === "if") {
@@ -850,6 +934,13 @@
                     coletarLiteraisTexto(attr.valor, acumulador);
                 }
                 coletarLiteraisTexto(node.resultado, acumulador);
+                break;
+            case "Caso":
+                for (const ramo of node.ramos) {
+                    coletarLiteraisTexto(ramo.condicao, acumulador);
+                    coletarLiteraisTexto(ramo.resultado, acumulador);
+                }
+                coletarLiteraisTexto(node.senao, acumulador);
                 break;
             case "LogicoNao":
                 coletarLiteraisTexto(node.expr, acumulador);
@@ -941,6 +1032,8 @@
                 return node.nome;
             case "Bloco":
                 return node.declaracoes.map(a => `DEFINIR ${a.nome} = ${formatarExprLimpa(a.valor)}`).join("; ") + "; " + formatarExprLimpa(node.resultado);
+            case "Caso":
+                return "CASO " + node.ramos.map(q => `QUANDO ${formatarExprLimpa(q.condicao)} ENTAO ${formatarExprLimpa(q.resultado)}`).join(" ") + ` SENAO ${formatarExprLimpa(node.senao)} FIM`;
             case "LogicoNao":
                 return `NAO (${formatarExprLimpa(node.expr)})`;
             case "Funcao":
@@ -1031,6 +1124,35 @@
                     }
                 }
                 return avaliarNo(node.resultado, ctxLocal, passos, trilha, `${caminho}.res`);
+            }
+            case "Caso": {
+                for (let i = 0; i < node.ramos.length; i++) {
+                    const ramo = node.ramos[i];
+                    const condKey = `${caminho}.q[${i}]`;
+                    const cond = Boolean(avaliarNo(ramo.condicao, inputs, passos, trilha, `${condKey}.cond`));
+                    if (trilha) {
+                        trilha.condicoes[condKey] = cond;
+                    }
+                    if (passos) {
+                        passos.push({
+                            expressao: `Quando: ${formatarExprLimpa(ramo.condicao)}`,
+                            resultado: cond ? "VERDADEIRO → ramo selecionado" : "FALSO → próximo ramo",
+                            tipo: "CONDICAO"
+                        });
+                    }
+                    if (cond) {
+                        const ramoPath = `${condKey}.t`;
+                        if (trilha) {
+                            trilha.caminhosAtivos.push(ramoPath);
+                        }
+                        return avaliarNo(ramo.resultado, inputs, passos, trilha, ramoPath);
+                    }
+                }
+                const senaoPath = `${caminho}.else`;
+                if (trilha) {
+                    trilha.caminhosAtivos.push(senaoPath);
+                }
+                return avaliarNo(node.senao, inputs, passos, trilha, senaoPath);
             }
             case "Funcao": {
                 const fn = node.nome.toLowerCase();

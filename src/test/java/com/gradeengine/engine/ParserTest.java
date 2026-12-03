@@ -13,6 +13,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 public class ParserTest {
 
@@ -278,5 +279,49 @@ public class ParserTest {
     void deveRejeitarLiteralTextualInvalidoOuRetornarVazio() {
         assertThrows(ErroLexico.TextoNaoFechado.class, () -> new Lexer("RETORNAR \"APROVADO").tokens());
         assertThrows(ErroDeParse.ArgumentoInvalido.class, () -> new Parser(new Lexer("RETORNAR").tokens()).parse());
+        assertThrows(ErroDeParse.ArgumentoInvalido.class, () -> new Parser(new Lexer("CASO QUANDO N1 >= 6 ENTAO RETORNAR QUANDO N1 >= 4 ENTAO 1 SENAO 0 FIM").tokens()).parse());
+    }
+
+    @Test
+    void deveParsearBlocoCasoQuandoNumericoECategorico() throws Exception {
+        String numerico = """
+            CASO
+              QUANDO N1 >= 9 ENTAO
+                DEFINIR bonus = 1
+                RETORNAR N1 + bonus
+              QUANDO N1 >= 6 ENTAO
+                RETORNAR N1
+              SENAO
+                RETORNAR 0
+            FIM
+            """;
+        Expr astNum = new Parser(new Lexer(numerico).tokens()).parse();
+        assertTrue(astNum instanceof Expr.Caso);
+        Expr.Caso casoNum = (Expr.Caso) astNum;
+        assertEquals(2, casoNum.ramos().size());
+        assertTrue(casoNum.ramos().get(0).resultado() instanceof Expr.Bloco);
+
+        String semFim = """
+            CASO
+              QUANDO FREQ < 75 ENTAO "SR"
+              QUANDO N1 >= 9 ENTAO "SS"
+              SENAO "MM"
+            """;
+        Expr astCat = new Parser(new Lexer(semFim).tokens()).parse();
+        assertTrue(astCat instanceof Expr.Caso);
+        assertEquals(2, ((Expr.Caso) astCat).ramos().size());
+        assertEquals(new Expr.Texto("MM"), ((Expr.Caso) astCat).senao());
+    }
+
+    @Test
+    void deveRejeitarBlocoCasoMalFormado() {
+        assertThrows(ErroDeParse.ArgumentoInvalido.class,
+            () -> new Parser(new Lexer("CASO SENAO 0 FIM").tokens()).parse());
+        assertThrows(ErroDeParse.ArgumentoInvalido.class,
+            () -> new Parser(new Lexer("CASO QUANDO N1 ENTAO 1 SENAO 0 FIM").tokens()).parse());
+        assertThrows(ErroDeParse.ArgumentoInvalido.class,
+            () -> new Parser(new Lexer("CASO QUANDO N1 >= 6 1 SENAO 0 FIM").tokens()).parse());
+        assertThrows(ErroDeParse.ArgumentoInvalido.class,
+            () -> new Parser(new Lexer("CASO QUANDO N1 >= 6 ENTAO 1 FIM").tokens()).parse());
     }
 }

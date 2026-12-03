@@ -702,3 +702,27 @@ Até então, toda fórmula do Grade Engine produzia exclusivamente `BigDecimal`.
 * **Texto como valor de primeira classe** (`DEFINIR X = "A"`, comparação texto-a-texto, variáveis textuais): descartada na v1 por exigir `ContextoDeCalculo` polimórfico, sistema de tipos completo e inviabilizar verificação estática simples de `allowedOutputs`.
 * **Resultado composto `{ nota, situacao }` em uma única fórmula:** descartada porque acopla o cálculo da nota ao cálculo de situação, dificultando reutilização, auditoria separada e governança independente.
 * **Generalização invasiva de `AvaliadorDecimal` e `Funcao` para `ValorFormula`:** descartada por propagar um tipo união por todas as funções numéricas com risco desproporcional ao escopo.
+
+---
+
+### ADR 034: Estrutura de Decisão `CASO ... QUANDO ... ENTAO ... SENAO ... FIM`
+
+* **Data:** 03/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+Com a introdução de fórmulas categóricas (ADR 033) e tabelas de conversão em menções/conceitos (`"SS"`, `"MS"`, `"MM"`, `"MI"`, `"II"`, `"SR"` ou `"A"`, `"B"`, `"C"`, `"D"`), cadeias extensas de `SE ... ENTAO ... SENAO SE ... FIM` tornam-se verbosas para leitura e auditoria pedagógica.
+
+#### Decisão
+1. **Gramática Estruturada `CASO / QUANDO`:**
+   * Adicionados os tokens `CASO` e `QUANDO` (e alias `FIM_CASO` para `FIM`) no `Lexer` Java e no `validador.js`.
+   * Sintaxe: `CASO (QUANDO <condicao> ENTAO <bloco>)+ SENAO <bloco> FIM?`, exigindo ao menos um ramo `QUANDO`, condição comparativa/lógica válida e ramo padrão `SENAO` obrigatório para preservar totalidade determinística.
+2. **Nó Dedicado de AST (`Expr.Caso`):**
+   * Em vez de desaçucarar para `SE` aninhados durante o parsing, foi criado o nó `Expr.Caso(List<Quando> ramos, Expr senao)` (e equivalente `{ tipo: 'Caso', ramos, senao }` no `validador.js`).
+   * Isso preserva *round-trip* fiel com o bloco visual `ge_caso_quando` no Blockly, mantém mensagens de erro específicas de `CASO`/`QUANDO` e registra passos claros na trilha de auditoria (`PassoDeCalculo`: `"Quando: ..."`).
+3. **Semântica, Inferência de Tipo e Curto-Circuito:**
+   * `InferidorDeTipo` (e `inferirTipo` em JS) valida que todas as condições `QUANDO` são numéricas/comparativas e que todos os ramos `QUANDO` e `SENAO` produzem o mesmo `TipoValor` (`NUMERIC` ou `TEXT`).
+   * `AvaliadorDecimal` e `AvaliadorFormula` avaliam os ramos em ordem com curto-circuito, executando apenas o primeiro ramo verdadeiro ou o `SENAO`.
+4. **Bloco Visual `ge_caso_quando` no Formula Studio:**
+   * Adicionado o bloco dinâmico `ge_caso_quando` (com botões `+ Quando` / `− Remover quando`), mapeamento bidirecional em `ast-to-blockly.ts` e `dsl-code-generator.ts`, e chip de inserção rápida no editor de código.
+

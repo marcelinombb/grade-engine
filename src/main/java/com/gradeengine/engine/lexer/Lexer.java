@@ -153,7 +153,9 @@ public final class Lexer {
             case "retornar" -> Token.RETORNAR;
             case "entao", "então" -> Token.ENTAO;
             case "senao", "senão" -> Token.SENAO;
-            case "fim", "fim_se" -> Token.FIM;
+            case "caso" -> Token.CASO;
+            case "quando" -> Token.QUANDO;
+            case "fim", "fim_se", "fim_caso" -> Token.FIM;
             default -> Token.identificador(texto);
         };
     }

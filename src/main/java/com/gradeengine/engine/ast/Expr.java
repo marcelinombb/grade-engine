@@ -33,6 +33,8 @@ public sealed interface Expr {
     record LogicoNao(Expr expr) implements Expr {}
     record Atribuicao(String nome, Expr valor) {}
     record Bloco(List<Atribuicao> declaracoes, Expr resultado) implements Expr {}
+    record Quando(Expr condicao, Expr resultado) {}
+    record Caso(List<Quando> ramos, Expr senao) implements Expr {}
     record Funcao(String nome, List<Expr> args) implements Expr {}
 
     static Optional<Funcao> asChamada(Expr expr) {
@@ -86,6 +88,13 @@ public sealed interface Expr {
                 }
                 coletarVariaveis(b.resultado(), acumulador, locaisBloco);
             }
+            case Caso c -> {
+                for (Quando q : c.ramos()) {
+                    coletarVariaveis(q.condicao(), acumulador, locais);
+                    coletarVariaveis(q.resultado(), acumulador, locais);
+                }
+                coletarVariaveis(c.senao(), acumulador, locais);
+            }
             case Funcao f -> f.args().forEach(arg -> coletarVariaveis(arg, acumulador, locais));
         }
     }
@@ -128,6 +137,12 @@ public sealed interface Expr {
                     .map(a -> "DEFINIR " + a.nome() + " = " + descrever(a.valor()))
                     .collect(Collectors.joining("; "));
                 yield decls + "; " + descrever(b.resultado());
+            }
+            case Caso c -> {
+                String quandoStr = c.ramos().stream()
+                    .map(q -> "QUANDO " + descrever(q.condicao()) + " ENTAO " + descrever(q.resultado()))
+                    .collect(Collectors.joining(" "));
+                yield "CASO " + quandoStr + " SENAO " + descrever(c.senao()) + " FIM";
             }
             case Funcao f -> {
                 String argsStr = f.args().stream().map(Expr::descrever).collect(Collectors.joining(", "));

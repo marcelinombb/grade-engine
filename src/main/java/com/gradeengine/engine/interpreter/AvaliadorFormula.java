@@ -92,6 +92,25 @@ public final class AvaliadorFormula {
                 }
                 yield avaliarCategorico(b.resultado(), ctxLocal, catalogo, passos);
             }
+            case Expr.Caso c -> {
+                for (Expr.Quando ramo : c.ramos()) {
+                    boolean cond = AvaliadorCondicao.avaliar(
+                        ramo.condicao(),
+                        sub -> AvaliadorDecimal.avaliarInterno(sub, contexto, catalogo, passos)
+                    );
+                    if (passos != null) {
+                        passos.add(new PassoDeCalculo(
+                            "Quando: " + AvaliadorDecimal.formatarExpr(ramo.condicao()),
+                            cond ? "VERDADEIRO → ramo selecionado" : "FALSO → próximo ramo",
+                            "CONDICAO"
+                        ));
+                    }
+                    if (cond) {
+                        yield avaliarCategorico(ramo.resultado(), contexto, catalogo, passos);
+                    }
+                }
+                yield avaliarCategorico(c.senao(), contexto, catalogo, passos);
+            }
             case Expr.Funcao f -> {
                 String nome = f.nome().toLowerCase(Locale.ROOT);
                 if (!"se".equals(nome) && !"if".equals(nome)) {

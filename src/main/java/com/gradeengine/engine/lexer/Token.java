@@ -22,6 +22,8 @@ public record Token(TipoToken tipo, String texto, double valorNumero) {
     public static final Token RETORNAR = new Token(TipoToken.RETORNAR, "RETORNAR", 0.0);
     public static final Token ENTAO = new Token(TipoToken.ENTAO, "ENTAO", 0.0);
     public static final Token SENAO = new Token(TipoToken.SENAO, "SENAO", 0.0);
+    public static final Token CASO = new Token(TipoToken.CASO, "CASO", 0.0);
+    public static final Token QUANDO = new Token(TipoToken.QUANDO, "QUANDO", 0.0);
     public static final Token FIM = new Token(TipoToken.FIM, "FIM", 0.0);
 
     // Aliases para compatibilidade / ergonomia

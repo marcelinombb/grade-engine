@@ -16,6 +16,7 @@ export type AstNode =
   | { tipo: 'LogicoOu'; esquerda: AstNode; direita: AstNode }
   | { tipo: 'LogicoNao'; expr: AstNode }
   | { tipo: 'Bloco'; declaracoes: { nome: string; valor: AstNode }[]; resultado: AstNode }
+  | { tipo: 'Caso'; ramos: { condicao: AstNode; resultado: AstNode }[]; senao: AstNode }
   | { tipo: 'Funcao'; nome: string; args: AstNode[] };
 
 export interface TrilhaExecucaoVisual {

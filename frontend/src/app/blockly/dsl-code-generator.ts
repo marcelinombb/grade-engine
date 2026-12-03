@@ -160,6 +160,19 @@ function serializeStatements(first: Blockly.Block | null, indentLevel: number): 
       lines.push(...serializeStatements(blk.getInputTargetBlock('ELSE'), indentLevel + 1));
       lines.push(`${ind}FIM`);
       break;
+    } else if (blk.type === 'ge_caso_quando') {
+      const totalQuando = Math.max(1, countQuandoBranches(blk));
+      lines.push(`${ind}CASO`);
+      for (let i = 0; i < totalQuando; i++) {
+        const cond = evalValue(blk.getInputTargetBlock(`COND${i}`), ORDER_NONE);
+        const condStr = blk.getInputTargetBlock(`COND${i}`) ? cond : '1 = 1';
+        lines.push(`${ind}  QUANDO ${condStr} ENTAO`);
+        lines.push(...serializeStatements(blk.getInputTargetBlock(`DO${i}`), indentLevel + 2));
+      }
+      lines.push(`${ind}  SENAO`);
+      lines.push(...serializeStatements(blk.getInputTargetBlock('ELSE'), indentLevel + 2));
+      lines.push(`${ind}FIM`);
+      break;
     }
   }
   return lines;
@@ -168,6 +181,14 @@ function serializeStatements(first: Blockly.Block | null, indentLevel: number): 
 function countElseIfs(blk: Blockly.Block): number {
   let i = 0;
   while (blk.getInput(`COND${i + 1}`)) {
+    i++;
+  }
+  return i;
+}
+
+function countQuandoBranches(blk: Blockly.Block): number {
+  let i = 0;
+  while (blk.getInput(`COND${i}`)) {
     i++;
   }
   return i;

@@ -86,6 +86,29 @@ public final class InferidorDeTipo {
                 }
                 yield inferir(b.resultado());
             }
+            case Expr.Caso c -> {
+                TipoValor tipoEsperado = null;
+                for (Expr.Quando ramo : c.ramos()) {
+                    if (inferir(ramo.condicao()) != TipoValor.NUMERIC) {
+                        throw new ErroDeParse.TipoInvalido("Comparação exige valores numéricos");
+                    }
+                    TipoValor tipoRamo = inferir(ramo.resultado());
+                    if (tipoEsperado == null) {
+                        tipoEsperado = tipoRamo;
+                    } else if (tipoRamo != tipoEsperado) {
+                        throw new ErroDeParse.TipoInvalido(
+                            "Os ramos de CASO devem retornar o mesmo tipo (não é permitido misturar texto e número)"
+                        );
+                    }
+                }
+                TipoValor tipoSenao = inferir(c.senao());
+                if (tipoEsperado != null && tipoSenao != tipoEsperado) {
+                    throw new ErroDeParse.TipoInvalido(
+                        "Os ramos de CASO devem retornar o mesmo tipo (não é permitido misturar texto e número)"
+                    );
+                }
+                yield tipoSenao;
+            }
             case Expr.Funcao f -> inferirFuncao(f);
         };
     }
@@ -157,6 +180,13 @@ public final class InferidorDeTipo {
                     coletarLiterais(attr.valor(), acumulador);
                 }
                 coletarLiterais(b.resultado(), acumulador);
+            }
+            case Expr.Caso c -> {
+                for (Expr.Quando ramo : c.ramos()) {
+                    coletarLiterais(ramo.condicao(), acumulador);
+                    coletarLiterais(ramo.resultado(), acumulador);
+                }
+                coletarLiterais(c.senao(), acumulador);
             }
             case Expr.Funcao f -> f.args().forEach(arg -> coletarLiterais(arg, acumulador));
         }

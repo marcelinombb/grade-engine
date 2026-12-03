@@ -98,6 +98,12 @@ function formatarAstTexto(node: AstNode, paiOp?: string, ehDireita = false): str
       const decls = node.declaracoes.map(d => `DEFINIR ${d.nome} = ${formatarAstTexto(d.valor)}`);
       return [...decls, formatarAstTexto(node.resultado)].join('; ');
     }
+    case 'Caso': {
+      const ramos = node.ramos
+        .map(r => `QUANDO ${formatarAstTexto(r.condicao)} ENTAO ${formatarAstTexto(r.resultado)}`)
+        .join(' ');
+      return `CASO ${ramos} SENAO ${formatarAstTexto(node.senao)} FIM`;
+    }
     case 'Funcao':
       return `${node.nome.toUpperCase()}(${node.args.map(a => formatarAstTexto(a)).join(', ')})`;
   }
@@ -296,6 +302,19 @@ function converterCadeiaStatements(node: AstNode, ehCategorica: boolean): BlockJ
       extraState: { elseIfCount: Math.max(0, casos.length - 1) },
       inputs
     };
+  } else if (alvo.tipo === 'Caso') {
+    const inputs: Record<string, { block: BlockJson }> = {};
+    alvo.ramos.forEach((ramo, i) => {
+      inputs[`COND${i}`] = { block: converterExpr(ramo.condicao) };
+      inputs[`DO${i}`] = { block: converterCadeiaStatements(ramo.resultado, ehCategorica) };
+    });
+    inputs['ELSE'] = { block: converterCadeiaStatements(alvo.senao, ehCategorica) };
+
+    terminal = {
+      type: 'ge_caso_quando',
+      extraState: { quandoCount: Math.max(1, alvo.ramos.length) },
+      inputs
+    };
   } else {
     terminal = {
       type: 'ge_retornar',
@@ -333,6 +352,13 @@ function coletarAvisosTexto(node: AstNode, allowedOutputs: string[], warnings: s
       node.declaracoes.forEach(d => coletarAvisosTexto(d.valor, allowedOutputs, warnings));
       coletarAvisosTexto(node.resultado, allowedOutputs, warnings);
       break;
+    case 'Caso':
+      node.ramos.forEach(r => {
+        coletarAvisosTexto(r.condicao, allowedOutputs, warnings);
+        coletarAvisosTexto(r.resultado, allowedOutputs, warnings);
+      });
+      coletarAvisosTexto(node.senao, allowedOutputs, warnings);
+      break;
     case 'LogicoNao':
       coletarAvisosTexto(node.expr, allowedOutputs, warnings);
       break;
@@ -365,6 +391,8 @@ function astEhCategorica(node: AstNode): boolean {
       return true;
     case 'Bloco':
       return astEhCategorica(node.resultado);
+    case 'Caso':
+      return node.ramos.some(r => astEhCategorica(r.resultado)) || astEhCategorica(node.senao);
     case 'Funcao':
       return ehChamadaSe(node) && (astEhCategorica(node.args[1]) || astEhCategorica(node.args[2]));
     default:

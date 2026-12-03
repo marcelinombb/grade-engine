@@ -448,4 +448,53 @@ public class GradeEngineTest {
         assertEquals(numSim.resultado(), numAv.valor().comoDecimal());
         assertEquals(numSim.passos(), numAv.passos());
     }
+
+    @Test
+    void deveAvaliarCasoQuandoNumericoECategoricoComCurtoCircuitoETrilha() throws ErroDoMotor {
+        GradeEngine engine = new GradeEngine();
+
+        String formulaMencoes = """
+            DEFINIR mf = MEDIA(N1, N2)
+            CASO
+              QUANDO FREQ < 75 ENTAO RETORNAR "SR"
+              QUANDO mf >= 9 ENTAO RETORNAR "SS"
+              QUANDO mf >= 7 ENTAO RETORNAR "MS"
+              QUANDO mf >= 5 ENTAO RETORNAR "MM"
+              SENAO RETORNAR "II"
+            FIM
+            """;
+
+        ResultadoAvaliacao sr = engine.avaliarValorComTrilha(
+            formulaMencoes,
+            new ContextoDeCalculo().adicionar("N1", 10.0).adicionar("N2", 10.0).adicionar("FREQ", 60.0),
+            PoliticaArredondamento.padrao()
+        );
+        assertEquals("SR", sr.valor().comoTexto());
+        assertTrue(sr.passos().stream().anyMatch(p -> "CONDICAO".equals(p.tipo()) && p.resultado().contains("VERDADEIRO")));
+        assertEquals(1, sr.passos().stream().filter(p -> "CONDICAO".equals(p.tipo())).count());
+
+        ResultadoAvaliacao mm = engine.avaliarValorComTrilha(
+            formulaMencoes,
+            new ContextoDeCalculo().adicionar("N1", 5.0).adicionar("N2", 6.0).adicionar("FREQ", 80.0),
+            PoliticaArredondamento.padrao()
+        );
+        assertEquals("MM", mm.valor().comoTexto());
+        assertEquals(4, mm.passos().stream().filter(p -> "CONDICAO".equals(p.tipo())).count());
+
+        // Curto-circuito numérico: o ramo não escolhido contém divisão por zero e variável ausente
+        String formulaNumerica = """
+            CASO
+              QUANDO N1 >= 7 ENTAO N1
+              QUANDO N1 >= 4 ENTAO VAR_INEXISTENTE / 0
+              SENAO 0
+            FIM
+            """;
+        ResultadoSimulacao sim = engine.avaliarDecimalComTrilha(
+            formulaNumerica,
+            new ContextoDeCalculo().adicionar("N1", 8.5),
+            PoliticaArredondamento.padrao()
+        );
+        assertEquals(new BigDecimal("8.5"), sim.resultado());
+        assertTrue(sim.passos().stream().anyMatch(p -> p.expressao().startsWith("Quando: ")));
+    }
 }

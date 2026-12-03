@@ -24,5 +24,7 @@ public enum TipoToken {
     RETORNAR,
     ENTAO,
     SENAO,
+    CASO,
+    QUANDO,
     FIM
 }

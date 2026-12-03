@@ -53,6 +53,11 @@ interface SeSenaoBlock extends Blockly.Block {
   updateShape_?: () => void;
 }
 
+interface CasoQuandoBlock extends Blockly.Block {
+  quandoCount_?: number;
+  updateShape_?: () => void;
+}
+
 interface CountBlock extends Blockly.Block {
   itemCount_?: number;
   updateShape_?: () => void;
@@ -418,6 +423,87 @@ export function registrarBlocosGradeEngine(): void {
 
         // Restaura conexões preservadas
         for (let i = 0; i <= targetElseIf; i++) {
+          const ci = this.getInput(`COND${i}`)?.connection;
+          if (ci && condConns[i]) ci.connect(condConns[i]!);
+          const di = this.getInput(`DO${i}`)?.connection;
+          if (di && doConns[i]) di.connect(doConns[i]!);
+        }
+        const ei = this.getInput('ELSE')?.connection;
+        if (ei && elseConn) ei.connect(elseConn);
+      });
+    }
+  };
+
+  // Bloco dinâmico: CASO / QUANDO+ / SENAO
+  Blockly.Blocks['ge_caso_quando'] = {
+    init(this: CasoQuandoBlock) {
+      this.quandoCount_ = 2;
+      this.setColour('#4a3f8c');
+      this.setPreviousStatement(true, 'Stmt');
+      this.setTooltip('Tabela de decisão CASO ... QUANDO ... ENTAO ... SENAO ... FIM');
+      this.updateShape_!();
+    },
+    saveExtraState(this: CasoQuandoBlock) {
+      return { quandoCount: this.quandoCount_ ?? 2 };
+    },
+    loadExtraState(this: CasoQuandoBlock, state: { quandoCount?: number }) {
+      this.quandoCount_ = Math.max(1, Number(state?.quandoCount ?? 2));
+      this.updateShape_!();
+    },
+    updateShape_(this: CasoQuandoBlock) {
+      const targetQuando = Math.max(1, this.quandoCount_ ?? 2);
+
+      for (let i = targetQuando; ; i++) {
+        const ci = this.getInput(`COND${i}`);
+        const di = this.getInput(`DO${i}`);
+        if (!ci && !di) break;
+        if (ci?.connection?.targetConnection) ci.connection.disconnect();
+        if (di?.connection?.targetConnection) di.connection.disconnect();
+      }
+
+      const condConns: (Blockly.Connection | null)[] = [];
+      const doConns: (Blockly.Connection | null)[] = [];
+      for (let i = 0; i < targetQuando; i++) {
+        const ci = this.getInput(`COND${i}`);
+        const di = this.getInput(`DO${i}`);
+        if (ci) condConns[i] = ci.connection?.targetConnection ?? null;
+        if (di) doConns[i] = di.connection?.targetConnection ?? null;
+      }
+      const elseConn = this.getInput('ELSE')?.connection?.targetConnection ?? null;
+
+      semEventos(() => {
+        while (this.inputList.length > 0) {
+          this.removeInput(this.inputList[0].name, true);
+        }
+
+        this.appendDummyInput('HDR').appendField('CASO');
+        for (let i = 0; i < targetQuando; i++) {
+          this.appendValueInput(`COND${i}`).setCheck('Boolean').appendField('QUANDO');
+          this.appendStatementInput(`DO${i}`).setCheck('Stmt').appendField('ENTÃO');
+        }
+        this.appendStatementInput('ELSE').setCheck('Stmt').appendField('SENÃO');
+
+        const ctrl = this.appendDummyInput('CTRL');
+        ctrl.appendField(
+          criarPillBotao('+ Quando', 78, 'add', (blk: Blockly.Block) => {
+            aplicarMutacao(blk, () => {
+              const b = blk as CasoQuandoBlock;
+              b.quandoCount_ = Math.max(1, b.quandoCount_ ?? 2) + 1;
+            });
+          })
+        );
+        if (targetQuando > 1) {
+          ctrl.appendField(
+            criarPillBotao('− Remover quando', 118, 'remove', (blk: Blockly.Block) => {
+              aplicarMutacao(blk, () => {
+                const b = blk as CasoQuandoBlock;
+                b.quandoCount_ = Math.max(1, (b.quandoCount_ ?? 2) - 1);
+              });
+            })
+          );
+        }
+
+        for (let i = 0; i < targetQuando; i++) {
           const ci = this.getInput(`COND${i}`)?.connection;
           if (ci && condConns[i]) ci.connect(condConns[i]!);
           const di = this.getInput(`DO${i}`)?.connection;
@@ -966,6 +1052,48 @@ export function criarToolboxConfig(
                   type: 'ge_comparacao',
                   fields: { OP: '>=' },
                   inputs: { A: shadowVar('N1'), B: shadowNum(4) }
+                }
+              },
+              DO1: {
+                block: {
+                  type: 'ge_retornar',
+                  ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+                  inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(allowedOutputs[1] || 'EXAME') : shadowVar('N1') }
+                }
+              },
+              ELSE: {
+                block: {
+                  type: 'ge_retornar',
+                  ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+                  inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(allowedOutputs[2] || 'REPROVADO') : shadowNum(0) }
+                }
+              }
+            }
+          },
+          {
+            kind: 'block',
+            type: 'ge_caso_quando',
+            extraState: { quandoCount: 2 },
+            inputs: {
+              COND0: {
+                block: {
+                  type: 'ge_comparacao',
+                  fields: { OP: '>=' },
+                  inputs: { A: shadowVar('N1'), B: shadowNum(9) }
+                }
+              },
+              DO0: {
+                block: {
+                  type: 'ge_retornar',
+                  ...(outputType === 'CATEGORICAL' ? { extraState: { outputType: 'CATEGORICAL' } } : {}),
+                  inputs: { VALUE: outputType === 'CATEGORICAL' ? shadowStatus(statusInicial) : shadowNum(10) }
+                }
+              },
+              COND1: {
+                block: {
+                  type: 'ge_comparacao',
+                  fields: { OP: '>=' },
+                  inputs: { A: shadowVar('N1'), B: shadowNum(7) }
                 }
               },
               DO1: {

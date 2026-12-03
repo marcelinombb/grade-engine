@@ -158,4 +158,20 @@ public class LexerTest {
         Lexer lexer = new Lexer("\"APROVADO\\n\"");
         assertThrows(ErroLexico.CaractereInvalido.class, lexer::nextToken);
     }
+
+    @Test
+    void deveTokenizarPalavrasChaveCasoQuandoEFimCaso() throws ErroLexico {
+        Lexer lexer = new Lexer("CASO QUANDO N1 >= 7 ENTAO 10 SENAO 0 FIM_CASO");
+        assertEquals(Optional.of(Token.CASO), lexer.nextToken());
+        assertEquals(Optional.of(Token.QUANDO), lexer.nextToken());
+        assertEquals(Optional.of(Token.identificador("N1")), lexer.nextToken());
+        assertEquals(Optional.of(Token.MAIOR_IGUAL), lexer.nextToken());
+        assertEquals(Optional.of(Token.numero(7.0)), lexer.nextToken());
+        assertEquals(Optional.of(Token.ENTAO), lexer.nextToken());
+        assertEquals(Optional.of(Token.numero(10.0)), lexer.nextToken());
+        assertEquals(Optional.of(Token.SENAO), lexer.nextToken());
+        assertEquals(Optional.of(Token.numero(0.0)), lexer.nextToken());
+        assertEquals(Optional.of(Token.FIM), lexer.nextToken());
+        assertEquals(Optional.empty(), lexer.nextToken());
+    }
 }

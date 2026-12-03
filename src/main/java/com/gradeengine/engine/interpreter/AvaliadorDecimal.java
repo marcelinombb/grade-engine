@@ -107,6 +107,25 @@ public final class AvaliadorDecimal {
                 }
                 yield avaliarInterno(b.resultado(), ctxLocal, catalogo, passos);
             }
+            case Expr.Caso c -> {
+                for (Expr.Quando ramo : c.ramos()) {
+                    boolean cond = AvaliadorCondicao.avaliar(
+                        ramo.condicao(),
+                        sub -> avaliarInterno(sub, contexto, catalogo, passos)
+                    );
+                    if (passos != null) {
+                        passos.add(new PassoDeCalculo(
+                            "Quando: " + formatarExpr(ramo.condicao()),
+                            cond ? "VERDADEIRO → ramo selecionado" : "FALSO → próximo ramo",
+                            "CONDICAO"
+                        ));
+                    }
+                    if (cond) {
+                        yield avaliarInterno(ramo.resultado(), contexto, catalogo, passos);
+                    }
+                }
+                yield avaliarInterno(c.senao(), contexto, catalogo, passos);
+            }
             case Expr.Funcao f -> {
                 Funcao funcao = catalogo.buscar(f.nome())
                     .orElseThrow(ErroDeCalculo.FuncaoInvalida::new);
@@ -137,6 +156,10 @@ public final class AvaliadorDecimal {
             case Expr.Bloco b -> b.declaracoes().stream()
                 .map(a -> "DEFINIR " + a.nome() + " = " + formatarExpr(a.valor()))
                 .collect(Collectors.joining("; ")) + "; " + formatarExpr(b.resultado());
+            case Expr.Caso c -> "CASO " + c.ramos().stream()
+                .map(q -> "QUANDO " + formatarExpr(q.condicao()) + " ENTAO " + formatarExpr(q.resultado()))
+                .collect(Collectors.joining(" "))
+                + " SENAO " + formatarExpr(c.senao()) + " FIM";
             case Expr.Funcao f -> f.nome().toUpperCase(Locale.ROOT) + "("
                 + f.args().stream().map(AvaliadorDecimal::formatarExpr).collect(Collectors.joining(", "))
                 + ")";

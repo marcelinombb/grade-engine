@@ -248,3 +248,65 @@ test("avaliação categórica com trilha, curto-circuito e sem arredondamento", 
     assert.equal(meta.alcancavel, false);
     assert.match(meta.mensagem, /saída textual/);
 });
+
+test("CASO ... QUANDO: validação, inferência de tipo, avaliação e curto-circuito", () => {
+    const mencoes = `
+        DEFINIR mf = MEDIA(N1, N2)
+        CASO
+          QUANDO FREQ < 75 ENTAO
+            RETORNAR "SR"
+          QUANDO mf >= 9 ENTAO
+            RETORNAR "SS"
+          QUANDO mf >= 7 ENTAO
+            RETORNAR "MS"
+          QUANDO mf >= 5 ENTAO
+            RETORNAR "MM"
+          SENAO
+            RETORNAR "II"
+        FIM`;
+
+    const v = validarFormula(mencoes);
+    assert.equal(v.valida, true, v.erro);
+    assert.equal(v.tipoSaida, "TEXT");
+    assert.deepEqual(v.variaveis, ["N1", "N2", "FREQ"]);
+    assert.deepEqual(v.literaisTexto, ["SR", "SS", "MS", "MM", "II"]);
+    assert.equal(v.ast.resultado.tipo, "Caso");
+    assert.equal(v.ast.resultado.ramos.length, 4);
+
+    const avSr = avaliarFormula(mencoes, { N1: 10, N2: 10, FREQ: 60 }, RP1);
+    assert.equal(avSr.ok, true);
+    assert.equal(avSr.resultadoTexto, "SR");
+    assert.equal(avSr.trilha.condicoes["root.res.q[0]"], true);
+    assert.deepEqual(avSr.trilha.caminhosAtivos, ["root.res.q[0].t"]);
+    assert.equal(avSr.passos.filter(p => p.tipo === "CONDICAO").length, 1);
+
+    const avMm = avaliarFormula(mencoes, { N1: 5, N2: 6, FREQ: 80 }, RP1);
+    assert.equal(avMm.resultadoTexto, "MM");
+    assert.equal(avMm.trilha.condicoes["root.res.q[3]"], true);
+    assert.deepEqual(avMm.trilha.caminhosAtivos, ["root.res.q[3].t"]);
+
+    const avIi = avaliarFormula(mencoes, { N1: 2, N2: 3, FREQ: 80 }, RP1);
+    assert.equal(avIi.resultadoTexto, "II");
+    assert.deepEqual(avIi.trilha.caminhosAtivos, ["root.res.else"]);
+
+    // Numérico com curto-circuito e FIM_CASO
+    const numCaso = `
+        CASO
+          QUANDO N1 >= 7 ENTAO N1
+          QUANDO N1 >= 4 ENTAO VAR_NAO_USADA / 0
+          SENAO 0
+        FIM_CASO`;
+    const avNum = avaliarFormula(numCaso, { N1: 8.5 }, RP1);
+    assert.equal(avNum.ok, true);
+    assert.equal(avNum.resultado, 8.5);
+
+    // Erros de sintaxe e tipos mistos
+    assert.equal(invalida("CASO SENAO 0 FIM"), "Esperado ao menos um ramo QUANDO após CASO");
+    assert.equal(invalida("CASO QUANDO N1 ENTAO 1 SENAO 0 FIM"), "A condição após QUANDO deve ser uma comparação");
+    assert.equal(invalida("CASO QUANDO N1 >= 6 1 SENAO 0 FIM"), "Esperado ENTAO após a condição do QUANDO");
+    assert.equal(invalida("CASO QUANDO N1 >= 6 ENTAO 1 FIM"), "Esperado SENAO no bloco CASO ... QUANDO");
+    assert.equal(
+        invalida('CASO QUANDO N1 >= 8 ENTAO "SS" QUANDO N1 >= 6 ENTAO 7 SENAO "II" FIM'),
+        "Os ramos de CASO devem retornar o mesmo tipo (não é permitido misturar texto e número)"
+    );
+});

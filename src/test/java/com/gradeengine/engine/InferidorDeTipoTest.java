@@ -124,4 +124,44 @@ public class InferidorDeTipoTest {
         assertTrue(literais.contains("APROVADO"));
         assertTrue(literais.contains("REPROVADO_NOTA"));
     }
+
+    @Test
+    void deveInferirTipoEColetarLiteraisEmCasoQuando() throws Exception {
+        String numerico = """
+            CASO
+              QUANDO N1 >= 8 ENTAO 10
+              QUANDO N1 >= 6 ENTAO N1
+              SENAO 0
+            FIM
+            """;
+        assertEquals(TipoValor.NUMERIC, InferidorDeTipo.inferir(parsear(numerico)));
+
+        String categorico = """
+            CASO
+              QUANDO FREQ < 75 ENTAO "SR"
+              QUANDO MEDIA_FINAL >= 9 ENTAO "SS"
+              QUANDO MEDIA_FINAL >= 7 ENTAO "MS"
+              SENAO "II"
+            FIM
+            """;
+        Expr astCat = parsear(categorico);
+        assertEquals(TipoValor.TEXT, InferidorDeTipo.inferir(astCat));
+        assertEquals(Set.of("SR", "SS", "MS", "II"), InferidorDeTipo.coletarLiteraisTexto(astCat));
+
+        Expr misto = parsear("""
+            CASO
+              QUANDO N1 >= 8 ENTAO "SS"
+              QUANDO N1 >= 6 ENTAO 7
+              SENAO "II"
+            FIM
+            """);
+        ErroDeParse.TipoInvalido erro = assertThrows(
+            ErroDeParse.TipoInvalido.class,
+            () -> InferidorDeTipo.inferir(misto)
+        );
+        assertEquals(
+            "Os ramos de CASO devem retornar o mesmo tipo (não é permitido misturar texto e número)",
+            erro.getMessage()
+        );
+    }
 }
