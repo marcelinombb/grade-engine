@@ -726,3 +726,28 @@ Com a introdução de fórmulas categóricas (ADR 033) e tabelas de conversão e
 4. **Bloco Visual `ge_caso_quando` no Formula Studio:**
    * Adicionado o bloco dinâmico `ge_caso_quando` (com botões `+ Quando` / `− Remover quando`), mapeamento bidirecional em `ast-to-blockly.ts` e `dsl-code-generator.ts`, e chip de inserção rápida no editor de código.
 
+
+---
+
+### ADR 035: Comentário de Linha com `#` (Estilo Python) na DSL
+
+* **Data:** 04/12/2026
+* **Status:** Aprovado
+
+#### Contexto
+A DSL era usada por coordenação pedagógica (não-dev/não-TI) e já suportava comentários de linha com `//` para documentar portarias/resoluções dentro da fórmula. Para alinhar a escrita a linguagens de script familiares (Python/Ruby/shell) e manter a leitura clara no estilo Portugol, foi solicitada a troca do token de comentário para `#`.
+
+#### Decisão
+1. **Lexer (Java e `validador.js`) passa a reconhecer `#` como início de comentário de linha**, ignorando tudo até `\n` (ou fim da entrada). O token `//` deixa de ser tratado como comentário.
+2. **Round-trip visual preservado:** `extrairComentarioCabecalho` (`ast-to-blockly.ts`) reconhece linhas iniciadas por `#`, e o gerador DSL (`dsl-code-generator.ts`) emite cabeçalhos com `#`.
+3. **Exemplos, seeds e guias atualizados** para usar `#` (Formula Studio, seeds offline, `DemoDataInitializer`, documentação).
+4. **Paridade estrita mantida** entre Java e `validador.js`, com testes automatizados atualizados.
+
+#### Consequências
+* **Migração necessária:** fórmulas persistidas/compartilhadas que usavam `//` devem ser atualizadas para `#`.
+* Comentários ficam consistentes com o objetivo de “facilidade de escrita tipo script + leitura tipo Portugol” para usuários não técnicos.
+* A mudança é apenas léxica (não altera AST, avaliação, tipos ou auditoria).
+
+#### Alternativas Consideradas
+* **Manter `//` e aceitar `#` como alias:** descartado no momento para evitar duas formas canônicas e ambiguidade de estilo; pode ser reavaliado se houver demanda de compatibilidade.
+* **Manter apenas `//`:** descartado por ser menos familiar ao estilo de script solicitado.

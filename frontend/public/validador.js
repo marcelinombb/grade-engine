@@ -136,14 +136,12 @@
                     case "*":
                         return token(TIPO.STAR);
                     case "/":
-                        if (this.peek() === "/") {
-                            this.advance();
-                            while (this.peek() !== null && this.peek() !== "\n") {
-                                this.advance();
-                            }
-                            continue;
-                        }
                         return token(TIPO.SLASH);
+                    case "#":
+                        while (this.peek() !== null && this.peek() !== "\n") {
+                            this.advance();
+                        }
+                        continue;
                     case "(":
                         return token(TIPO.LEFT_PAREN);
                     case ")":

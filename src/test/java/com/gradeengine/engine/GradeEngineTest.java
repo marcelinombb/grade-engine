@@ -314,9 +314,9 @@ public class GradeEngineTest {
             .adicionar("TRAB", 10.0)
             .adicionar("FREQ", 60.0);
 
-        // Comentários // + Porcentagem literal % + Operador NAO
+        // Comentários # + Porcentagem literal % + Operador NAO
         String formulaPct = """
-            // Resolução Consuni 2026
+            # Resolução Consuni 2026
             SE NAO (FREQ >= 75) ENTAO
                 0
             SENAO
@@ -335,11 +335,11 @@ public class GradeEngineTest {
     void avaliaPalavraChaveRetornarEmBlocosERamosCondicionais() throws ErroDoMotor {
         GradeEngine engine = new GradeEngine();
         String formula = """
-            // 1. Calcula a nota regular somando o bônus (teto 10)
+            # 1. Calcula a nota regular somando o bônus (teto 10)
             DEFINIR media_provas = MEDIA_PONDERADA(P1, 2, P2, 3)
             DEFINIR nota_regular = LIMITAR(media_provas + SE_VAZIO(BONUS, 0), 0, 10)
 
-            // 2. Reprova por falta se presença for menor que 75%
+            # 2. Reprova por falta se presença for menor que 75%
             SE FREQ < 75 ENTAO
               RETORNAR 0
             SENAO SE nota_regular >= 7 ENTAO
@@ -374,7 +374,7 @@ public class GradeEngineTest {
     void avaliaFormulaCategoricaComCurtoCircuitoEDefinir() throws ErroDoMotor {
         GradeEngine engine = new GradeEngine();
         String formula = """
-            // Regra oficial de situação semestral (Frequência mínima 75%)
+            # Regra oficial de situação semestral (Frequência mínima 75%)
             DEFINIR media = MEDIA(N1, N2)
             SE FREQ < 75 ENTAO
               RETORNAR "REPROVADO_FALTA"

@@ -209,7 +209,7 @@ export function gerarDslDoWorkspace(workspace: Blockly.Workspace, comentarioCabe
     .trim()
     .split('\n')
     .filter(l => l.trim().length > 0)
-    .map(l => `// ${l.trim()}`);
+    .map(l => `# ${l.trim()}`);
 
   // Se for apenas um ge_retornar na raiz (sem DEFINIR ou SE), gera expressão em uma linha
   if (firstStmt.type === 'ge_retornar' && !firstStmt.getNextBlock()) {

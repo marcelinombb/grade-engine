@@ -27,15 +27,12 @@ public final class Lexer {
                 case '+' -> { return Token.MAIS; }
                 case '-' -> { return Token.MENOS; }
                 case '*' -> { return Token.ASTERISCO; }
-                case '/' -> {
-                    if (cursor < input.length() && input.charAt(cursor) == '/') {
+                case '/' -> { return Token.BARRA; }
+                case '#' -> {
+                    while (cursor < input.length() && input.charAt(cursor) != '\n') {
                         cursor++;
-                        while (cursor < input.length() && input.charAt(cursor) != '\n') {
-                            cursor++;
-                        }
-                        continue;
                     }
-                    return Token.BARRA;
+                    continue;
                 }
                 case '(' -> { return Token.PARENTESE_ESQ; }
                 case ')' -> { return Token.PARENTESE_DIR; }

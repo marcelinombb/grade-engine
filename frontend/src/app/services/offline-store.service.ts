@@ -296,7 +296,7 @@ export class OfflineStoreService {
             formulaCode: 'RECUPERACAO_PARALELA_ETAPAS',
             version: '1.0',
             expression:
-              '// Em cada semestre prevalece a maior nota entre a regular e a recuperação paralela\n' +
+              '# Em cada semestre prevalece a maior nota entre a regular e a recuperação paralela\n' +
               'DEFINIR s1 = MAIOR(N1, SE_VAZIO(REC1, 0))\n' +
               'DEFINIR s2 = MAIOR(N2, SE_VAZIO(REC2, 0))\n' +
               'RETORNAR MEDIA(s1, s2)',
@@ -317,7 +317,7 @@ export class OfflineStoreService {
             formulaCode: 'RECUPERACAO_COM_TETO',
             version: '1.0',
             expression:
-              '// Recuperação com teto máximo 6,0 (nunca reduz a média original)\n' +
+              '# Recuperação com teto máximo 6,0 (nunca reduz a média original)\n' +
               'DEFINIR media = MEDIA(N1, N2)\n' +
               'SE media >= 6 ENTAO\n' +
               '  RETORNAR media\n' +
@@ -340,7 +340,7 @@ export class OfflineStoreService {
             formulaCode: 'FECHAMENTO_EXAME_60_40',
             version: '1.0',
             expression:
-              '// Aprovado >= 7 | Exame 60/40 entre 4 e 6,9 | Reprovado < 4\n' +
+              '# Aprovado >= 7 | Exame 60/40 entre 4 e 6,9 | Reprovado < 4\n' +
               'DEFINIR media = MEDIA_PONDERADA(P1, 2, P2, 3, TRAB, 1)\n' +
               'SE media >= 7 ENTAO\n' +
               '  RETORNAR media\n' +
@@ -367,7 +367,7 @@ export class OfflineStoreService {
             formulaCode: 'PROVA_SUBSTITUTIVA_3_MAIORES',
             version: '1.0',
             expression:
-              '// SUB substitui automaticamente a menor entre P1, P2 e P3 se for maior\n' +
+              '# SUB substitui automaticamente a menor entre P1, P2 e P3 se for maior\n' +
               'MEDIA_MAIORES(3, P1, P2, P3, SE_VAZIO(SUB, 0))',
             inputsSchema: {
               P1: inp('P1', 10, true, 'Prova 1'),
@@ -386,7 +386,7 @@ export class OfflineStoreService {
             formulaCode: 'SITUACAO_SEMESTRAL',
             version: '1.0',
             expression:
-              '// Regra oficial de situação semestral (Frequência mínima 75%)\n' +
+              '# Regra oficial de situação semestral (Frequência mínima 75%)\n' +
               'DEFINIR media = MEDIA(N1, N2)\n' +
               'SE FREQ < 75 ENTAO\n' +
               '  RETORNAR "REPROVADO_FALTA"\n' +

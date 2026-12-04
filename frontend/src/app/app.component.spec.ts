@@ -88,8 +88,8 @@ describe('GovernanceService', () => {
 });
 
 describe('Blockly AST Mapper', () => {
-  it('deve extrair comentários iniciais // para Nota / Portaria', () => {
-    const coment = extrairComentarioCabecalho('// Portaria 14/2026\n// Curso de Engenharia\nMEDIA(N1, N2)');
+  it('deve extrair comentários iniciais # para Nota / Portaria', () => {
+    const coment = extrairComentarioCabecalho('# Portaria 14/2026\n# Curso de Engenharia\nMEDIA(N1, N2)');
     expect(coment).toBe('Portaria 14/2026\nCurso de Engenharia');
   });
 

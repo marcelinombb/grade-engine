@@ -37,8 +37,8 @@ export function extrairComentarioCabecalho(dsl: string): string {
   const comentarios: string[] = [];
   for (const linha of linhas) {
     const trim = linha.trim();
-    if (trim.startsWith('//')) {
-      comentarios.push(trim.slice(2).replace(/^\s/, ''));
+    if (trim.startsWith('#')) {
+      comentarios.push(trim.slice(1).replace(/^\s/, ''));
     } else if (trim === '' && comentarios.length === 0) {
       continue;
     } else {

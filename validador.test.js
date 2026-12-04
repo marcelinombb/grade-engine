@@ -72,8 +72,8 @@ test("condicionais, lógicos E/OU/NAO", () => {
     assert.equal(avaliar("SE NAO (FREQ >= 75) ENTAO 0 SENAO 10 FIM", { FREQ: 60 }), 0);
 });
 
-test("facilidades: comentários // e porcentagem literal", () => {
-    const f = "// Resolução 14/2026\nP1 * 30% + P2 * 70%";
+test("facilidades: comentários # e porcentagem literal", () => {
+    const f = "# Resolução 14/2026\nP1 * 30% + P2 * 70%";
     assert.equal(avaliar(f, { P1: 10, P2: 5 }), 6.5);
 });
 
@@ -211,7 +211,7 @@ test("inferência estática de tipo e rejeição de contexto numérico inválido
 
 test("avaliação categórica com trilha, curto-circuito e sem arredondamento", () => {
     const situacao = `
-        // Regra oficial de situação semestral (Frequência mínima 75%)
+        # Regra oficial de situação semestral (Frequência mínima 75%)
         DEFINIR media = MEDIA(N1, N2)
         SE FREQ < 75 ENTAO
           RETORNAR "REPROVADO_FALTA"

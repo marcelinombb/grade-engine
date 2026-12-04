@@ -53,7 +53,7 @@ Hoje o motor **não suporta retorno textual/status** em nenhuma camada da plataf
 Recebe os resultados já apurados pelas fórmulas de etapa (`MEDIA_PARCIAL`, `MEDIA_FINAL`) junto com `FREQ` e `EXAME`:
 
 ```text
-// Regra oficial de situação semestral (Educação Superior)
+# Regra oficial de situação semestral (Educação Superior)
 SE FREQ < 75 ENTAO
   RETORNAR "REPROVADO_FALTA"
 SENAO SE MEDIA_PARCIAL >= 7 ENTAO
