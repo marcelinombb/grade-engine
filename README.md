@@ -20,6 +20,7 @@ Motor determinístico de cálculo e governança de fórmulas acadêmicas, compos
 | Módulo / Documento | Descrição |
 | :--- | :--- |
 | **[`src/README.md`](src/README.md)** | Backend Spring Boot, Motor de Cálculo Java (`engine`), Governança (`formula`) e Endpoints REST (`api`) |
+| **[`ENGINE_API.md`](ENGINE_API.md)** | Documentação completa da API pública do motor (`com.gradeengine.engine.*` e `validador.js`) com exemplos |
 | **[`frontend/README.md`](frontend/README.md)** | Formula Studio em Angular 20 (Signals First), modo híbrido/offline e deploy no GitHub Pages |
 | **[`API_SPECIFICATION.md`](API_SPECIFICATION.md)** | Especificação detalhada de contratos e payloads da API REST |
 | **[`DECISOES_ARQUITETURAIS.md`](DECISOES_ARQUITETURAIS.md)** | Registro de decisões arquiteturais (ADRs 001–018) |

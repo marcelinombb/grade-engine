@@ -85,6 +85,8 @@ curl -X POST http://localhost:8080/api/v1/formulas/MEDIA_ANUAL/versions/1.0/simu
 
 ## Uso Direto do Motor em Java (`GradeEngine`)
 
+> Para a referência completa da API pública (`GradeEngine`, `ContextoDeCalculo`, `PoliticaArredondamento`, `ValorFormula`, `ExpressionBuilder`, leitores CSV/JSON, catálogo de funções, extensibilidade OCP e paridade com `validador.js`), consulte [`ENGINE_API.md`](../ENGINE_API.md).
+
 ```java
 GradeEngine engine = new GradeEngine();
 
